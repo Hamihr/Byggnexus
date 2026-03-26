@@ -1,6 +1,6 @@
 # LCC og Kalkulasjonsrente
 
-> **Relaterte artikler:** [[Energiberegning_og_Graddagstall]] | [[Energibehov_Generell_Formel]] | [[Excel_Prismodellering_Vinduer]] | [[ENOK_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Energiberegning_og_Graddagstall]] | [[Energibehov_Generell_Formel]] | [[Excel_Prismodellering_Vinduer]] | [[ENOK_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

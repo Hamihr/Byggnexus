@@ -1,6 +1,6 @@
 # Rasjonell Formel — Dimensjonering
 
-> **Relaterte artikler:** [[Den_Rasjonelle_Formel]] | [[IVF_kurver_og_NEVINA]] | [[LOH_3_Trinnsstrategi]] | [[LOH_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Den_Rasjonelle_Formel]] | [[IVF_kurver_og_NEVINA]] | [[LOH_3_Trinnsstrategi]] | [[LOH_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

@@ -1,6 +1,6 @@
 # Kuldebroer
 
-> **Relaterte artikler:** [[Varmetap_og_U_verdi]] | [[NS3031_og_TEK17]] | [[ENOK_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Varmetap_og_U_verdi]] | [[NS3031_og_TEK17]] | [[ENOK_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

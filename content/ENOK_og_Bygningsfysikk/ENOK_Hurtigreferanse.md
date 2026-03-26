@@ -1,4 +1,4 @@
-# ENØK — Cheat Sheet
+# ENØK Hurtigreferanse
 
 > **Alle formler, enheter og tommelfingerregler på én side**
 > Relaterte artikler: [[Varmetap_og_U_verdi]] | [[Energiberegning_og_Graddagstall]] | [[Kuldebroer]] | [[NS3031_og_TEK17]] | [[INDEX]]
@@ -72,7 +72,7 @@
 
 ---
 
-## Kontrolleksempel — huske ved eksamen
+## Kontrolleksempel
 
 $$E = \frac{U_w \cdot GD \cdot 24}{1000} = \frac{1{,}0 \cdot 3666 \cdot 24}{1000} = 88\ kWh/m^2$$
 

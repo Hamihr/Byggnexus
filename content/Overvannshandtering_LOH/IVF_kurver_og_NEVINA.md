@@ -1,6 +1,6 @@
 # IVF-kurver og NEVINA
 
-> **Relaterte artikler:** [[Den_Rasjonelle_Formel]] | [[Tre_Trinns_Strategien]] | [[LOH_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Den_Rasjonelle_Formel]] | [[Tre_Trinns_Strategien]] | [[LOH_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

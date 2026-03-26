@@ -1,6 +1,6 @@
 # Fordrøyning — Volumberegning
 
-> **Relaterte artikler:** [[Fordroyning_og_Magasinering]] | [[LOH_3_Trinnsstrategi]] | [[Rasjonell_Formel_Dimensjonering]] | [[LOH_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Fordroyning_og_Magasinering]] | [[LOH_3_Trinnsstrategi]] | [[Rasjonell_Formel_Dimensjonering]] | [[LOH_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

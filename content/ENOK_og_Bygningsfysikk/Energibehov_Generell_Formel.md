@@ -1,6 +1,6 @@
 # Energibehov — Generell Formel
 
-> **Relaterte artikler:** [[Varmetap_og_Klimaskall]] | [[Varmetap_og_U_verdi]] | [[Energiberegning_og_Graddagstall]] | [[LCC_og_Kalkulasjonsrente]] | [[ENOK_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Varmetap_og_Klimaskall]] | [[Varmetap_og_U_verdi]] | [[Energiberegning_og_Graddagstall]] | [[LCC_og_Kalkulasjonsrente]] | [[ENOK_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

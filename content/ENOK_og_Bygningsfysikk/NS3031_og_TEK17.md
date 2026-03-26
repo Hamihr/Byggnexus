@@ -1,6 +1,6 @@
 # NS 3031 og TEK17
 
-> **Relaterte artikler:** [[Varmetap_og_U_verdi]] | [[Kuldebroer]] | [[Energiberegning_og_Graddagstall]] | [[ENOK_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Varmetap_og_U_verdi]] | [[Kuldebroer]] | [[Energiberegning_og_Graddagstall]] | [[ENOK_Hurtigreferanse]] | [[INDEX]]
 
 ---
 
@@ -10,7 +10,7 @@
 
 **NS 3031** er den norske standarden som definerer **beregningsmetoden** for energiytelse i bygninger — den sier *hvordan* man regner ut om et bygg oppfyller TEK17s krav.
 
-> **Analogi:** TEK17 er som eksamenskravet ("du må bestå"), NS 3031 er som regnereglene ("her er metoden du bruker for å vise det").
+> **Analogi:** TEK17 setter minimumskravene ("du må bestå"), NS 3031 gir beregningsmetoden ("her er fremgangsmåten").
 
 ---
 

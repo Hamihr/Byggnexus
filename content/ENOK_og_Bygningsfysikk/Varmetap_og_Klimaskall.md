@@ -1,6 +1,6 @@
 # Varmetap og Klimaskall
 
-> **Relaterte artikler:** [[Varmetap_og_U_verdi]] | [[Kuldebroer]] | [[Energibehov_Generell_Formel]] | [[NS3031_og_TEK17]] | [[ENOK_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Varmetap_og_U_verdi]] | [[Kuldebroer]] | [[Energibehov_Generell_Formel]] | [[NS3031_og_TEK17]] | [[ENOK_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

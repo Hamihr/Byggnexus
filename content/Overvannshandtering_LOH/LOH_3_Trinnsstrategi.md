@@ -1,6 +1,6 @@
 # LOH — Tre-trinns strategi
 
-> **Relaterte artikler:** [[Tre_Trinns_Strategien]] | [[Rasjonell_Formel_Dimensjonering]] | [[Fordroyning_og_Volumberegning]] | [[IVF_kurver_og_NEVINA]] | [[LOH_Cheat_Sheet]] | [[INDEX]]
+> **Relaterte artikler:** [[Tre_Trinns_Strategien]] | [[Rasjonell_Formel_Dimensjonering]] | [[Fordroyning_og_Volumberegning]] | [[IVF_kurver_og_NEVINA]] | [[LOH_Hurtigreferanse]] | [[INDEX]]
 
 ---
 

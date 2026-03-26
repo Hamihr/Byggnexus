@@ -151,13 +151,9 @@ export default function Sidebar({
         </div>
       </nav>
 
-      {/* Footer — top spacing replaces the border */}
-      <div style={{ padding: "1.5rem 1.5rem 1.25rem" }}>
-        <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", lineHeight: 1.6 }}>
-          Basert på Obsidian-vault
-          <br />
-          Oslo-klima · GD 3 666 Kd
-        </p>
+      {/* Footer */}
+      <div style={{ padding: "1rem 1.5rem 1.25rem" }}>
+        <p style={{ fontSize: "0.7rem", color: "var(--color-outline)" }}>ByggNexus · Fagportal</p>
       </div>
     </aside>
   );

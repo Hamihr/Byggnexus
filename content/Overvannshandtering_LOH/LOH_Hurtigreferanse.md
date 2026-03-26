@@ -1,4 +1,4 @@
-# LOH — Cheat Sheet
+# LOH Hurtigreferanse
 
 > **Alle formler, enheter og tommelfingerregler på én side**
 > Relaterte artikler: [[Den_Rasjonelle_Formel]] | [[Tre_Trinns_Strategien]] | [[Fordroyning_og_Magasinering]] | [[IVF_kurver_og_NEVINA]] | [[INDEX]]
@@ -85,7 +85,7 @@
 
 ---
 
-## Kontrolleksempel — huske ved eksamen
+## Kontrolleksempel
 
 **Takflate 500 m², $C_i = 0{,}90$, $K_f = 1{,}25$, $Q_{ut} = 1{,}5\ l/s$:**
 
