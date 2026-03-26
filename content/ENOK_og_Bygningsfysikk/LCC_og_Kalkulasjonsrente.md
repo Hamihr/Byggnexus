@@ -115,7 +115,7 @@ Der:
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva er LCC, og hvilke fire kostnadskomponenter inngår typisk?
 2. Forklar med egne ord hva nåverdi betyr, og hvorfor 100 kr i dag er mer verdt enn 100 kr om 10 år.

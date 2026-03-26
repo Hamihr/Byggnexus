@@ -115,7 +115,7 @@ $$R = S \cdot K = 3 \cdot 5 = 15 \quad \rightarrow \text{ ROED: Uakseptabel — 
 
 ---
 
-## 7. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp formelen for risiko og forklar variablene.
 2. En hendelse har $S = 4$ og $K = 3$. Beregn $R$ og avgjør om risikoen er akseptabel (grønn/gul/rød).

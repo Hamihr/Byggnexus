@@ -86,7 +86,7 @@ For at en $U_w$-verdi skal være gyldig i offisielle energiberegninger (f.eks. e
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva er U-verdi, og hva er enheten?
 2. En bygningsdel har $R_{tot} = 4{,}5\ m^2 K/W$. Hva er U-verdien?

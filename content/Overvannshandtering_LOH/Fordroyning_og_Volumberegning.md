@@ -97,7 +97,7 @@ $$V_{kassett} = \frac{6{,}1}{0{,}95} \approx 6{,}4\ m^3$$
 
 ---
 
-## 9. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp formelen for fordrøyningsvolum og forklar hvert ledd.
 2. Hva betyr konsentrasjonstid $T$, og hvilken tommelfingerregel brukes for små felt?

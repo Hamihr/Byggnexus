@@ -91,7 +91,7 @@ $$k_{infiltrasjon} = 10^{-5}\ m/s$$
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Forklar tre-trinns strategien med egne ord — hva dimensjoneres hvert trinn for?
 2. Hva er infiltrasjonskapasitet, og hvilken tommelfingerregel brukes for grøntarealer med ukjent kapasitet?

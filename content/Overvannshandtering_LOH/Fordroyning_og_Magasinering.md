@@ -119,7 +119,7 @@ Der $C_d \approx 0{,}6$ (utstrømningskoeffisient), $A_{blende}$ er blendeareale
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp formelen for fordrøyningsvolum og forklar hvert ledd.
 2. Hvorfor settes $T = 15\ min$ som tommelfingerregel for konsentrasjonstid?

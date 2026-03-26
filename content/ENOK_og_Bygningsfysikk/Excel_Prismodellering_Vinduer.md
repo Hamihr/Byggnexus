@@ -114,7 +114,7 @@ Der:
 
 ---
 
-## 7. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hvorfor er en 2. grads polynomtrendlinje mer egnet enn en lineær trendlinje for å modellere prisstrukturen for vinduer?
 2. Hva betyr det at $R^2 = 0{,}65$ for din trendlinje, og hva bør du gjøre?

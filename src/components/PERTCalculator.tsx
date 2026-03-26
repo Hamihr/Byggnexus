@@ -105,9 +105,9 @@ export default function PERTCalculator() {
       {/* Inputs */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", marginBottom: "1rem" }}>
         {[
-          { label: "Lavt (L) — P10", value: L, set: setL, hint: "Best case" },
+          { label: "Lavt (L) · P10", value: L, set: setL, hint: "Beste tilfelle" },
           { label: "Typisk (T)", value: T, set: setT, hint: "Mest sannsynlig" },
-          { label: "Høyt (H) — P90", value: H, set: setH, hint: "Worst case" },
+          { label: "Høyt (H) · P90", value: H, set: setH, hint: "Verste tilfelle" },
         ].map(({ label, value, set, hint }) => (
           <div key={label}>
             <label className="section-label" style={{ display: "block", marginBottom: "0.25rem" }}>{label}</label>
@@ -231,7 +231,7 @@ export default function PERTCalculator() {
         <div style={{ marginTop: "1rem", padding: "0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.75rem" }}>
           <p style={{ fontSize: "0.75rem", color: "var(--color-on-secondary-container)" }}>
             <strong>Høyreskjev fordeling:</strong> E ({fmt(E)} kr) ligger{" "}
-            <strong>{fmt(E - tv)} kr over</strong> typisk anslag ({fmt(tv)} kr) — kostnader løper lettere oppover enn nedover.
+            <strong>{fmt(E - tv)} kr over</strong> typisk anslag ({fmt(tv)} kr). Kostnader løper lettere oppover enn nedover.
           </p>
         </div>
       )}

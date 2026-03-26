@@ -39,7 +39,7 @@ export default function QDimCalculator() {
   return (
     <div className="card">
       <p style={{ fontSize: "0.875rem", color: "var(--color-on-surface-variant)", marginBottom: "1.25rem" }}>
-        Beregner <strong>Q_dim = C_i · A_i · I · K_f</strong> — dimensjonerende avrenning.
+        Beregner <strong>Q_dim = C_i · A_i · I · K_f</strong> (dimensjonerende avrenning).
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "1rem", marginBottom: "1rem" }}>
         <div>

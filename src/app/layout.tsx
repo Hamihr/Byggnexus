@@ -4,7 +4,7 @@ import { CATEGORIES, getAllArticles } from "@/lib/content";
 import Sidebar from "@/components/Sidebar";
 
 export const metadata: Metadata = {
-  title: "ByggNexus — Læringsportal for Byggfag",
+  title: "ByggNexus · Læringsportal for Byggfag",
   description: "Interaktiv læringsportal for ENØK, overvannshåndtering, HMS og kostnadsestimering",
 };
 

@@ -97,7 +97,7 @@ $$I_{dim} = 130 \cdot 1{,}25 = 162{,}5\ l/(s \cdot ha)$$
 
 ---
 
-## 7. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva betyr det at et regnvær har 10 års returperiode?
 2. Hvorfor er det den nedbørvarigheten som tilsvarer konsentrasjonstiden som er dimensjonerende?

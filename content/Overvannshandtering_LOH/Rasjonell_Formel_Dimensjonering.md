@@ -77,7 +77,7 @@ $$C_{vektet} = \frac{0{,}90 \cdot 500 + 0{,}20 \cdot 1000}{500 + 1000} = \frac{4
 
 ---
 
-## 5. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp den rasjonelle formelen og oppgi enheten for hvert ledd.
 2. Et takflate på 800 m² har $C_i = 0{,}90$. Konverter arealet til hektar og beregn $Q_{dim}$ for $I = 130\ l/(s \cdot ha)$ og $K_f = 1{,}25$.

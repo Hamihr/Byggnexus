@@ -59,7 +59,7 @@ En profesjonell kalkyle i Excel bygges rundt WBS-strukturen. Hver underpost får
 
 ---
 
-## 3. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Forklar hva WBS er og hvorfor det brukes i kalkyler.
 2. Hva er forskjellen på en hovedpost og en underpost i WBS?

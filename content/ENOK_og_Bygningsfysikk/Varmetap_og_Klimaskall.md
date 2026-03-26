@@ -104,7 +104,7 @@ Koblingen mellom klimaskallets varmetap og faktisk energiforbruk beregnes ved å
 
 ---
 
-## 5. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. List opp de fem komponentene i et byggs klimaskall.
 2. Skriv opp formelen for totalt varmetap $H_{tot}$ og forklar hvert ledd.

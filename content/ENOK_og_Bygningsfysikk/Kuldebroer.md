@@ -96,7 +96,7 @@ Der:
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva er forskjellen på en $\psi$-verdi og en $\chi$-verdi, og hva er enhetene for hver av dem?
 2. En balkongplate har $\psi = 0{,}45\ W/(m \cdot K)$ og er 8 m lang. Temperaturforskjellen er 30 K. Beregn ekstra varmetap fra denne kuldebroen.

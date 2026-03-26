@@ -90,7 +90,7 @@ Dette betyr at et vindu med $U_w = 1{,}0$ koster over 3 000 kr/m² i oppvarmings
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva måler graddagstall (GD), og hva er enheten?
 2. Hvorfor er faktoren 24 med i energitapsformelen $E = U_w \cdot GD \cdot 24 / 1000$?

@@ -92,7 +92,7 @@ $$e = \frac{E}{BRA}\ [kWh/(m^2 \cdot år)]$$
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp den generelle energitapsformelen og forklar alle faktorer med enheter.
 2. Hvorfor er faktoren 24 nødvendig i formelen?

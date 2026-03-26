@@ -103,7 +103,7 @@ Systemet (f.eks. regnbed eller fordrøyningskassett) må dimensjoneres for minst
 
 ---
 
-## 5. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp den rasjonelle formelen og forklar alle variablene med enheter.
 2. Et asfaltert p-areal på 2 000 m² ($C_i = 0{,}90$) skal dimensjoneres for 10-årsregn. $I = 150\ l/(s \cdot ha)$, $K_f = 1{,}25$. Beregn $Q_{dim}$.

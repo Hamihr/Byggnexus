@@ -102,7 +102,7 @@ Selv et veldimensjonert trinn 2-system vil gå til overløp ved 100-årsregn. Tr
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Beskriv de tre trinnene i strategien — hva dimensjoneres hvert trinn for?
 2. Hva er minimumskravet til infiltrasjonskapasitet for trinn 1, og hvilken enhet har denne?

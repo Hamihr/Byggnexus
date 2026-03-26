@@ -78,7 +78,7 @@ NS 5815 definerer en firetrinns prosess:
 
 ---
 
-## 4. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva er forskjellen på SHA-plan, ROS og SJA?
 2. Hvilke fire trinn inngår i risikohåndteringsprosessen iht. NS 5815?

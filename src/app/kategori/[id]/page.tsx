@@ -59,7 +59,6 @@ export default async function CategoryPage({ params }: { params: Promise<{ id: s
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontWeight: 600, color: "var(--color-on-surface)", fontSize: "0.875rem" }}>{article.title}</p>
               </div>
-              <span className="material-symbols-outlined" style={{ color: "var(--color-outline)", fontSize: "1rem" }}>arrow_forward</span>
             </div>
           </Link>
         ))}

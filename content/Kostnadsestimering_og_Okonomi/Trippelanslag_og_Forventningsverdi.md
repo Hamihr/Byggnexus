@@ -53,7 +53,7 @@ $$E = \frac{180\,000 + 4 \cdot 240\,000 + 360\,000}{6} = \frac{1\,500\,000}{6} =
 
 ---
 
-## 6. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Skriv opp PERT-formelen og forklar alle variablene.
 2. Hva betyr P10 og P90?

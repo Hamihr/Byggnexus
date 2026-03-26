@@ -112,7 +112,7 @@ Dette er verdien som sammenlignes mot energirammen i TEK17.
 
 ---
 
-## 7. Eksamensspørsmål
+## Øvingsspørsmål
 
 1. Hva er forskjellen på energiramme-metoden og tiltaksmodellen i TEK17?
 2. Hva er maks tillatt U-verdi for yttervegger og vinduer etter TEK17?
