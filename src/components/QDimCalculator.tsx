@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import VisBeregning from "./VisBeregning";
 
 export default function QDimCalculator() {
   const [areal, setAreal] = useState("");
@@ -98,6 +99,21 @@ export default function QDimCalculator() {
           </div>
         )}
       </div>
+
+      {hasValues && Qdim !== null && (
+        <VisBeregning>
+          <p style={{ marginBottom: "0.375rem" }}><strong>Formel:</strong> Q_dim = C_i · A_i · I · K_f</p>
+          {unit === "m2" && arealVal !== null && (
+            <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginBottom: "0.25rem" }}>
+              Areal konvertert: {fmt(arealNum)} m² ÷ 10 000 = {fmt(arealHa)} ha
+            </p>
+          )}
+          <p>Q_dim = {fmt(ciNum)} × {fmt(arealHa)} ha × {fmt(INum)} l/s·ha × {fmt(kfNum)}</p>
+          <p style={{ marginTop: "0.5rem", fontWeight: 700, color: "var(--color-primary)" }}>
+            Q_dim = {fmt(Qdim)} l/s
+          </p>
+        </VisBeregning>
+      )}
     </div>
   );
 }

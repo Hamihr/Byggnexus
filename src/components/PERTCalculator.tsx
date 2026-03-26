@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import VisBeregning from "./VisBeregning";
 import {
   AreaChart,
   Area,
@@ -234,6 +235,23 @@ export default function PERTCalculator() {
             <strong>{fmt(E - tv)} kr over</strong> typisk anslag ({fmt(tv)} kr). Kostnader løper lettere oppover enn nedover.
           </p>
         </div>
+      )}
+
+      {hasValues && E !== null && lv !== null && tv !== null && hv !== null && (
+        <VisBeregning>
+          <p style={{ marginBottom: "0.375rem" }}><strong>Formel:</strong> E = (L + 4T + H) / 6</p>
+          <p>E = ({fmt(lv)} + 4 × {fmt(tv)} + {fmt(hv)}) / 6</p>
+          <p>E = ({fmt(lv)} + {fmt(4 * tv)} + {fmt(hv)}) / 6</p>
+          <p>E = {fmt(lv + 4 * tv + hv)} / 6</p>
+          <p style={{ marginTop: "0.5rem", fontWeight: 700, color: "var(--color-primary)" }}>
+            E = {fmt(E)} kr
+          </p>
+          {risk !== null && (
+            <p style={{ marginTop: "0.625rem" }}>
+              <strong>Risikoavsetning:</strong> E − T = {fmt(E)} − {fmt(tv)} = <strong>{fmt(risk)} kr</strong>
+            </p>
+          )}
+        </VisBeregning>
       )}
     </div>
   );

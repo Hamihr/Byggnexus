@@ -3,11 +3,19 @@ import { notFound } from "next/navigation";
 import ArticleContent from "@/components/ArticleContent";
 import PERTCalculator from "@/components/PERTCalculator";
 import QDimCalculator from "@/components/QDimCalculator";
+import TreTrinnsPyramide from "@/components/TreTrinnsPyramide";
+import FordroyningSkisse from "@/components/FordroyningSkisse";
+import SKurveGraf from "@/components/SKurveGraf";
+import RisikomatriseInteraktiv from "@/components/RisikomatriseInteraktiv";
+import SJAFlytskjema from "@/components/SJAFlytskjema";
+import UverdiKalkulator from "@/components/UverdiKalkulator";
+import PdfExportKnapp from "@/components/PdfExportKnapp";
 import Link from "next/link";
 
-// Slugs that get an inline calculator after their article text
+// Slugs → which calculator to embed after article text
 const PERT_SLUGS = new Set(["Trippelanslag_og_Forventningsverdi", "Risikoavsetning_og_Budsjett"]);
 const QDIM_SLUGS = new Set(["Den_Rasjonelle_Formel", "Rasjonell_Formel_Dimensjonering"]);
+const UVERDI_SLUGS = new Set(["Varmetap_og_U_verdi", "Varmetap_og_Klimaskall", "NS3031_og_TEK17"]);
 
 export async function generateStaticParams() {
   const params: { id: string; slug: string }[] = [];
@@ -25,8 +33,14 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   const article = getArticle(id, slug);
   if (!article) notFound();
 
-  const showPERT = PERT_SLUGS.has(slug);
-  const showQDim = QDIM_SLUGS.has(slug);
+  const showPERT        = PERT_SLUGS.has(slug);
+  const showQDim        = QDIM_SLUGS.has(slug);
+  const showUverdi      = UVERDI_SLUGS.has(slug);
+  const showPyramide    = slug === "Tre_Trinns_Strategien" || slug === "LOH_3_Trinnsstrategi";
+  const showFordroyning = slug === "Fordroyning_og_Magasinering" || slug === "Fordroyning_og_Volumberegning";
+  const showSKurve      = slug === "WBS_og_Dynamisk_Excel";
+  const showRisiko      = slug === "Risikobegrepet_og_Matrisen";
+  const showSJA         = slug === "Risikovurdering_Nivaer_og_NS5815";
 
   return (
     <div style={{ maxWidth: "48rem", margin: "0 auto", padding: "2.5rem 2rem" }}>
@@ -39,19 +53,22 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
         <span style={{ color: "var(--color-on-surface-variant)" }}>{article.title}</span>
       </div>
 
-      {/* Article */}
+      {/* Article text */}
       <ArticleContent rawContent={article.rawContent} />
 
-      {/* Inline calculator — rendered after the article theory */}
-      {showPERT && (
+      {/* ── Inline visual components ── */}
+      {showPyramide && (
         <div style={{ marginTop: "2.5rem" }}>
-          <div className="calculator-block-title">
-            <span className="material-symbols-outlined" style={{ fontSize: "1.125rem" }}>calculate</span>
-            Kalkulator: Trippelanslag (PERT)
-          </div>
-          <PERTCalculator />
+          <TreTrinnsPyramide />
         </div>
       )}
+
+      {showFordroyning && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <FordroyningSkisse />
+        </div>
+      )}
+
       {showQDim && (
         <div style={{ marginTop: "2.5rem" }}>
           <div className="calculator-block-title">
@@ -61,6 +78,49 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
           <QDimCalculator />
         </div>
       )}
+
+      {showPERT && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <div className="calculator-block-title">
+            <span className="material-symbols-outlined" style={{ fontSize: "1.125rem" }}>calculate</span>
+            Kalkulator: Trippelanslag (PERT)
+          </div>
+          <PERTCalculator />
+        </div>
+      )}
+
+      {showUverdi && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <div className="calculator-block-title">
+            <span className="material-symbols-outlined" style={{ fontSize: "1.125rem" }}>thermostat</span>
+            Kalkulator: U-verdi (lag-for-lag)
+          </div>
+          <UverdiKalkulator />
+        </div>
+      )}
+
+      {showSKurve && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <SKurveGraf />
+        </div>
+      )}
+
+      {showRisiko && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <RisikomatriseInteraktiv />
+        </div>
+      )}
+
+      {showSJA && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <SJAFlytskjema />
+        </div>
+      )}
+
+      {/* PDF export button */}
+      <div style={{ marginTop: "2.5rem", paddingTop: "1.5rem", borderTop: "1px solid var(--color-outline-variant)" }} className="print-hide">
+        <PdfExportKnapp />
+      </div>
     </div>
   );
 }

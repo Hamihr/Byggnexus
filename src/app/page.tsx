@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CATEGORIES, getArticlesByCategory } from "@/lib/content";
+import SiteFooter from "@/components/SiteFooter";
 
 export default function HomePage() {
   return (
@@ -54,6 +55,8 @@ export default function HomePage() {
           <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.125rem" }}>Kalkulatorer</p>
         </div>
       </div>
+
+      <SiteFooter />
     </div>
   );
 }
