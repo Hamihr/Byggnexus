@@ -6,6 +6,7 @@ import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import rehypeStringify from "rehype-stringify";
+import { buildSlugToRouteMap, cleanTitle } from "@/lib/content";
 
 /** Replace Unicode characters inside $...$ and $$...$$ blocks that KaTeX cannot parse */
 function sanitizeMathBlocks(content: string): string {
@@ -14,27 +15,24 @@ function sanitizeMathBlocks(content: string): string {
     [/°/g, "^{\\circ}"],
     [/ → /g, " \\rightarrow "],
     [/→/g, "\\rightarrow"],
-    [/ – /g, " - "],   // en-dash → minus
+    [/ – /g, " - "],
     [/–/g, "-"],
-    [/ — /g, " - "],   // em-dash
+    [/ — /g, " - "],
     [/—/g, "-"],
     [/·/g, "\\cdot "],
     [/×/g, "\\times "],
     [/≥/g, "\\geq "],
     [/≤/g, "\\leq "],
     [/≈/g, "\\approx "],
-    // Norwegian characters → \text{} wrappers
     [/å/g, "\\text{å}"],
     [/ø/g, "\\text{ø}"],
     [/æ/g, "\\text{æ}"],
     [/Å/g, "\\text{Å}"],
     [/Ø/g, "\\text{Ø}"],
     [/Æ/g, "\\text{Æ}"],
-    // Strip emoji (leave surrounding text)
     [/\p{Emoji_Presentation}/gu, ""],
   ];
 
-  // Apply only within $...$ and $$...$$ delimiters
   return content
     .replace(/\$\$[\s\S]+?\$\$/g, (match) => {
       let out = match;
@@ -49,19 +47,30 @@ function sanitizeMathBlocks(content: string): string {
 }
 
 async function renderMarkdown(content: string): Promise<string> {
-  // Strip Obsidian wikilinks [[X|alias]] → alias, [[X]] → X
-  const withoutLinks = content.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target, alias) => alias || target);
-  // Sanitize Unicode in math blocks before KaTeX sees them
-  const cleaned = sanitizeMathBlocks(withoutLinks);
+  const slugToRoute = buildSlugToRouteMap();
+
+  // Convert Obsidian wikilinks [[X|alias]] → [alias](route) or [X](route)
+  const withLinks = content.replace(
+    /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+    (_m, target: string, alias?: string) => {
+      const display = alias ?? cleanTitle(target);
+      const route = slugToRoute[target.trim()];
+      return route ? `[${display}](${route})` : display;
+    }
+  );
+
+  const cleaned = sanitizeMathBlocks(withLinks);
+
   const result = await unified()
     .use(remarkParse)
     .use(remarkMath)
     .use(remarkGfm)
     .use(remarkRehype, { allowDangerousHtml: true })
-    .use(rehypeKatex)
+    .use(rehypeKatex, { throwOnError: false, strict: "ignore" as const, output: "html" as const })
     .use(rehypeRaw)
     .use(rehypeStringify)
     .process(cleaned);
+
   return result.toString();
 }
 

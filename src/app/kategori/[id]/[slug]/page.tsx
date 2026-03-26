@@ -1,7 +1,13 @@
 import { getArticle, getArticlesByCategory, CATEGORIES } from "@/lib/content";
 import { notFound } from "next/navigation";
 import ArticleContent from "@/components/ArticleContent";
+import PERTCalculator from "@/components/PERTCalculator";
+import QDimCalculator from "@/components/QDimCalculator";
 import Link from "next/link";
+
+// Slugs that get an inline calculator after their article text
+const PERT_SLUGS = new Set(["Trippelanslag_og_Forventningsverdi", "Risikoavsetning_og_Budsjett"]);
+const QDIM_SLUGS = new Set(["Den_Rasjonelle_Formel", "Rasjonell_Formel_Dimensjonering"]);
 
 export async function generateStaticParams() {
   const params: { id: string; slug: string }[] = [];
@@ -19,6 +25,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   const article = getArticle(id, slug);
   if (!article) notFound();
 
+  const showPERT = PERT_SLUGS.has(slug);
+  const showQDim = QDIM_SLUGS.has(slug);
+
   return (
     <div style={{ maxWidth: "48rem", margin: "0 auto", padding: "2.5rem 2rem" }}>
       {/* Breadcrumb */}
@@ -32,6 +41,26 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
 
       {/* Article */}
       <ArticleContent rawContent={article.rawContent} />
+
+      {/* Inline calculator — rendered after the article theory */}
+      {showPERT && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <div className="calculator-block-title">
+            <span className="material-symbols-outlined" style={{ fontSize: "1.125rem" }}>calculate</span>
+            Kalkulator: Trippelanslag (PERT)
+          </div>
+          <PERTCalculator />
+        </div>
+      )}
+      {showQDim && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <div className="calculator-block-title">
+            <span className="material-symbols-outlined" style={{ fontSize: "1.125rem" }}>water_drop</span>
+            Kalkulator: Q_dim (Rasjonell formel)
+          </div>
+          <QDimCalculator />
+        </div>
+      )}
     </div>
   );
 }

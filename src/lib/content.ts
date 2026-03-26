@@ -53,6 +53,24 @@ export function getAllArticles(): Article[] {
   return Object.keys(CATEGORY_FOLDERS).flatMap(getArticlesByCategory);
 }
 
+export function buildSlugToRouteMap(): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const [categoryId, folder] of Object.entries(CATEGORY_FOLDERS)) {
+    const dir = path.join(CONTENT_BASE, folder);
+    if (!fs.existsSync(dir)) continue;
+    for (const filename of fs.readdirSync(dir)) {
+      if (!filename.endsWith(".md")) continue;
+      const slug = filename.replace(".md", "");
+      map[slug] = `/kategori/${categoryId}/${slug}`;
+    }
+  }
+  return map;
+}
+
+export function cleanTitle(s: string): string {
+  return s.replace(/_/g, " ");
+}
+
 export function getArticle(categoryId: string, slug: string): Article | null {
   const folder = CATEGORY_FOLDERS[categoryId];
   if (!folder) return null;
