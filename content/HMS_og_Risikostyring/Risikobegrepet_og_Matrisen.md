@@ -109,7 +109,7 @@ S ↓
 
 **Høyeste konsekvens brukes:** $K = 5$
 
-$$R = S \cdot K = 3 \cdot 5 = 15 \quad \rightarrow \text{ 🔴 Uakseptabel — SJA kreves}$$
+$$R = S \cdot K = 3 \cdot 5 = 15 \quad \rightarrow \text{ ROED: Uakseptabel — SJA kreves}$$
 
 **Tiltak:** Manuell søking med kabeldetektordetektor og håndgraving i fareområdet.
 

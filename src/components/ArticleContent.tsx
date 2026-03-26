@@ -23,6 +23,15 @@ function sanitizeMathBlocks(content: string): string {
     [/≥/g, "\\geq "],
     [/≤/g, "\\leq "],
     [/≈/g, "\\approx "],
+    // Norwegian characters → \text{} wrappers
+    [/å/g, "\\text{å}"],
+    [/ø/g, "\\text{ø}"],
+    [/æ/g, "\\text{æ}"],
+    [/Å/g, "\\text{Å}"],
+    [/Ø/g, "\\text{Ø}"],
+    [/Æ/g, "\\text{Æ}"],
+    // Strip emoji (leave surrounding text)
+    [/\p{Emoji_Presentation}/gu, ""],
   ];
 
   // Apply only within $...$ and $$...$$ delimiters
