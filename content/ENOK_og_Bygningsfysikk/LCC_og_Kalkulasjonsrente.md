@@ -114,11 +114,3 @@ Der:
 **Merk:** Denne metoden tar **ikke** hensyn til diskontering eller energiprisvekst. Den gir et konservativt (for lavt) estimat av lønnsomheten ved høy energiprisvekst.
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva er LCC, og hvilke fire kostnadskomponenter inngår typisk?
-2. Forklar med egne ord hva nåverdi betyr, og hvorfor 100 kr i dag er mer verdt enn 100 kr om 10 år.
-3. Et tiltak koster 80 000 kr å investere og gir 5 000 kr/år i energibesparelse over 30 år. Er det lønnsomt med $r = 4\ \%$? (Hint: annuitetsfaktor for $r=4\ \%$, $n=30$ er ca. 17,3)
-4. Hva er relativ energiprisvekst, og hvordan påvirker den kalkulasjonsrenten i energianalyser?
-5. Hvorfor gir den forenklede LCC-formelen et konservativt estimat?

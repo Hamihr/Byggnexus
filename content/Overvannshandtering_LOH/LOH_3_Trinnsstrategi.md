@@ -101,11 +101,3 @@ Selv et veldimensjonert trinn 2-system vil gå til overløp ved 100-årsregn. Tr
 | **3** | 100-årsregn | Planlagte flomveier | Terrengformgiving, høy sokkel, grøntdrag |
 
 ---
-
-## Øvingsspørsmål
-
-1. Beskriv de tre trinnene i strategien — hva dimensjoneres hvert trinn for?
-2. Hva er minimumskravet til infiltrasjonskapasitet for trinn 1, og hvilken enhet har denne?
-3. Hva betyr det at et tomt har leire i grunnen — hvilket trinn faller bort?
-4. Hva er hensikten med trinn 3 — er målet å forhindre overflateflom?
-5. Forklar hvorfor trinnene er kumulative og ikke alternative.

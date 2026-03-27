@@ -234,24 +234,6 @@ function EVMKort({
   );
 }
 
-// ── Anslagstabell-data ────────────────────────────────────────────────────────
-
-const ANSLAGS_DATA = [
-  { modul: "Grunnarbeid", verdi: "450k", risikoNivå: "HØY" as const },
-  { modul: "Betong & Stål", verdi: "1,2M", risikoNivå: "LAV" as const },
-  { modul: "VVS & Elektro", verdi: "890k", risikoNivå: "MEDIUM" as const },
-  { modul: "Utomhusanlegg", verdi: "220k", risikoNivå: "LAV" as const },
-];
-
-function risikoBadge(nivå: "HØY" | "LAV" | "MEDIUM") {
-  const map = {
-    HØY:    { bg: "rgba(146, 70, 40, 0.1)", color: "var(--color-tertiary)" },
-    MEDIUM: { bg: "var(--color-surface-highest)", color: "var(--color-on-surface-variant)" },
-    LAV:    { bg: "var(--color-secondary-container)", color: "var(--color-primary)" },
-  };
-  return map[nivå];
-}
-
 // ── Coming Soon-kort ──────────────────────────────────────────────────────────
 
 function ComingSoonKort({
@@ -704,8 +686,8 @@ export default function HomeDashboard({
           />
         </div>
 
-        {/* ── Rad 4: PERT-kalkulator (7 kol) + Anslagstabell (5 kol) ── */}
-        <div className="bento-col-7">
+        {/* ── Rad 4: PERT-kalkulator (full bredde) ── */}
+        <div className="bento-col-12">
           <div
             style={{
               backgroundColor: "var(--color-surface-lowest)",
@@ -748,127 +730,6 @@ export default function HomeDashboard({
               </span>
             </div>
             <PERTCalculator />
-          </div>
-        </div>
-
-        <div className="bento-col-5">
-          <div
-            style={{
-              backgroundColor: "var(--color-surface-lowest)",
-              borderRadius: "1.5rem",
-              boxShadow: "var(--shadow-card)",
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ padding: "1.5rem 1.5rem 0.75rem" }}>
-              <h2
-                style={{
-                  fontSize: "1.125rem",
-                  fontWeight: 800,
-                  letterSpacing: "-0.015em",
-                  color: "var(--color-on-surface)",
-                }}
-              >
-                Anslagstabell
-              </h2>
-              <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>
-                Sammenligning av prosjektmoduler
-              </p>
-            </div>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
-                <thead>
-                  <tr style={{ backgroundColor: "var(--color-surface-low)" }}>
-                    {["Modul", "Typisk anslag", "Risiko"].map((h, i) => (
-                      <th
-                        key={h}
-                        style={{
-                          padding: "0.625rem 1.25rem",
-                          fontSize: "0.6875rem",
-                          fontWeight: 700,
-                          color: "var(--color-outline)",
-                          textTransform: "uppercase",
-                          letterSpacing: "0.05em",
-                          textAlign: i > 0 ? "right" : "left",
-                        }}
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {ANSLAGS_DATA.map((rad, i) => {
-                    const badge = risikoBadge(rad.risikoNivå);
-                    return (
-                      <tr
-                        key={rad.modul}
-                        style={{
-                          borderTop: i > 0 ? "1px solid rgba(188, 201, 198, 0.12)" : "none",
-                        }}
-                        onMouseEnter={(e) =>
-                          (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")
-                        }
-                        onMouseLeave={(e) =>
-                          (e.currentTarget.style.backgroundColor = "transparent")
-                        }
-                      >
-                        <td
-                          style={{
-                            padding: "0.875rem 1.25rem",
-                            fontSize: "0.875rem",
-                            fontWeight: 600,
-                            color: "var(--color-on-surface)",
-                          }}
-                        >
-                          {rad.modul}
-                        </td>
-                        <td
-                          style={{
-                            padding: "0.875rem 1.25rem",
-                            fontSize: "0.875rem",
-                            fontVariantNumeric: "tabular-nums",
-                            textAlign: "right",
-                            color: "var(--color-on-surface-variant)",
-                          }}
-                        >
-                          {rad.verdi}
-                        </td>
-                        <td style={{ padding: "0.875rem 1.25rem", textAlign: "right" }}>
-                          <span
-                            style={{
-                              fontSize: "0.625rem",
-                              fontWeight: 700,
-                              padding: "0.2rem 0.5rem",
-                              borderRadius: "9999px",
-                              backgroundColor: badge.bg,
-                              color: badge.color,
-                              letterSpacing: "0.04em",
-                            }}
-                          >
-                            {rad.risikoNivå}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div
-              style={{
-                padding: "0.75rem 1.25rem",
-                backgroundColor: "rgba(240, 244, 248, 0.5)",
-                textAlign: "center",
-              }}
-            >
-              <Link
-                href="/kategori/kost"
-                style={{ color: "var(--color-primary)", fontSize: "0.8125rem", fontWeight: 700, textDecoration: "none" }}
-              >
-                Se full kostnadsmodul →
-              </Link>
-            </div>
           </div>
         </div>
 

@@ -91,11 +91,3 @@ For å normere mot BRA og sammenligne med TEK17-krav (se [[NS3031_og_TEK17]]):
 $$e = \frac{E}{BRA}\ [kWh/(m^2 \cdot år)]$$
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp den generelle energitapsformelen og forklar alle faktorer med enheter.
-2. Hvorfor er faktoren 24 nødvendig i formelen?
-3. Et tak har $U = 0{,}15\ W/(m^2 K)$ og areal $80\ m^2$. Beregn årlig energitap i Oslo.
-4. Hva er forskjellen på å bruke $H = U_w \cdot A$ og $H = H_{tot}$ i formelen?
-5. Beregn spesifikt energibehov for Eksempel B over, dersom $BRA = 200\ m^2$.

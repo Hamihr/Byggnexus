@@ -76,11 +76,3 @@ $$C_{vektet} = \frac{\sum C_i \cdot A_i}{\sum A_i}$$
 $$C_{vektet} = \frac{0{,}90 \cdot 500 + 0{,}20 \cdot 1000}{500 + 1000} = \frac{450 + 200}{1500} = \frac{650}{1500} = 0{,}43$$
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp den rasjonelle formelen og oppgi enheten for hvert ledd.
-2. Et takflate på 800 m² har $C_i = 0{,}90$. Konverter arealet til hektar og beregn $Q_{dim}$ for $I = 130\ l/(s \cdot ha)$ og $K_f = 1{,}25$.
-3. Hva skjer med $Q_{dim}$ om man bytter asfalt med regnbed ($C_i: 0{,}90 \to 0{,}05$)?
-4. Et felt består av 600 m² asfalt ($C=0{,}90$) og 400 m² plen ($C=0{,}20$). Beregn vektet $C_i$.
-5. Hvorfor skal arealet alltid oppgis i hektar i denne formelen?

@@ -95,11 +95,3 @@ Der:
 > **Eksempel:** Med $T_i = 20°C$ og $T_e = -15°C$ ($\Delta T = 35°C$) skal $T_{si} \geq 20 - 0{,}20 \cdot 35 = 13°C$. Dersom overflaten er kaldere enn 13°C er det kondenssrisiko.
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva er forskjellen på en $\psi$-verdi og en $\chi$-verdi, og hva er enhetene for hver av dem?
-2. En balkongplate har $\psi = 0{,}45\ W/(m \cdot K)$ og er 8 m lang. Temperaturforskjellen er 30 K. Beregn ekstra varmetap fra denne kuldebroen.
-3. Hvorfor kan et utvendig hjørne ha negativ $\psi$-verdi?
-4. Skriv opp formelen for total varmetransmisjonskoeffisient $H_T$ og forklar hvert ledd.
-5. Hva er $f_{Rsi}$-kravet, og hva er konsekvensen hvis det ikke er oppfylt?

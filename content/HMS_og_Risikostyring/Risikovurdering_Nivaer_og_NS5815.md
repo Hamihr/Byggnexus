@@ -77,11 +77,3 @@ NS 5815 definerer en firetrinns prosess:
 | **Ansvarlig** | Byggherre | Entreprenør | Arbeidsleder |
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva er forskjellen på SHA-plan, ROS og SJA?
-2. Hvilke fire trinn inngår i risikohåndteringsprosessen iht. NS 5815?
-3. Hva er STOP-prinsippet, og hvorfor er personlig verneutstyr siste prioritet?
-4. Når er det krav om å gjennomføre en SJA?
-5. Hvem er ansvarlig for å utarbeide SHA-planen?

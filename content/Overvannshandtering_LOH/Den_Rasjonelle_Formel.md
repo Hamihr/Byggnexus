@@ -85,6 +85,8 @@ $$\boxed{Q_{dim} = C_i \cdot A_i \cdot I \cdot K_f}$$
 
 > **Viktig:** $K_f$ skal alltid inkluderes i dimensjoneringen av permanente overvannstiltak. Å utelate faktoren er å dimensjonere for et klima som ikke lenger eksisterer.
 
+<div class="callout-info"><strong>Faglig tips:</strong> Klimafaktor (K<sub>f</sub>) settes vanligvis til 1,2, 1,3 eller 1,5 basert på kommunale krav og anleggets levetid. Norsk Vann anbefaler <strong>1,25</strong> som standardverdi ved usikker tidshorisont.</div>
+
 ---
 
 ## 4. Eksempel
@@ -102,11 +104,3 @@ $$Q_{dim} = 0{,}90 \cdot 0{,}05 \cdot 130 \cdot 1{,}25 = 7{,}3\ l/s$$
 Systemet (f.eks. regnbed eller fordrøyningskassett) må dimensjoneres for minst **7,3 l/s** fra dette takarealet.
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp den rasjonelle formelen og forklar alle variablene med enheter.
-2. Et asfaltert p-areal på 2 000 m² ($C_i = 0{,}90$) skal dimensjoneres for 10-årsregn. $I = 150\ l/(s \cdot ha)$, $K_f = 1{,}25$. Beregn $Q_{dim}$.
-3. Hvorfor er det viktig å inkludere $K_f$ i beregningen?
-4. To delnedbørfelt bidrar til samme utløpspunkt: felt A gir $Q_{dim} = 12\ l/s$ og felt B gir $Q_{dim} = 8\ l/s$. Hva er total $Q_{dim}$?
-5. Hva skjer med $Q_{dim}$ hvis avrenningskoeffisienten endres fra 0,90 til 0,20 (f.eks. ved å erstatte asfalt med regnbed)?

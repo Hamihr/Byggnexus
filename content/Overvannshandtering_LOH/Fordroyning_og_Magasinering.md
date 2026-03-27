@@ -118,11 +118,3 @@ Der $C_d \approx 0{,}6$ (utstrømningskoeffisient), $A_{blende}$ er blendeareale
 > I praksis dimensjoneres blenden iterativt eller ved hjelp av nomogrammer/hydraulisk programvare for å sikre at $Q_{ut}$ ikke overstiger kommunens krav ved full magasinhøyde.
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp formelen for fordrøyningsvolum og forklar hvert ledd.
-2. Hvorfor settes $T = 15\ min$ som tommelfingerregel for konsentrasjonstid?
-3. Et nedbørfelt gir $Q_{dim} = 10\ l/s$ og tillatt utslipp er $Q_{ut} = 2\ l/s$. Beregn nødvendig fordrøyningsvolum (bruk $T = 15\ min$).
-4. Hva er en utløpskum, og hvordan fungerer bundblenden?
-5. En fordrøyningskassett har voidandel $\phi = 0{,}95$. Hvilket fysisk volum trenger du for å lagre $V_{fordr} = 6{,}0\ m^3$?

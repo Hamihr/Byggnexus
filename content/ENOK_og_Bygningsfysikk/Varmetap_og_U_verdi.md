@@ -85,11 +85,3 @@ For at en $U_w$-verdi skal være gyldig i offisielle energiberegninger (f.eks. e
 | TEK17-krav (maks) | $1{,}2$ |
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva er U-verdi, og hva er enheten?
-2. En bygningsdel har $R_{tot} = 4{,}5\ m^2 K/W$. Hva er U-verdien?
-3. Hva er forskjellen på $U_g$ og $U_w$, og hvilken skal alltid brukes i energiberegninger?
-4. Et vindu oppgir $U_g = 0{,}5\ W/(m^2 K)$ i brosjyren. Kan du bruke dette tallet direkte i en energiberegning? Begrunn svaret.
-5. Hvilke to dokumentasjonstyper er gyldige for å dokumentere $U_w$ i en offisiell energiberegning?

@@ -96,11 +96,3 @@ Med typisk $\phi = 0{,}95$:
 $$V_{kassett} = \frac{6{,}1}{0{,}95} \approx 6{,}4\ m^3$$
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp formelen for fordrøyningsvolum og forklar hvert ledd.
-2. Hva betyr konsentrasjonstid $T$, og hvilken tommelfingerregel brukes for små felt?
-3. En parkeringsplass ($A = 1\,000\ m^2$, $C_i = 0{,}90$) skal fordrøyes. $I = 130\ l/(s \cdot ha)$, $K_f = 1{,}25$, $Q_{ut} = 3{,}0\ l/s$. Beregn nødvendig fordrøyningsvolum.
-4. Hva er voidandel, og hvorfor er det viktig å ta hensyn til den ved kassettdimensjonering?
-5. Hva skjer med $V_{fordr}$ dersom $Q_{ut}$ økes fra 2 til 5 l/s?

@@ -103,11 +103,3 @@ Der:
 Koblingen mellom klimaskallets varmetap og faktisk energiforbruk beregnes ved å multiplisere med graddagstallet — se [[Energibehov_Generell_Formel]].
 
 ---
-
-## Øvingsspørsmål
-
-1. List opp de fem komponentene i et byggs klimaskall.
-2. Skriv opp formelen for totalt varmetap $H_{tot}$ og forklar hvert ledd.
-3. Hva er forskjellen på $H_{inf}$ og $H_{ve}$, og hva er løsningen for å redusere hvert av dem?
-4. Et bygg har $H_{tot} = 280\ W/K$ og $BRA = 400\ m^2$. Beregn spesifikt varmetapstall $H''$.
-5. Hva sier $H''$ om et bygg, og hvorfor er det nyttig å normere mot BRA?

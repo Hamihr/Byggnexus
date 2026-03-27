@@ -113,11 +113,3 @@ Der:
 **Optimalpunktet** finnes der $\frac{d(LCC)}{d(U_w)} = 0$, eller praktisk: der LCC-kurven er lavest i et Excel-diagram.
 
 ---
-
-## Øvingsspørsmål
-
-1. Hvorfor er en 2. grads polynomtrendlinje mer egnet enn en lineær trendlinje for å modellere prisstrukturen for vinduer?
-2. Hva betyr det at $R^2 = 0{,}65$ for din trendlinje, og hva bør du gjøre?
-3. Gi to eksempler på outliere i et vindusprisdatasett og forklar hvorfor de skaper problemer.
-4. Hva er hensikten med en "Av/På"-kolonne i Excel, og hva er fordelen fremfor å slette rader?
-5. Skriv opp formelen for total LCC og forklar hvordan optimalpunktet finnes.

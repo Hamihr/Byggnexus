@@ -114,11 +114,3 @@ $$R = S \cdot K = 3 \cdot 5 = 15 \quad \rightarrow \text{ ROED: Uakseptabel — 
 **Tiltak:** Manuell søking med kabeldetektordetektor og håndgraving i fareområdet.
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp formelen for risiko og forklar variablene.
-2. En hendelse har $S = 4$ og $K = 3$. Beregn $R$ og avgjør om risikoen er akseptabel (grønn/gul/rød).
-3. Hva er Sikkerhetssirkelen, og hva er de fire sektorene?
-4. Forklar med et eksempel hvorfor man bruker **høyeste** konsekvens i en risikomatrise, ikke gjennomsnitt.
-5. Hva skjer med $R$ dersom man innfører et tiltak som halverer $S$?

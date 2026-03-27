@@ -96,11 +96,3 @@ $$I_{dim} = 130 \cdot 1{,}25 = 162{,}5\ l/(s \cdot ha)$$
 5. **Sett inn** i formelen: $Q_{dim} = C_i \cdot A_i \cdot I_{dim}$
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva betyr det at et regnvær har 10 års returperiode?
-2. Hvorfor er det den nedbørvarigheten som tilsvarer konsentrasjonstiden som er dimensjonerende?
-3. Du har et nedbørfelt der $T_c = 20\ min$. Hvilken varighet skal du lese av på IVF-kurven?
-4. Hvorfor er historiske IVF-data ikke tilstrekkelig for fremtidig dimensjonering av permanente konstruksjoner?
-5. Hva er forskjellen på $I$ direkte fra NEVINA og $I_{dim}$ brukt i den rasjonelle formelen?

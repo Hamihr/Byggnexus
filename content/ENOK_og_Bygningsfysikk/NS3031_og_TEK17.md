@@ -111,11 +111,3 @@ $$e_{netto} = \frac{E_{netto}}{A_{BRA}}\ [kWh/(m^2 \cdot år)]$$
 Dette er verdien som sammenlignes mot energirammen i TEK17.
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva er forskjellen på energiramme-metoden og tiltaksmodellen i TEK17?
-2. Hva er maks tillatt U-verdi for yttervegger og vinduer etter TEK17?
-3. Skriv opp formelen for netto oppvarmingsbehov $Q_{H,nd}$ og forklar hvert ledd.
-4. Hvordan henger $H_T$ fra NS 3031 sammen med U-verdier og kuldebroer?
-5. Et småhus har beregnet $e_{netto} = 115\ kWh/(m^2 \cdot år)$. Oppfyller det TEK17? Begrunn svaret.

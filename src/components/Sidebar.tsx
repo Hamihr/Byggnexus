@@ -176,6 +176,18 @@ export default function Sidebar({
             );
           })}
         </div>
+
+        {/* Oppgavebank — eget menypunkt */}
+        <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(188,201,198,0.15)" }}>
+          <p className="section-label" style={{ padding: "0 0.75rem", marginBottom: "0.5rem" }}>Verktøy</p>
+          <Link
+            href="/oppgavebank"
+            className={`nav-link${pathname === "/oppgavebank" ? " nav-link-active" : ""}`}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>quiz</span>
+            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Oppgavebank</span>
+          </Link>
+        </div>
       </nav>
 
       {/* Footer */}

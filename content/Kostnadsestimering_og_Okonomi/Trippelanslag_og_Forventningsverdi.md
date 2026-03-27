@@ -52,10 +52,3 @@ I byggeprosjekter er kostnadsfordelingen **høyreskjev**:
 $$E = \frac{180\,000 + 4 \cdot 240\,000 + 360\,000}{6} = \frac{1\,500\,000}{6} = 250\,000\ \text{kr}$$
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp PERT-formelen og forklar alle variablene.
-2. Hva betyr P10 og P90?
-3. Hvorfor er $E$ alltid høyere enn $T$ i et høyreskjevt prosjekt?
-4. Beregn $E$ for $L = 50\,000$, $T = 80\,000$, $H = 140\,000$ kr.

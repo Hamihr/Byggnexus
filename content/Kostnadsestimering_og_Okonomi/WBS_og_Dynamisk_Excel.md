@@ -58,9 +58,3 @@ En profesjonell kalkyle i Excel bygges rundt WBS-strukturen. Hver underpost får
 | G | Risikoavsetning $= F - D$ |
 
 ---
-
-## Øvingsspørsmål
-
-1. Forklar hva WBS er og hvorfor det brukes i kalkyler.
-2. Hva er forskjellen på en hovedpost og en underpost i WBS?
-3. Hvilke tre Excel-funksjoner nevnes for dynamisk WBS-håndtering, og hva gjør hver av dem?

@@ -90,11 +90,3 @@ $$k_{infiltrasjon} = 10^{-5}\ m/s$$
 > **Viktig:** Trinnene er **ikke** alternativer — de er **kumulative lag**. Et komplett overvannssystem skal ivareta alle tre trinnene simultant.
 
 ---
-
-## Øvingsspørsmål
-
-1. Forklar tre-trinns strategien med egne ord — hva dimensjoneres hvert trinn for?
-2. Hva er infiltrasjonskapasitet, og hvilken tommelfingerregel brukes for grøntarealer med ukjent kapasitet?
-3. Hva er forskjellen på infiltrasjon (trinn 1) og fordrøyning (trinn 2)?
-4. Hvorfor er trinn 3 ikke et alternativ til trinn 1 og 2 — men et supplement?
-5. En tomt har leire i grunnen ($k \approx 10^{-8}\ m/s$). Hvilket trinn av strategien er ikke mulig å gjennomføre, og hva bør man gjøre i stedet?

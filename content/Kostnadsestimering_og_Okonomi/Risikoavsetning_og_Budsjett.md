@@ -40,9 +40,3 @@ $$\text{Risikoavsetning} = 250\,000 - 240\,000 = 10\,000\ \text{kr}$$
 | **Prosjektnivå** | Overordnet reserve for scope-endringer og markedssvingninger |
 
 ---
-
-## Øvingsspørsmål
-
-1. Skriv opp formelen for risikoavsetning og forklar hva den representerer.
-2. Hvorfor er risikoavsetning en matematisk nødvendighet og ikke en "sikkerhetsmargin"?
-3. Hva er forskjellen på risikoavsetning på post-nivå og prosjektnivå?

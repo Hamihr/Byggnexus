@@ -89,11 +89,3 @@ $$LCC = 88\ kWh/m^2 \cdot 1{,}2\ kr/kWh \cdot 30\ år = 3\,168\ kr/m^2$$
 Dette betyr at et vindu med $U_w = 1{,}0$ koster over 3 000 kr/m² i oppvarmingskostnader alene over 30 år — kun grunnet varmetap gjennom glasset.
 
 ---
-
-## Øvingsspørsmål
-
-1. Hva måler graddagstall (GD), og hva er enheten?
-2. Hvorfor er faktoren 24 med i energitapsformelen $E = U_w \cdot GD \cdot 24 / 1000$?
-3. Et vindu med $U_w = 0{,}8\ W/(m^2 K)$ monteres i Oslo (GD = 3666). Beregn energitapet per m² per år.
-4. Et gammelt vindu ($U_w = 2{,}0$) byttes ut med et nytt ($U_w = 0{,}9$). Hva er den årlige energibesparelsen per m² i Oslo?
-5. Beregn LCC-kostnaden over 30 år for vinduet i spørsmål 3 (energipris 1,2 kr/kWh).
