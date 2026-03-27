@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo } from "react";
+import { InlineMath, BlockMath } from "react-katex";
 import VisBeregning from "./VisBeregning";
 import {
   AreaChart,
@@ -259,17 +260,52 @@ export default function PERTCalculator() {
         <VisBeregning
           label="Vis trinnvis beregning"
           steps={[
-            <p key="1"><strong>Formel (PERT/Beta):</strong> E = (L + 4T + H) / 6<br /><span style={{ fontSize: "0.75rem", color: "var(--color-outline)" }}>Vekter T med faktor 4 — typisk anslag er mest sannsynlig.</span></p>,
-            <p key="2"><strong>Sett inn verdiene:</strong><br />E = ({fmt(lv)} kr + 4 × {fmt(tv)} kr + {fmt(hv)} kr) / 6</p>,
-            <p key="3"><strong>Beregn 4T:</strong><br />4 × {fmt(tv)} = {fmt(4 * tv)} kr<br />Telleren: {fmt(lv)} + {fmt(4 * tv)} + {fmt(hv)} = <strong>{fmt(lv + 4 * tv + hv)} kr</strong></p>,
-            <p key="4"><strong>Del på 6:</strong><br />{fmt(lv + 4 * tv + hv)} / 6 = <strong style={{ color: "var(--color-primary)", fontSize: "1rem" }}>{fmt(E)} kr</strong></p>,
-            <p key="5"><strong>Risikoavsetning (E − T):</strong><br />{fmt(E)} − {fmt(tv)} = <strong style={{ color: "var(--color-tertiary)" }}>{fmt(risk!)} kr</strong><br /><span style={{ fontSize: "0.75rem", color: "var(--color-outline)" }}>Nødvendig buffer over typisk anslag pga. høyreskjev fordeling.</span></p>,
-            <p key="6"><strong>Standardavvik: σ = (H − L) / 6</strong><br />σ = ({fmt(hv)} − {fmt(lv)}) / 6 = {fmt(hv - lv)} / 6 = <strong>{fmt(sigma)} kr</strong></p>,
+            <div key="1">
+              <p><strong>Formel (PERT/Beta)</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math="E = \frac{L + 4T + H}{6}" />
+              </div>
+              <p style={{ fontSize: "0.75rem", color: "var(--color-outline)" }}>Vekter T med faktor 4 — typisk anslag er mest sannsynlig.</p>
+            </div>,
+            <div key="2">
+              <p><strong>Sett inn verdiene</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`E = \\frac{${fmt(lv)} + 4 \\times ${fmt(tv)} + ${fmt(hv)}}{6}`} />
+              </div>
+            </div>,
+            <div key="3">
+              <p><strong>Beregn telleren</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`4T = 4 \\times ${fmt(tv)} = ${fmt(4 * tv)} \\text{ kr}`} />
+                <BlockMath math={`\\text{Teller} = ${fmt(lv)} + ${fmt(4 * tv)} + ${fmt(hv)} = ${fmt(lv + 4 * tv + hv)} \\text{ kr}`} />
+              </div>
+            </div>,
+            <div key="4">
+              <p><strong>Del på 6 → forventningsverdi E</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`E = \\frac{${fmt(lv + 4 * tv + hv)}}{6} = ${fmt(E!)} \\text{ kr}`} />
+              </div>
+            </div>,
+            <div key="5">
+              <p><strong>Risikoavsetning</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`E - T = ${fmt(E!)} - ${fmt(tv)} = ${fmt(risk!)} \\text{ kr}`} />
+              </div>
+              <p style={{ fontSize: "0.75rem", color: "var(--color-outline)" }}>Nødvendig buffer over typisk anslag pga. høyreskjev fordeling.</p>
+            </div>,
+            <div key="6">
+              <p><strong>Standardavvik</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`\\sigma = \\frac{H - L}{6} = \\frac{${fmt(hv)} - ${fmt(lv)}}{6} = ${fmt(sigma!)} \\text{ kr}`} />
+              </div>
+            </div>,
             <div key="7">
-              <p><strong>Varians: σ² = {fmt(sigma)}²</strong></p>
-              <p style={{ marginTop: "0.25rem" }}>σ² = <strong>{fmt(variance)} kr²</strong></p>
-              <p style={{ marginTop: "0.375rem", padding: "0.5rem 0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontSize: "0.75rem", color: "var(--color-on-secondary-container)" }}>
-                <strong>68%-konfidensintervall (E ± σ):</strong><br />{fmt(E - sigma)} – {fmt(E + sigma)} kr<br />
+              <p><strong>Varians og konfidensintervall</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`\\sigma^2 = ${fmt(sigma!)}^2 = ${fmt(variance!)} \\text{ kr}^2`} />
+                <BlockMath math={`E \\pm \\sigma = [${fmt(E! - sigma!)},\\ ${fmt(E! + sigma!)}] \\text{ kr}`} />
+              </div>
+              <p style={{ padding: "0.5rem 0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontSize: "0.75rem", color: "var(--color-on-secondary-container)" }}>
                 68 % av alle mulige utfall forventes å lande i dette intervallet.
               </p>
             </div>,

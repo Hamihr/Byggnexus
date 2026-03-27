@@ -194,6 +194,13 @@ export default function Sidebar({
             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>account_tree</span>
             <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>CPM-kalkulator</span>
           </Link>
+          <Link
+            href="/hms"
+            className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield</span>
+            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>HMS & Sikkerhet</span>
+          </Link>
         </div>
       </nav>
 

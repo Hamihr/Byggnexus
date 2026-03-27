@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { InlineMath, BlockMath } from "react-katex";
 import VisBeregning from "./VisBeregning";
 
 // ── Overflatetyper med avrenningskoeffisienter ────────────────────────────────
@@ -156,31 +157,30 @@ export default function LOHKalkulator() {
               <p style={{ fontWeight: 700, color: "var(--color-primary)", marginTop: "0.25rem" }}>A_ha = {fmt2(A_ha)} ha</p>
               <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Regnintensiteten I er oppgitt per hektar — arealenheten må konverteres.</p>
             </div>,
-            <p key="3">
-              <strong>Trinn 3 — Sett opp formelen</strong><br />
-              <span style={{ fontFamily: "monospace", fontSize: "1rem", color: "var(--color-on-surface)", display: "block", marginTop: "0.375rem" }}>
-                Q<sub>dim</sub> = C · I · A<sub>ha</sub> · k<sub>f</sub>
-              </span>
-              <span style={{ fontSize: "0.7rem", color: "var(--color-outline)", display: "block", marginTop: "0.25rem" }}>
-                Enhetskontroll: [−] × [l/(s·ha)] × [ha] × [−] = <strong>[l/s]</strong> ✓
-              </span>
-            </p>,
-            <p key="4">
-              <strong>Trinn 4 — Utfør multiplikasjonen</strong><br />
-              <span style={{ fontFamily: "monospace", display: "block", marginTop: "0.375rem" }}>
-                Q<sub>dim</sub> = {C} × {I} × {fmt2(A_ha)} × {kf}
-              </span>
-              <span style={{ fontFamily: "monospace", display: "block" }}>
-                Q<sub>dim</sub> = {fmt2(C * I)} × {fmt2(A_ha)} × {kf}
-              </span>
-              <span style={{ fontFamily: "monospace", display: "block" }}>
-                Q<sub>dim</sub> = {fmt2(C * I * A_ha)} × {kf}
-              </span>
-            </p>,
+            <div key="3">
+              <p><strong>Trinn 3 — Sett opp formelen</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math="Q_{dim} = C \cdot I \cdot A_{ha} \cdot k_f" />
+              </div>
+              <p style={{ fontSize: "0.7rem", color: "var(--color-outline)" }}>
+                Enhetskontroll: <InlineMath math="[-] \times \left[\frac{l}{s \cdot ha}\right] \times [ha] \times [-] = [l/s]" /> ✓
+              </p>
+            </div>,
+            <div key="4">
+              <p><strong>Trinn 4 — Utfør multiplikasjonen</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`Q_{dim} = ${C} \\cdot ${I} \\cdot ${fmt2(A_ha)} \\cdot ${kf}`} />
+                <BlockMath math={`Q_{dim} = ${fmt2(C * I)} \\cdot ${fmt2(A_ha)} \\cdot ${kf}`} />
+                <BlockMath math={`Q_{dim} = ${fmt2(C * I * A_ha)} \\cdot ${kf}`} />
+              </div>
+            </div>,
             <div key="5">
               <p><strong>Trinn 5 — Sluttresultat</strong></p>
+              <div style={{ margin: "0.5rem 0" }}>
+                <BlockMath math={`Q_{dim} = ${fmt2(Q_dim)} \\ \\text{l/s}`} />
+              </div>
               <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-primary)", marginTop: "0.375rem", fontVariantNumeric: "tabular-nums" }}>
-                Q<sub>dim</sub> = {fmt2(Q_dim)} l/s
+                {fmt2(Q_dim)} l/s
               </p>
               <p style={{ marginTop: "0.5rem", padding: "0.5rem 0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontSize: "0.75rem", color: "var(--color-on-secondary-container)" }}>
                 <strong>Tolkning:</strong> Dreneringssystemet (rørledning, renne, fordrøyningskum) må dimensjoneres for <strong>{fmt2(Q_dim)} l/s</strong>.

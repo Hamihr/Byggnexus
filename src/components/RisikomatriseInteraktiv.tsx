@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { InlineMath, BlockMath } from "react-katex";
 
 const COLS = [1, 2, 3, 4, 5]; // Konsekvens
 const ROWS = [5, 4, 3, 2, 1]; // Sannsynlighet (høyest øverst)
@@ -169,16 +170,9 @@ export default function RisikomatriseInteraktiv() {
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
             <div>
               <p className="section-label" style={{ marginBottom: "0.125rem" }}>Risikovurdering</p>
-              <p
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: 800,
-                  color: riskTextColor(r),
-                  lineHeight: 1.1,
-                }}
-              >
-                R = {selected.s} × {selected.k} = {r}
-              </p>
+              <div style={{ fontSize: "1.25rem", fontWeight: 800, color: riskTextColor(r), lineHeight: 1.2 }}>
+                <BlockMath math={`R = S \\times K = ${selected.s} \\times ${selected.k} = ${r}`} />
+              </div>
               <p
                 style={{
                   fontSize: "0.875rem",
