@@ -1,7 +1,22 @@
 "use client";
 import { useState, useMemo, useEffect } from "react";
+import katex from "katex";
 import { OPPGAVEBANK, type OppgaveKategori, type Vanskelighetsgrad } from "@/lib/oppgavebank-data";
 import VisBeregning from "./VisBeregning";
+
+/** Gjengir $...$ som ekte KaTeX, **...** som <strong> */
+function renderMath(text: string): string {
+  return text
+    .replace(/\\\\/g, "")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\$([^$]+)\$/g, (_, math) => {
+      try {
+        return katex.renderToString(math.trim(), { throwOnError: false, displayMode: false });
+      } catch {
+        return `<em>${math}</em>`;
+      }
+    });
+}
 
 const STORAGE_KEY = "byggnexus_oppgave_completed";
 
@@ -302,11 +317,7 @@ export default function OppgavebankVisning() {
                           </span>
                           <p
                             style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--color-on-surface)", lineHeight: 1.55 }}
-                            dangerouslySetInnerHTML={{
-                              __html: oppgave.spørsmål
-                                .replace(/\$([^$]+)\$/g, "<em>$1</em>")
-                                .replace(/\\\\/g, ""),
-                            }}
+                            dangerouslySetInnerHTML={{ __html: renderMath(oppgave.spørsmål) }}
                           />
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
@@ -348,12 +359,7 @@ export default function OppgavebankVisning() {
                         <VisBeregning label="Vis fasit">
                           <p
                             style={{ whiteSpace: "pre-wrap" }}
-                            dangerouslySetInnerHTML={{
-                              __html: oppgave.fasit
-                                .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-                                .replace(/\$([^$]+)\$/g, "<em>$1</em>")
-                                .replace(/\\\\/g, ""),
-                            }}
+                            dangerouslySetInnerHTML={{ __html: renderMath(oppgave.fasit) }}
                           />
                         </VisBeregning>
                       </div>

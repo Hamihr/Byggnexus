@@ -187,6 +187,13 @@ export default function Sidebar({
             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>quiz</span>
             <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Oppgavebank</span>
           </Link>
+          <Link
+            href="/cpm"
+            className={`nav-link${pathname === "/cpm" ? " nav-link-active" : ""}`}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>account_tree</span>
+            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>CPM-kalkulator</span>
+          </Link>
         </div>
       </nav>
 

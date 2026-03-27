@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import VisBeregning from "./VisBeregning";
 import {
   AreaChart,
@@ -95,9 +95,11 @@ export default function PERTCalculator() {
   const sigma = hasValues && hv !== null && lv !== null ? (hv! - lv!) / 6 : null;
   const variance = sigma !== null ? sigma * sigma : null;
 
-  const chartData = hasValues && lv !== null && tv !== null && hv !== null && hv > lv
-    ? generatePERTData(lv, tv, hv)
-    : [];
+  const chartData = useMemo(() => {
+    if (!hasValues || lv === null || tv === null || hv === null || hv <= lv) return [];
+    return generatePERTData(lv, tv, hv);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lv, tv, hv]);
 
   return (
     <div className="card">
@@ -254,29 +256,25 @@ export default function PERTCalculator() {
       )}
 
       {hasValues && E !== null && lv !== null && tv !== null && hv !== null && sigma !== null && variance !== null && (
-        <VisBeregning>
-          <p style={{ marginBottom: "0.375rem" }}><strong>Formel:</strong> E = (L + 4T + H) / 6</p>
-          <p>E = ({fmt(lv)} kr + 4 × {fmt(tv)} kr + {fmt(hv)} kr) / 6</p>
-          <p>E = ({fmt(lv)} + {fmt(4 * tv)} + {fmt(hv)}) / 6</p>
-          <p>E = {fmt(lv + 4 * tv + hv)} / 6</p>
-          <p style={{ marginTop: "0.5rem", fontWeight: 700, color: "var(--color-primary)" }}>
-            E = {fmt(E)} kr
-          </p>
-          {risk !== null && (
-            <p style={{ marginTop: "0.625rem" }}>
-              <strong>Risikoavsetning:</strong> E − T = {fmt(E)} − {fmt(tv)} = <strong>{fmt(risk)} kr</strong>
-            </p>
-          )}
-          <div style={{ marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(188,201,198,0.2)" }}>
-            <p><strong>Standardavvik:</strong> σ = (H − L) / 6</p>
-            <p>σ = ({fmt(hv)} − {fmt(lv)}) / 6 = {fmt(hv - lv)} / 6</p>
-            <p style={{ fontWeight: 700, color: "var(--color-on-surface-variant)" }}>σ = {fmt(sigma)} kr</p>
-            <p style={{ marginTop: "0.5rem" }}><strong>Varians:</strong> σ² = {fmt(sigma)}² = <strong>{fmt(variance)} kr²</strong></p>
-            <p style={{ marginTop: "0.5rem", fontSize: "0.75rem", color: "var(--color-outline)" }}>
-              68 %-intervall (E ± σ): {fmt(E - sigma)} – {fmt(E + sigma)} kr
-            </p>
-          </div>
-        </VisBeregning>
+        <VisBeregning
+          label="Vis trinnvis beregning"
+          steps={[
+            <p key="1"><strong>Formel (PERT/Beta):</strong> E = (L + 4T + H) / 6<br /><span style={{ fontSize: "0.75rem", color: "var(--color-outline)" }}>Vekter T med faktor 4 — typisk anslag er mest sannsynlig.</span></p>,
+            <p key="2"><strong>Sett inn verdiene:</strong><br />E = ({fmt(lv)} kr + 4 × {fmt(tv)} kr + {fmt(hv)} kr) / 6</p>,
+            <p key="3"><strong>Beregn 4T:</strong><br />4 × {fmt(tv)} = {fmt(4 * tv)} kr<br />Telleren: {fmt(lv)} + {fmt(4 * tv)} + {fmt(hv)} = <strong>{fmt(lv + 4 * tv + hv)} kr</strong></p>,
+            <p key="4"><strong>Del på 6:</strong><br />{fmt(lv + 4 * tv + hv)} / 6 = <strong style={{ color: "var(--color-primary)", fontSize: "1rem" }}>{fmt(E)} kr</strong></p>,
+            <p key="5"><strong>Risikoavsetning (E − T):</strong><br />{fmt(E)} − {fmt(tv)} = <strong style={{ color: "var(--color-tertiary)" }}>{fmt(risk!)} kr</strong><br /><span style={{ fontSize: "0.75rem", color: "var(--color-outline)" }}>Nødvendig buffer over typisk anslag pga. høyreskjev fordeling.</span></p>,
+            <p key="6"><strong>Standardavvik: σ = (H − L) / 6</strong><br />σ = ({fmt(hv)} − {fmt(lv)}) / 6 = {fmt(hv - lv)} / 6 = <strong>{fmt(sigma)} kr</strong></p>,
+            <div key="7">
+              <p><strong>Varians: σ² = {fmt(sigma)}²</strong></p>
+              <p style={{ marginTop: "0.25rem" }}>σ² = <strong>{fmt(variance)} kr²</strong></p>
+              <p style={{ marginTop: "0.375rem", padding: "0.5rem 0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontSize: "0.75rem", color: "var(--color-on-secondary-container)" }}>
+                <strong>68%-konfidensintervall (E ± σ):</strong><br />{fmt(E - sigma)} – {fmt(E + sigma)} kr<br />
+                68 % av alle mulige utfall forventes å lande i dette intervallet.
+              </p>
+            </div>,
+          ]}
+        />
       )}
     </div>
   );

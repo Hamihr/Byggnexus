@@ -392,7 +392,7 @@ export default function HomeDashboard({
           {[
             { val: totalArticles, label: "Artikler" },
             { val: categories.length, label: "Emner" },
-            { val: 4, label: "Kalkulatorer" },
+            { val: 5, label: "Kalkulatorer" },
           ].map(({ val, label }) => (
             <div key={label}>
               <p
@@ -913,14 +913,34 @@ export default function HomeDashboard({
           </div>
         </div>
 
-        {/* ── Rad 6: Coming Soon — WBS + SJA (6 kol × 2) ── */}
+        {/* ── Rad 6: CPM (6 kol) + SJA Coming Soon (6 kol) ── */}
         <div className="bento-col-6">
-          <ComingSoonKort
-            icon="account_tree"
-            tittel="WBS-visualisering"
-            beskrivelse="Bryt ned prosjektet og generer kostnadsgrunnlag for S-kurven."
-            accent="var(--color-primary)"
-          />
+          <Link href="/cpm" style={{ textDecoration: "none" }}>
+            <div
+              className="card"
+              style={{ cursor: "pointer", height: "100%", transition: "box-shadow 200ms" }}
+              onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "var(--shadow-card-hover)")}
+              onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "var(--shadow-card)")}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", gap: "1rem" }}>
+                <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.875rem", background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <span className="material-symbols-outlined" style={{ color: "white", fontSize: "1.375rem" }}>account_tree</span>
+                </div>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.375rem" }}>
+                    <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-on-surface)", letterSpacing: "-0.01em" }}>CPM-kalkulator</h3>
+                    <span style={{ fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", backgroundColor: "var(--color-secondary-container)", color: "var(--color-primary)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Nytt</span>
+                  </div>
+                  <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", lineHeight: 1.6 }}>
+                    Beregn kritisk sti, float og prosjektlengde. Gantt-diagram inkludert.
+                  </p>
+                  <p style={{ fontSize: "0.75rem", color: "var(--color-primary)", marginTop: "0.625rem", fontWeight: 600 }}>
+                    Åpne kalkulator →
+                  </p>
+                </div>
+              </div>
+            </div>
+          </Link>
         </div>
         <div className="bento-col-6">
           <ComingSoonKort
