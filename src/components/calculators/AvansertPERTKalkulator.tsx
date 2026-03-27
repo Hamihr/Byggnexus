@@ -25,17 +25,15 @@ function fmt2(n: number) { return n.toLocaleString("nb-NO", { maximumFractionDig
 function fmt4(n: number) { return n.toFixed(4); }
 
 // ── SVG Beta-graf ─────────────────────────────────────────────────────────────
-const SVG_W = 560, SVG_H = 180, PAD = { l: 16, r: 16, t: 28, b: 16 };
+const SVG_W = 560, SVG_H = 196, PAD = { l: 16, r: 16, t: 28, b: 32 };
 const INNER_W = SVG_W - PAD.l - PAD.r;
 const INNER_H = SVG_H - PAD.t - PAD.b;
 
-function BetaGraf({ P1, M, P99, Te }: { P1: number; M: number; P99: number; Te: number }) {
+function BetaGraf({ P1, M, P99, Te, sigma }: { P1: number; M: number; P99: number; Te: number; sigma: number }) {
   const range = P99 - P1;
   if (range <= 0) return null;
 
-  // P1/P99 representerer ±3σ fra modus — bruk bredere Beta-parametre for å reflektere dette
   const normM = Math.min(0.99, Math.max(0.01, (M - P1) / range));
-  // Med P1/P99 som ±3σ bruker vi en mer konservativ (flatere) fordeling
   const alpha = 1 + 3 * normM;
   const beta  = 1 + 3 * (1 - normM);
 
@@ -62,6 +60,22 @@ function BetaGraf({ P1, M, P99, Te }: { P1: number; M: number; P99: number; Te: 
   const lastPt  = toSVG(P99, 0);
   const fillPath = pathPts.join(" ") + ` L${lastPt.px},${lastPt.py} L${firstPt.px},${firstPt.py} Z`;
 
+  // σ-sone
+  const sigLow  = Math.max(P1, Te - sigma);
+  const sigHigh = Math.min(P99, Te + sigma);
+  const sigmaZonePts: string[] = [];
+  for (let i = 0; i <= POINTS; i++) {
+    const xVal = P1 + (i / POINTS) * range;
+    if (xVal < sigLow || xVal > sigHigh) continue;
+    const { px, py } = toSVG(xVal, ys[i]);
+    sigmaZonePts.push(`${sigmaZonePts.length === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`);
+  }
+  const sigLowPx  = toSVG(sigLow,  0);
+  const sigHighPx = toSVG(sigHigh, 0);
+  const sigmaFill = sigmaZonePts.length > 1
+    ? sigmaZonePts.join(" ") + ` L${sigHighPx.px},${sigHighPx.py} L${sigLowPx.px},${sigLowPx.py} Z`
+    : "";
+
   const refs = [
     { val: P1,  label: "P₁",  color: "#6d7a77", dash: "4 3" },
     { val: M,   label: "M",   color: "#3f6560", dash: "4 3" },
@@ -79,6 +93,20 @@ function BetaGraf({ P1, M, P99, Te }: { P1: number; M: number; P99: number; Te: 
       </defs>
       <line x1={PAD.l} y1={PAD.t + INNER_H} x2={PAD.l + INNER_W} y2={PAD.t + INNER_H} stroke="#e0e8e6" strokeWidth={1} />
       <path d={fillPath} fill="url(#advGrad)" />
+      {sigmaFill && <path d={sigmaFill} fill="#005147" fillOpacity={0.18} />}
+      {[sigLow, sigHigh].map((v, idx) => {
+        const xP = PAD.l + ((v - P1) / range) * INNER_W;
+        return (
+          <g key={idx}>
+            <line x1={xP} y1={PAD.t} x2={xP} y2={PAD.t + INNER_H}
+              stroke="#723521" strokeWidth={1} strokeDasharray="3 3" strokeOpacity={0.6} />
+            <text x={xP} y={PAD.t + INNER_H + 12} textAnchor="middle"
+              style={{ fontSize: "8px", fill: "#723521", fontFamily: "Manrope, sans-serif" }}>
+              {idx === 0 ? "Tₑ−σ" : "Tₑ+σ"}
+            </text>
+          </g>
+        );
+      })}
       <path d={pathPts.join(" ")} fill="none" stroke="#005147" strokeWidth={2} />
       {refs.map(({ val, label, color, dash }) => {
         const xP = PAD.l + ((val - P1) / range) * INNER_W;
@@ -116,12 +144,13 @@ export default function AvansertPERTKalkulator() {
 
   const ok = p1v !== null && mv !== null && p99v !== null && errors.length === 0;
 
-  const { Te, risikoavsetning, bredere } = useMemo(() => {
-    if (!ok || p1v === null || mv === null || p99v === null) return { Te: null, risikoavsetning: null, bredere: null };
+  const { Te, risikoavsetning, bredere, sigma } = useMemo(() => {
+    if (!ok || p1v === null || mv === null || p99v === null) return { Te: null, risikoavsetning: null, bredere: null, sigma: null };
     const Te = (p1v + 2.9 * mv + p99v) / 4.9;
     const risikoavsetning = Te - mv;
     const bredere = p99v - p1v;
-    return { Te, risikoavsetning, bredere };
+    const sigma = (p99v - p1v) / 6; // P1/P99 ≈ ±3σ, så range = 6σ
+    return { Te, risikoavsetning, bredere, sigma };
   }, [ok, p1v, mv, p99v]);
 
   return (
@@ -154,7 +183,7 @@ export default function AvansertPERTKalkulator() {
       {/* SVG graf */}
       {ok && p1v !== null && mv !== null && p99v !== null && p99v > p1v && Te !== null && (
         <div style={{ marginBottom: "1rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "0.75rem" }}>
-          <BetaGraf P1={p1v} M={mv} P99={p99v} Te={Te} />
+          <BetaGraf P1={p1v} M={mv} P99={p99v} Te={Te} sigma={sigma ?? 0} />
         </div>
       )}
 

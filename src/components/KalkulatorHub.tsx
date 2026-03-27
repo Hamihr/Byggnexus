@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { InlineMath, BlockMath } from "react-katex";
 import dynamic from "next/dynamic";
@@ -246,7 +247,23 @@ const INFO = {
 
 // ── Hoved-komponent ───────────────────────────────────────────────────────────
 export default function KalkulatorHub() {
-  const [activeTab, setActiveTab] = useState<TabId>("prosjekt");
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const tabFromUrl = searchParams.get("tab") as TabId | null;
+  const validTab = TABS.find((t) => t.id === tabFromUrl) ? tabFromUrl! : "prosjekt";
+  const [activeTab, setActiveTab] = useState<TabId>(validTab);
+
+  // Sync if URL changes externally (back/forward)
+  useEffect(() => {
+    if (validTab !== activeTab) setActiveTab(validTab);
+  }, [validTab]); // eslint-disable-line
+
+  function handleTabChange(tabId: TabId) {
+    setActiveTab(tabId);
+    router.replace(`${pathname}?tab=${tabId}`, { scroll: false });
+  }
 
   return (
     <div style={{ padding: "1.5rem", maxWidth: "1400px", margin: "0 auto" }}>
@@ -284,7 +301,7 @@ export default function KalkulatorHub() {
         {TABS.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => handleTabChange(tab.id)}
             style={{
               position: "relative",
               padding: "0.5rem 1rem",

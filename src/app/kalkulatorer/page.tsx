@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import KalkulatorHub from "@/components/KalkulatorHub";
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function KalkulatorerPage() {
-  return <KalkulatorHub />;
+  return (
+    <Suspense fallback={null}>
+      <KalkulatorHub />
+    </Suspense>
+  );
 }

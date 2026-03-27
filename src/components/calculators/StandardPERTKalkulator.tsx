@@ -24,11 +24,11 @@ function fmt(n: number) { return n.toLocaleString("nb-NO", { maximumFractionDigi
 function fmt2(n: number) { return n.toLocaleString("nb-NO", { maximumFractionDigits: 2 }); }
 
 // ── SVG Beta-graf ─────────────────────────────────────────────────────────────
-const SVG_W = 560, SVG_H = 180, PAD = { l: 16, r: 16, t: 28, b: 16 };
+const SVG_W = 560, SVG_H = 196, PAD = { l: 16, r: 16, t: 28, b: 32 };
 const INNER_W = SVG_W - PAD.l - PAD.r;
 const INNER_H = SVG_H - PAD.t - PAD.b;
 
-function BetaGraf({ L, T, H, Te }: { L: number; T: number; H: number; Te: number }) {
+function BetaGraf({ L, T, H, Te, sigma }: { L: number; T: number; H: number; Te: number; sigma: number }) {
   const range = H - L;
   if (range <= 0) return null;
 
@@ -59,6 +59,22 @@ function BetaGraf({ L, T, H, Te }: { L: number; T: number; H: number; Te: number
   const lastPt  = toSVG(H, 0);
   const fillPath = pathPts.join(" ") + ` L${lastPt.px},${lastPt.py} L${firstPt.px},${firstPt.py} Z`;
 
+  // σ-sone: klipp kurven mellom Te−σ og Te+σ
+  const sigLow  = Math.max(L, Te - sigma);
+  const sigHigh = Math.min(H, Te + sigma);
+  const sigmaZonePts: string[] = [];
+  for (let i = 0; i <= POINTS; i++) {
+    const xVal = L + (i / POINTS) * range;
+    if (xVal < sigLow || xVal > sigHigh) continue;
+    const { px, py } = toSVG(xVal, ys[i]);
+    sigmaZonePts.push(`${sigmaZonePts.length === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`);
+  }
+  const sigLowPx  = toSVG(sigLow,  0);
+  const sigHighPx = toSVG(sigHigh, 0);
+  const sigmaFill = sigmaZonePts.length > 1
+    ? sigmaZonePts.join(" ") + ` L${sigHighPx.px},${sigHighPx.py} L${sigLowPx.px},${sigLowPx.py} Z`
+    : "";
+
   const refs = [
     { val: L,  label: "L",  color: "#6d7a77", dash: "4 3" },
     { val: T,  label: "T",  color: "#3f6560", dash: "4 3" },
@@ -74,13 +90,25 @@ function BetaGraf({ L, T, H, Te }: { L: number; T: number; H: number; Te: number
           <stop offset="95%" stopColor="#005147" stopOpacity={0.03} />
         </linearGradient>
       </defs>
-      {/* Basislinje */}
       <line x1={PAD.l} y1={PAD.t + INNER_H} x2={PAD.l + INNER_W} y2={PAD.t + INNER_H} stroke="#e0e8e6" strokeWidth={1} />
-      {/* Kurve-fyll */}
       <path d={fillPath} fill="url(#stdGrad)" />
-      {/* Kurve-linje */}
+      {/* σ-sone (68%-intervall) */}
+      {sigmaFill && <path d={sigmaFill} fill="#005147" fillOpacity={0.18} />}
+      {/* σ-grenselinjer */}
+      {[sigLow, sigHigh].map((v, idx) => {
+        const xP = PAD.l + ((v - L) / range) * INNER_W;
+        return (
+          <g key={idx}>
+            <line x1={xP} y1={PAD.t} x2={xP} y2={PAD.t + INNER_H}
+              stroke="#723521" strokeWidth={1} strokeDasharray="3 3" strokeOpacity={0.6} />
+            <text x={xP} y={PAD.t + INNER_H + 12} textAnchor="middle"
+              style={{ fontSize: "8px", fill: "#723521", fontFamily: "Manrope, sans-serif" }}>
+              {idx === 0 ? "Tₑ−σ" : "Tₑ+σ"}
+            </text>
+          </g>
+        );
+      })}
       <path d={pathPts.join(" ")} fill="none" stroke="#005147" strokeWidth={2} />
-      {/* Referanselinjer */}
       {refs.map(({ val, label, color, dash }) => {
         const xP = PAD.l + ((val - L) / range) * INNER_W;
         if (xP < PAD.l || xP > PAD.l + INNER_W) return null;
@@ -152,7 +180,7 @@ export default function StandardPERTKalkulator() {
       {/* SVG graf */}
       {ok && lv !== null && tv !== null && hv !== null && hv > lv && Te !== null && (
         <div style={{ marginBottom: "1rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "0.75rem" }}>
-          <BetaGraf L={lv} T={tv} H={hv} Te={Te} />
+          <BetaGraf L={lv} T={tv} H={hv} Te={Te} sigma={sigma ?? 0} />
         </div>
       )}
 

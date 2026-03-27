@@ -32,6 +32,147 @@ interface Lag {
   lambda: string; // W/mK
 }
 
+// ── Fargekart for λ (varmekonduktivitet) ─────────────────────────────────────
+function lagFarge(lambda: number | null): string {
+  if (lambda === null) return "#e8eeec";
+  if (lambda >= 1.0)  return "#b0bec5"; // betong, stål — grå/kald
+  if (lambda >= 0.4)  return "#c8a97a"; // mur, tegl — varm beige
+  if (lambda >= 0.1)  return "#a5c4a0"; // tre — grønnlig
+  return "#d0e8f0";                     // isolasjon — lys blå
+}
+
+// ── SVG-tverrsnitt (veggsnitt horisontalt) ───────────────────────────────────
+const W_SVG = 560, H_SVG = 120;
+const PAD_SVG = { l: 8, r: 8, top: 36, bot: 28 };
+const WALL_H = H_SVG - PAD_SVG.top - PAD_SVG.bot; // px høyde på selve veggboksen
+
+function WallSectionSVG({
+  lagMedR,
+  rsi,
+  rse,
+}: {
+  lagMedR: (Lag & { R: number | null })[];
+  rsi: number;
+  rse: number;
+}) {
+  const validLag = lagMedR.filter((l) => {
+    const d = parseFloat(l.d);
+    return isFinite(d) && d > 0;
+  });
+  if (validLag.length === 0) return null;
+
+  const totalD = validLag.reduce((s, l) => s + parseFloat(l.d), 0);
+  if (totalD <= 0) return null;
+
+  // Fast bredde for R_si og R_se i svg-px
+  const RSI_W = 18, RSE_W = 18;
+  const availW = W_SVG - PAD_SVG.l - PAD_SVG.r - RSI_W - RSE_W;
+  const MIN_W = 20; // minimum px per lag
+  const maxLayers = Math.floor(availW / MIN_W);
+  const visLag = validLag.slice(0, maxLayers);
+
+  // Beregn proporsjonal bredde per lag
+  const visTotal = visLag.reduce((s, l) => s + parseFloat(l.d), 0);
+  const lagWidths = visLag.map((l) => Math.max(MIN_W, (parseFloat(l.d) / visTotal) * availW));
+
+  // Normaliser slik at sum = availW
+  const sumW = lagWidths.reduce((a, b) => a + b, 0);
+  const normW = lagWidths.map((w) => (w / sumW) * availW);
+
+  const TOP = PAD_SVG.top;
+  const BOT = TOP + WALL_H;
+
+  // Bygg x-posisjoner
+  const xStart = PAD_SVG.l;
+  const rsiX2 = xStart + RSI_W;
+  let cursor = rsiX2;
+
+  return (
+    <svg viewBox={`0 0 ${W_SVG} ${H_SVG}`} style={{ width: "100%", height: "auto" }} aria-hidden="true">
+      {/* R_si (innvendig) */}
+      <rect x={xStart} y={TOP} width={RSI_W} height={WALL_H}
+        fill="none" stroke="#005147" strokeWidth={1} strokeDasharray="3 2" />
+      <text x={xStart + RSI_W / 2} y={TOP - 6} textAnchor="middle"
+        style={{ fontSize: "7px", fill: "#005147", fontFamily: "Manrope, sans-serif", fontWeight: 700 }}>
+        Rsi
+      </text>
+      <text x={xStart + RSI_W / 2} y={BOT + 12} textAnchor="middle"
+        style={{ fontSize: "6.5px", fill: "#005147", fontFamily: "Manrope, sans-serif" }}>
+        {rsi.toFixed(2)}
+      </text>
+
+      {/* Lag */}
+      {visLag.map((l, i) => {
+        const w = normW[i];
+        const x = cursor;
+        cursor += w;
+        const lam = parseFloat(l.lambda);
+        const R = l.R;
+        const farge = lagFarge(isFinite(lam) ? lam : null);
+        const labelX = x + w / 2;
+        const dVal = parseFloat(l.d);
+
+        return (
+          <g key={l.id}>
+            <rect x={x} y={TOP} width={w} height={WALL_H}
+              fill={farge} stroke="#005147" strokeWidth={0.75} rx={1} />
+            {/* Materialnavn øverst */}
+            {w > 30 && (
+              <text x={labelX} y={TOP - 6} textAnchor="middle"
+                style={{ fontSize: "7px", fill: "#005147", fontWeight: 700, fontFamily: "Manrope, sans-serif" }}>
+                {l.material ? l.material.split(" ")[0] : "Lag " + (i + 1)}
+              </text>
+            )}
+            {/* Tykkelse */}
+            {w > 28 && (
+              <text x={labelX} y={TOP + WALL_H / 2 - 6} textAnchor="middle"
+                style={{ fontSize: "7.5px", fill: "#1a3330", fontWeight: 700, fontFamily: "Manrope, sans-serif" }}>
+                {dVal >= 1000 ? (dVal / 1000).toFixed(2) + "m" : dVal + "mm"}
+              </text>
+            )}
+            {/* λ-verdi */}
+            {w > 36 && isFinite(lam) && (
+              <text x={labelX} y={TOP + WALL_H / 2 + 8} textAnchor="middle"
+                style={{ fontSize: "7px", fill: "#3f6560", fontFamily: "Manrope, sans-serif" }}>
+                {"λ=" + lam}
+              </text>
+            )}
+            {/* R-verdi under */}
+            {w > 28 && R !== null && (
+              <text x={labelX} y={BOT + 12} textAnchor="middle"
+                style={{ fontSize: "6.5px", fill: "#723521", fontWeight: 700, fontFamily: "Manrope, sans-serif" }}>
+                {"R=" + R.toFixed(2)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+
+      {/* R_se (utvendig) */}
+      <rect x={cursor} y={TOP} width={RSE_W} height={WALL_H}
+        fill="none" stroke="#924628" strokeWidth={1} strokeDasharray="3 2" />
+      <text x={cursor + RSE_W / 2} y={TOP - 6} textAnchor="middle"
+        style={{ fontSize: "7px", fill: "#924628", fontFamily: "Manrope, sans-serif", fontWeight: 700 }}>
+        Rse
+      </text>
+      <text x={cursor + RSE_W / 2} y={BOT + 12} textAnchor="middle"
+        style={{ fontSize: "6.5px", fill: "#924628", fontFamily: "Manrope, sans-serif" }}>
+        {rse.toFixed(2)}
+      </text>
+
+      {/* Pil-label: Innvendig ← → Utvendig */}
+      <text x={PAD_SVG.l} y={H_SVG - 4} textAnchor="start"
+        style={{ fontSize: "7px", fill: "#6d7a77", fontFamily: "Manrope, sans-serif" }}>
+        ← Innvendig
+      </text>
+      <text x={W_SVG - PAD_SVG.r} y={H_SVG - 4} textAnchor="end"
+        style={{ fontSize: "7px", fill: "#6d7a77", fontFamily: "Manrope, sans-serif" }}>
+        Utvendig →
+      </text>
+    </svg>
+  );
+}
+
 let _id = 1;
 function nyId() { return _id++; }
 
@@ -146,6 +287,20 @@ export default function UverdiKalkulator() {
         ))}
       </div>
 
+      {/* SVG-tverrsnitt */}
+      {lagMedR.some((l) => parseFloat(l.d) > 0) && (
+        <div style={{ marginBottom: "1rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "0.75rem 0.75rem 0.25rem" }}>
+          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginBottom: "0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            Veggsnitt (proporsjonal skala)
+          </p>
+          <WallSectionSVG
+            lagMedR={lagMedR}
+            rsi={parseFloat(rsi) || 0.13}
+            rse={parseFloat(rse) || 0.04}
+          />
+        </div>
+      )}
+
       {/* Lag-tabell */}
       <div style={{ marginBottom: "1rem", overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 0.375rem" }}>
@@ -258,7 +413,7 @@ export default function UverdiKalkulator() {
           </div>
           {lagMedR.filter(l => l.R !== null).map((l, i) => (
             <p key={l.id} style={{ fontSize: "0.8125rem", lineHeight: 1.8 }}>
-              Lag {i + 1} ({l.material || "–"}): R = {safeF(l.d)!/1000} / {l.lambda} = <strong>{fmt4(l.R!)}</strong> m²K/W
+              Lag {i + 1} ({l.material || "–"}): R = {(parseFloat(l.d) / 1000).toFixed(3)} / {l.lambda} = <strong>{fmt4(l.R ?? 0)}</strong> m²K/W
             </p>
           ))}
         </div>,
