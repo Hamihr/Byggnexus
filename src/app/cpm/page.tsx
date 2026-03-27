@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import CPMKalkulator from "@/components/CPMKalkulator";
+import CPMKalkulator from "@/components/calculators/CPMKalkulator";
 
 export const metadata: Metadata = {
   title: "CPM-kalkulator · ByggNexus",

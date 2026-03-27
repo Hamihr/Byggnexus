@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from "recharts";
-import VisBeregning from "./VisBeregning";
+import VisBeregning from "../VisBeregning";
 
 // ── Standarddata ──────────────────────────────────────────────────────────────
 type Periode = { periode: string; EV: number; PV: number; AC: number };

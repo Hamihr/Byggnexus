@@ -1,7 +1,7 @@
 "use client";
 import { useState, useMemo } from "react";
 import { InlineMath, BlockMath } from "react-katex";
-import VisBeregning from "./VisBeregning";
+import VisBeregning from "../VisBeregning";
 import {
   AreaChart,
   Area,
@@ -153,8 +153,8 @@ export default function PERTCalculator() {
               <AreaChart data={chartData} margin={{ top: 24, right: 16, bottom: 4, left: 0 }}>
                 <defs>
                   <linearGradient id="pertGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00685f" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#00685f" stopOpacity={0.03} />
+                    <stop offset="5%" stopColor="#005147" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#005147" stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
                 <XAxis
@@ -189,9 +189,9 @@ export default function PERTCalculator() {
                 {/* Forventningsverdi E */}
                 <ReferenceLine
                   x={Math.round(E)}
-                  stroke="#00685f"
+                  stroke="#005147"
                   strokeWidth={2}
-                  label={{ value: "E", position: "top", ...LABEL_STYLE, fill: "#00685f" }}
+                  label={{ value: "E", position: "top", ...LABEL_STYLE, fill: "#005147" }}
                 />
                 {/* P90 = H */}
                 <ReferenceLine
@@ -203,11 +203,11 @@ export default function PERTCalculator() {
                 <Area
                   type="monotone"
                   dataKey="y"
-                  stroke="#00685f"
+                  stroke="#005147"
                   strokeWidth={2}
                   fill="url(#pertGrad)"
                   dot={false}
-                  activeDot={{ r: 4, fill: "#00685f" }}
+                  activeDot={{ r: 4, fill: "#005147" }}
                 />
               </AreaChart>
             </ResponsiveContainer>

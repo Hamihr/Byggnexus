@@ -190,7 +190,7 @@ export default function SKurveGraf() {
               yAxisId="right"
               orientation="right"
               tickFormatter={(v) => fmtBudget(v * 1000)}
-              tick={{ ...LABEL_STYLE, fill: "#00685f" }}
+              tick={{ ...LABEL_STYLE, fill: "#005147" }}
               tickLine={false}
               axisLine={false}
             />
@@ -237,10 +237,10 @@ export default function SKurveGraf() {
               type="monotone"
               dataKey="kumulativ"
               name="Kumulativ (S-kurve)"
-              stroke="#00685f"
+              stroke="#005147"
               strokeWidth={2.5}
               dot={false}
-              activeDot={{ r: 5, fill: "#00685f" }}
+              activeDot={{ r: 5, fill: "#005147" }}
             />
           </ComposedChart>
         </ResponsiveContainer>

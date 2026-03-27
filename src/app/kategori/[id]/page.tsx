@@ -1,7 +1,7 @@
 import { CATEGORIES, getArticlesByCategory } from "@/lib/content";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import PERTCalculator from "@/components/PERTCalculator";
+import PERTCalculator from "@/components/calculators/PERTCalculator";
 import QDimCalculator from "@/components/QDimCalculator";
 
 export function generateStaticParams() {

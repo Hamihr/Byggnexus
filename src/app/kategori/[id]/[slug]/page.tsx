@@ -1,11 +1,11 @@
 import { getArticle, getArticlesByCategory, CATEGORIES } from "@/lib/content";
 import { notFound } from "next/navigation";
 import ArticleContent from "@/components/ArticleContent";
-import PERTCalculator from "@/components/PERTCalculator";
+import PERTCalculator from "@/components/calculators/PERTCalculator";
 import QDimCalculator from "@/components/QDimCalculator";
 import TreTrinnsPyramide from "@/components/TreTrinnsPyramide";
 import FordroyningSkisse from "@/components/FordroyningSkisse";
-import SKurveGraf from "@/components/SKurveGraf";
+import SKurveGraf from "@/components/calculators/SKurveGraf";
 import RisikomatriseInteraktiv from "@/components/RisikomatriseInteraktiv";
 import SJAFlytskjema from "@/components/SJAFlytskjema";
 import UverdiKalkulator from "@/components/UverdiKalkulator";

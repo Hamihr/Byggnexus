@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { InlineMath, BlockMath } from "react-katex";
-import VisBeregning from "./VisBeregning";
+import VisBeregning from "../VisBeregning";
 
 // ── Overflatetyper med avrenningskoeffisienter ────────────────────────────────
 

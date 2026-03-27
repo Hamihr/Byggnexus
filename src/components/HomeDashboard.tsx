@@ -2,15 +2,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import PERTCalculator from "./PERTCalculator";
 import VisBeregning from "./VisBeregning";
 
-const EVMTrendGraf = dynamic(() => import("./EVMTrendGraf"), {
+const EVMTrendGraf = dynamic(() => import("./calculators/EVMTrendGraf"), {
   ssr: false,
   loading: () => <Skeleton height={480} />,
 });
 
-const LOHKalkulator = dynamic(() => import("./LOHKalkulator"), {
+const LOHKalkulator = dynamic(() => import("./calculators/LOHKalkulator"), {
   ssr: false,
   loading: () => <Skeleton height={440} />,
 });
@@ -21,7 +20,7 @@ function Skeleton({ height }: { height: number }) {
   return <div className="bento-skeleton" style={{ height }} />;
 }
 
-const SKurveGraf = dynamic(() => import("./SKurveGraf"), {
+const SKurveGraf = dynamic(() => import("./calculators/SKurveGraf"), {
   ssr: false,
   loading: () => <Skeleton height={340} />,
 });
@@ -491,192 +490,6 @@ export default function HomeDashboard({
           </Link>
         ))}
 
-        {/* ── Rad 2: PERT-teori (4 kol) + Høyreskjev (8 kol) ── */}
-        <div
-          className="bento-col-4"
-          style={{
-            backgroundColor: "var(--color-surface-lowest)",
-            borderRadius: "1.5rem",
-            padding: "1.5rem",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1rem" }}>
-            <div
-              style={{
-                width: "2.5rem",
-                height: "2.5rem",
-                borderRadius: "0.75rem",
-                backgroundColor: "var(--color-secondary-container)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <span
-                className="material-symbols-outlined"
-                style={{ color: "var(--color-primary)", fontSize: "1.25rem" }}
-              >
-                functions
-              </span>
-            </div>
-            <h2
-              style={{
-                fontSize: "1rem",
-                fontWeight: 700,
-                color: "var(--color-on-surface)",
-                letterSpacing: "-0.01em",
-              }}
-            >
-              Teori: PERT-metodikk
-            </h2>
-          </div>
-          <p
-            style={{
-              fontSize: "0.8125rem",
-              color: "var(--color-on-surface-variant)",
-              marginBottom: "1rem",
-              lineHeight: 1.6,
-            }}
-          >
-            Program Evaluation and Review Technique brukes for å beregne forventningsverdi
-            under usikkerhet i byggeprosjekter.
-          </p>
-          <div
-            style={{
-              backgroundColor: "var(--color-surface-low)",
-              borderRadius: "0.75rem",
-              padding: "1.25rem",
-              textAlign: "center",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: 800,
-                color: "var(--color-primary)",
-                fontFamily: "monospace",
-                letterSpacing: "0.04em",
-              }}
-            >
-              E = (L + 4T + H) / 6
-            </span>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
-                gap: "0.5rem",
-                marginTop: "0.875rem",
-              }}
-            >
-              {[
-                ["L", "Lavt (P10)"],
-                ["T", "Typisk"],
-                ["H", "Høyt (P90)"],
-              ].map(([sym, desc]) => (
-                <div key={sym} style={{ textAlign: "center" }}>
-                  <p style={{ fontSize: "0.875rem", fontWeight: 800, color: "var(--color-primary)" }}>
-                    {sym}
-                  </p>
-                  <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.125rem" }}>
-                    {desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
-            PERT/Beta-distribusjon · NS-EN ISO 21500:2021
-          </p>
-        </div>
-
-        <div
-          className="bento-col-8"
-          style={{
-            backgroundColor: "var(--color-surface-lowest)",
-            borderRadius: "1.5rem",
-            padding: "1.5rem",
-            boxShadow: "var(--shadow-card)",
-            display: "flex",
-            gap: "2rem",
-            alignItems: "center",
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1rem" }}>
-              <div
-                style={{
-                  width: "2.5rem",
-                  height: "2.5rem",
-                  borderRadius: "0.75rem",
-                  backgroundColor: "rgba(146, 70, 40, 0.1)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <span
-                  className="material-symbols-outlined"
-                  style={{ color: "var(--color-tertiary)", fontSize: "1.25rem" }}
-                >
-                  analytics
-                </span>
-              </div>
-              <h2
-                style={{
-                  fontSize: "1rem",
-                  fontWeight: 700,
-                  color: "var(--color-on-surface)",
-                  letterSpacing: "-0.01em",
-                }}
-              >
-                Viktig konsept: Høyreskjev fordeling
-              </h2>
-            </div>
-            <p
-              style={{
-                fontSize: "0.8125rem",
-                color: "var(--color-on-surface-variant)",
-                lineHeight: 1.65,
-              }}
-            >
-              I byggeprosjekter er risikoen for overskridelser <strong>større</strong> enn
-              potensialet for besparelser. Dette gir en høyreskjev Beta-fordeling — den
-              statistiske forventningsverdien E ligger alltid{" "}
-              <strong>over typisk anslag T</strong>. Differansen (E − T) er prosjektets
-              nødvendige risikoavsetning.
-            </p>
-          </div>
-          {/* Symbolsk histogram */}
-          <div
-            style={{
-              width: "9rem",
-              flexShrink: 0,
-              backgroundColor: "var(--color-surface-low)",
-              borderRadius: "0.75rem",
-              padding: "1rem 0.75rem 0.75rem",
-              display: "flex",
-              alignItems: "flex-end",
-              gap: "0.3rem",
-              height: "7rem",
-            }}
-          >
-            {[22, 78, 55, 36, 22, 14].map((h, i) => (
-              <div
-                key={i}
-                style={{
-                  flex: 1,
-                  height: `${h}%`,
-                  backgroundColor: i === 1 ? "var(--color-primary)" : "var(--color-outline-variant)",
-                  borderRadius: "0.2rem 0.2rem 0 0",
-                  opacity: i === 1 ? 1 : 0.45,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
         {/* ── Rad 3: SPI (6 kol) + CPI (6 kol) ── */}
         <div className="bento-col-6">
           <EVMKort
@@ -719,54 +532,6 @@ export default function HomeDashboard({
             NS-EN ISO 21508:2018 · Earned Value Management i porteføljestyring
           </p>
         </div>
-
-        {/* ── Rad 4: PERT-kalkulator (full bredde) ── */}
-        <div className="bento-col-12">
-          <div
-            style={{
-              backgroundColor: "var(--color-surface-lowest)",
-              borderRadius: "1.5rem",
-              padding: "1.5rem",
-              boxShadow: "var(--shadow-card)",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "1.25rem",
-              }}
-            >
-              <h2
-                style={{
-                  fontSize: "1.125rem",
-                  fontWeight: 800,
-                  letterSpacing: "-0.015em",
-                  color: "var(--color-on-surface)",
-                }}
-              >
-                Trippelanslagskalkulator
-              </h2>
-              <span
-                style={{
-                  backgroundColor: "var(--color-primary)",
-                  color: "white",
-                  fontSize: "0.625rem",
-                  fontWeight: 700,
-                  padding: "0.25rem 0.625rem",
-                  borderRadius: "9999px",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                }}
-              >
-                Verktøy
-              </span>
-            </div>
-            <PERTCalculator />
-          </div>
-        </div>
-
         {/* ── Rad 5: S-kurve (8 kol) + Risikomatrise (4 kol) ── */}
         <div className="bento-skurve">
           <div

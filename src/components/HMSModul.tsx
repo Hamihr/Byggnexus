@@ -1,8 +1,11 @@
 "use client";
 import { useState, useCallback } from "react";
 import { InlineMath, BlockMath } from "react-katex";
-import NS5815Tracker from "./NS5815Tracker";
-import HendelsesTreKalkulator from "./HendelsesTreKalkulator";
+import NS5815Tracker from "./calculators/NS5815Tracker";
+import HendelsesTreKalkulator from "./calculators/HendelsesTreKalkulator";
+import StandardPERTKalkulator from "./calculators/StandardPERTKalkulator";
+import AvansertPERTKalkulator from "./calculators/AvansertPERTKalkulator";
+import KostnadstabellHMS from "./calculators/KostnadstabellHMS";
 
 // ── Risikomatrise-konstanter ──────────────────────────────────────────────────
 
@@ -320,9 +323,33 @@ export default function HMSModul() {
           <HendelsesTreKalkulator onPSviktChange={handlePSviktChange} />
         </div>
 
-        {/* RAD 2 HØYRE: Koblet risikomatrise (4 kol på desktop, 12 på mobil) */}
+        {/* RAD 2 HØYRE: PERT-stack (4 kol på desktop, 12 på mobil) */}
+        <div className="bento-risiko" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+
+          {/* Standard PERT */}
+          <div className="card" style={{ flex: 1 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
+              <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "1.125rem" }}>bar_chart</span>
+              <p className="section-label">Standard PERT (L, T, H)</p>
+            </div>
+            <StandardPERTKalkulator />
+          </div>
+
+          {/* Avansert PERT */}
+          <div className="card" style={{ flex: 1 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
+              <span className="material-symbols-outlined" style={{ color: "var(--color-accent)", fontSize: "1.125rem" }}>stacked_line_chart</span>
+              <p className="section-label">Avansert PERT (P₁/P₉₉)</p>
+            </div>
+            <AvansertPERTKalkulator />
+          </div>
+
+        </div>
+
+        {/* RAD 3: Risikomatrise (12 kol) */}
         <div
-          className="card bento-risiko"
+          className="card"
+          style={{ gridColumn: "span 12" }}
           id="risikomatrise"
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
@@ -330,6 +357,19 @@ export default function HMSModul() {
             <p className="section-label">Risikomatrise (S × K)</p>
           </div>
           <KobletRisikomatrise autoS={sKategori} pSvikt={pSvikt} />
+        </div>
+
+        {/* RAD 4: Interaktiv kostnadsberegning (12 kol) */}
+        <div
+          className="card"
+          style={{ gridColumn: "span 12" }}
+          id="kostnadsberegning"
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
+            <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "1.125rem" }}>calculate</span>
+            <p className="section-label">Interaktiv kostnadsberegning & risikoavsetning</p>
+          </div>
+          <KostnadstabellHMS />
         </div>
 
       </div>

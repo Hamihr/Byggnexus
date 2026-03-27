@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo } from "react";
-import VisBeregning from "./VisBeregning";
+import VisBeregning from "../VisBeregning";
 
 // ── Typer ─────────────────────────────────────────────────────────────────────
 

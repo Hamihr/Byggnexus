@@ -30,7 +30,7 @@ function defaultLayer(): Layer {
 
 function uColor(u: number): string {
   if (u <= 0.18) return "#1b5e20";
-  if (u <= 0.30) return "#00685f";
+  if (u <= 0.30) return "#005147";
   if (u <= 0.50) return "#f57f17";
   return "#ba1a1a";
 }

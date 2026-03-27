@@ -1,21 +1,34 @@
 "use client";
 import { useState, useMemo, useEffect } from "react";
-import katex from "katex";
+import { InlineMath } from "react-katex";
 import { OPPGAVEBANK, type OppgaveKategori, type Vanskelighetsgrad } from "@/lib/oppgavebank-data";
 import VisBeregning from "./VisBeregning";
 
-/** Gjengir $...$ som ekte KaTeX, **...** som <strong> */
-function renderMath(text: string): string {
-  return text
-    .replace(/\\\\/g, "")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\$([^$]+)\$/g, (_, math) => {
-      try {
-        return katex.renderToString(math.trim(), { throwOnError: false, displayMode: false });
-      } catch {
-        return `<em>${math}</em>`;
-      }
-    });
+/** Parser tekst med $...$ og **...** og returnerer React-noder */
+function MathText({ text }: { text: string }) {
+  // Del opp ved $...$ (ikke-grådig)
+  const parts = text.replace(/\\\\/g, "").split(/(\$[^$]+\$)/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith("$") && part.endsWith("$")) {
+          const math = part.slice(1, -1).trim();
+          return <InlineMath key={i} math={math} />;
+        }
+        // Håndter **bold**
+        const boldParts = part.split(/(\*\*[^*]+\*\*)/g);
+        return (
+          <span key={i}>
+            {boldParts.map((bp, j) =>
+              bp.startsWith("**") && bp.endsWith("**")
+                ? <strong key={j}>{bp.slice(2, -2)}</strong>
+                : <span key={j}>{bp}</span>
+            )}
+          </span>
+        );
+      })}
+    </>
+  );
 }
 
 const STORAGE_KEY = "byggnexus_oppgave_completed";
@@ -315,10 +328,9 @@ export default function OppgavebankVisning() {
                           <span style={{ minWidth: "1.5rem", height: "1.5rem", borderRadius: "9999px", backgroundColor: "var(--color-primary)", color: "white", fontSize: "0.6875rem", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.125rem" }}>
                             {i + 1}
                           </span>
-                          <p
-                            style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--color-on-surface)", lineHeight: 1.55 }}
-                            dangerouslySetInnerHTML={{ __html: renderMath(oppgave.spørsmål) }}
-                          />
+                          <p style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--color-on-surface)", lineHeight: 1.55 }}>
+                            <MathText text={oppgave.spørsmål} />
+                          </p>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
                           {/* Vanskelighetsgrad badge */}
@@ -357,10 +369,9 @@ export default function OppgavebankVisning() {
                       {/* Vis fasit */}
                       <div style={{ paddingLeft: "2.125rem" }}>
                         <VisBeregning label="Vis fasit">
-                          <p
-                            style={{ whiteSpace: "pre-wrap" }}
-                            dangerouslySetInnerHTML={{ __html: renderMath(oppgave.fasit) }}
-                          />
+                          <p style={{ whiteSpace: "pre-wrap" }}>
+                            <MathText text={oppgave.fasit} />
+                          </p>
                         </VisBeregning>
                       </div>
                     </div>
