@@ -11,7 +11,7 @@ export default function SiteFooter() {
       }}
     >
       <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", letterSpacing: "0.02em" }}>
-        Hamim Ihrari &nbsp;·&nbsp; hamimihrari@gmail.com &nbsp;·&nbsp; Student · Fagskolen Oslo · Bygg og anlegg
+        © 2026 &nbsp;·&nbsp; Hamim Ihrari &nbsp;·&nbsp; hamimihrari@gmail.com &nbsp;·&nbsp; Student · Fagskolen Oslo · Bygg og anlegg
       </p>
     </footer>
   );

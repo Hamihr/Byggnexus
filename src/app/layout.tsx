@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { CATEGORIES, getAllArticles } from "@/lib/content";
-import Sidebar from "@/components/Sidebar";
+import AppShell from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "ByggNexus · Læringsportal for Byggfag",
@@ -25,12 +25,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
-          <Sidebar categories={CATEGORIES} articles={articles} />
-          <main style={{ flex: 1, overflowY: "auto", backgroundColor: "var(--color-surface)" }}>
-            {children}
-          </main>
-        </div>
+        <AppShell categories={CATEGORIES} articles={articles}>
+          {children}
+        </AppShell>
       </body>
     </html>
   );

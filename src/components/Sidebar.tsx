@@ -14,9 +14,11 @@ interface Category {
 export default function Sidebar({
   categories,
   articles,
+  onClose,
 }: {
   categories: Category[];
   articles: Article[];
+  onClose?: () => void;
 }) {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
@@ -42,6 +44,31 @@ export default function Sidebar({
         boxShadow: "var(--shadow-card)",
       }}
     >
+      {/* Lukkeknapp (kun mobil) */}
+      {onClose && (
+        <div style={{ display: "flex", justifyContent: "flex-end", padding: "0.75rem 0.75rem 0" }}>
+          <button
+            onClick={onClose}
+            aria-label="Lukk meny"
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              padding: "0.375rem",
+              borderRadius: "0.5rem",
+              display: "flex",
+              alignItems: "center",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "1.25rem", color: "var(--color-on-surface-variant)" }}>
+              close
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Logo — no border, generous padding creates separation */}
       <div style={{ padding: "1.5rem 1.5rem 1rem" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: "0.625rem", textDecoration: "none" }}>
