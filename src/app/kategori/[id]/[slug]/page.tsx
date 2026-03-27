@@ -8,14 +8,23 @@ import FordroyningSkisse from "@/components/FordroyningSkisse";
 import SKurveGraf from "@/components/calculators/SKurveGraf";
 import RisikomatriseInteraktiv from "@/components/RisikomatriseInteraktiv";
 import SJAFlytskjema from "@/components/SJAFlytskjema";
-import UverdiKalkulator from "@/components/UverdiKalkulator";
+import UverdiKalkulator from "@/components/calculators/UverdiKalkulator";
 import PdfExportKnapp from "@/components/PdfExportKnapp";
 import Link from "next/link";
 
 // Slugs → which calculator to embed after article text
-const PERT_SLUGS = new Set(["Trippelanslag_og_Forventningsverdi", "Risikoavsetning_og_Budsjett"]);
-const QDIM_SLUGS = new Set(["Den_Rasjonelle_Formel", "Rasjonell_Formel_Dimensjonering"]);
-const UVERDI_SLUGS = new Set(["Varmetap_og_U_verdi", "Varmetap_og_Klimaskall", "NS3031_og_TEK17"]);
+// Note: Risikoavsetning_og_Budsjett, Rasjonell_Formel_Dimensjonering and Varmetap_og_Klimaskall
+// now direct users to the Kalkulator-hub instead of embedding a calculator here.
+const PERT_SLUGS = new Set(["Trippelanslag_og_Forventningsverdi"]);
+const QDIM_SLUGS = new Set(["Den_Rasjonelle_Formel"]);
+const UVERDI_SLUGS = new Set(["Varmetap_og_U_verdi", "NS3031_og_TEK17"]);
+
+// Slugs that get a "Åpne i Kalkulator-huben" CTA instead of embedded calculator
+const HUB_LINK_SLUGS: Record<string, string> = {
+  Varmetap_og_Klimaskall: "byggteknikk",
+  Rasjonell_Formel_Dimensjonering: "byggteknikk",
+  Risikoavsetning_og_Budsjett: "prosjekt",
+};
 
 export async function generateStaticParams() {
   const params: { id: string; slug: string }[] = [];
@@ -114,6 +123,35 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
       {showSJA && (
         <div style={{ marginTop: "2.5rem" }}>
           <SJAFlytskjema />
+        </div>
+      )}
+
+      {/* Hub-lenke for sider der kalkulatoren er flyttet */}
+      {HUB_LINK_SLUGS[slug] && (
+        <div style={{ marginTop: "2.5rem" }}>
+          <Link
+            href={`/kalkulatorer?tab=${HUB_LINK_SLUGS[slug]}`}
+            style={{ textDecoration: "none" }}
+          >
+            <div style={{
+              display: "inline-flex", alignItems: "center", gap: "0.75rem",
+              padding: "1rem 1.5rem",
+              borderRadius: "1rem",
+              background: "linear-gradient(135deg, rgba(0,81,71,0.08), rgba(0,81,71,0.03))",
+              border: "1px solid rgba(0,81,71,0.15)",
+              transition: "border-color 200ms",
+            }}>
+              <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "1.5rem" }}>calculate</span>
+              <div>
+                <p style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary)" }}>
+                  Åpne i Kalkulator-huben →
+                </p>
+                <p style={{ fontSize: "0.75rem", color: "var(--color-on-surface-variant)", marginTop: "0.125rem" }}>
+                  Kalkulatoren for dette emnet er tilgjengelig i den sentraliserte Kalkulator-huben.
+                </p>
+              </div>
+            </div>
+          </Link>
         </div>
       )}
 

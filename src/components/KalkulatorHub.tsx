@@ -19,9 +19,13 @@ const CPMKalkulator = dynamic(() => import("./calculators/CPMKalkulator"), {
   ssr: false,
   loading: () => <Skeleton height={500} />,
 });
-const HendelsesTreKalkulator = dynamic(() => import("./calculators/HendelsesTreKalkulator"), {
+const EventTreeCalculator = dynamic(() => import("./calculators/EventTreeCalculator"), {
   ssr: false,
   loading: () => <Skeleton height={400} />,
+});
+const SKurveGraf = dynamic(() => import("./calculators/SKurveGraf"), {
+  ssr: false,
+  loading: () => <Skeleton height={380} />,
 });
 const LOHKalkulator = dynamic(() => import("./calculators/LOHKalkulator"), {
   ssr: false,
@@ -232,6 +236,16 @@ const INFO = {
       <p style={{ marginTop: "0.5rem" }}>Brukes for dimensjonering av overvannssystemer etter NVE-veileder og NS-EN 752.</p>
     </div>
   ),
+  skurve: (
+    <div>
+      <p><strong>S-kurve — kumulativ kostnad (Sigmoidmodell)</strong></p>
+      <div style={{ margin: "0.75rem 0" }}>
+        <BlockMath math="C(t) = \frac{B}{1 + e^{-k(t - t_0)}}" />
+      </div>
+      <p>B = totalbudsjett, k = stigningsfaktor, t₀ = infleksjonspunkt.</p>
+      <p style={{ marginTop: "0.5rem" }}>Modellerer kumulativ kostnad som en S-formet kurve. Brukes i EVM og prosjektøkonomi etter NS-EN ISO 21508:2018.</p>
+    </div>
+  ),
   uverdi: (
     <div>
       <p><strong>U-verdi (varmetransmisjon) — NS-EN ISO 6946</strong></p>
@@ -369,13 +383,17 @@ export default function KalkulatorHub() {
               <KalkKort icon="account_tree" title="CPM — Kritisk linje" infoTitle="Critical Path Method (CPM)" infoContent={INFO.cpm} fullWidth>
                 <CPMKalkulator />
               </KalkKort>
+
+              <KalkKort icon="show_chart" title="S-kurve: kumulativ kostnad" infoTitle="S-kurve — Sigmoidmodell" infoContent={INFO.skurve} fullWidth>
+                <SKurveGraf />
+              </KalkKort>
             </div>
           )}
 
           {activeTab === "hms" && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 28rem), 1fr))", gap: "1.5rem" }}>
-              <KalkKort icon="account_tree" title="Hendelsestre-kalkulator (ETA)" infoTitle="Hendelsestre-analyse (ETA)" infoContent={INFO.eta}>
-                <HendelsesTreKalkulator />
+              <KalkKort icon="account_tree" title="Hendelsestre-kalkulator (ETA)" infoTitle="Hendelsestre-analyse (ETA)" infoContent={INFO.eta} fullWidth>
+                <EventTreeCalculator />
               </KalkKort>
 
               <KalkKort icon="grid_on" title="Risikomatrise (S × K)" infoTitle="Risikomatrise NS 5815" infoContent={INFO.risiko}>

@@ -17,16 +17,16 @@ import VisBeregning from "../VisBeregning";
 type Periode = { periode: string; EV: number; PV: number; AC: number };
 
 const START_DATA: Periode[] = [
-  { periode: "Uke 1",  EV:   95_000, PV:  100_000, AC:  108_000 },
-  { periode: "Uke 2",  EV:  195_000, PV:  210_000, AC:  222_000 },
-  { periode: "Uke 3",  EV:  310_000, PV:  335_000, AC:  355_000 },
-  { periode: "Uke 4",  EV:  445_000, PV:  470_000, AC:  512_000 },
-  { periode: "Uke 5",  EV:  600_000, PV:  615_000, AC:  688_000 },
-  { periode: "Uke 6",  EV:  768_000, PV:  770_000, AC:  882_000 },
-  { periode: "Uke 7",  EV:  940_000, PV:  935_000, AC: 1_080_000 },
-  { periode: "Uke 8",  EV: 1_110_000, PV: 1_090_000, AC: 1_275_000 },
-  { periode: "Uke 9",  EV: 1_280_000, PV: 1_235_000, AC: 1_465_000 },
-  { periode: "Uke 10", EV: 1_450_000, PV: 1_370_000, AC: 1_660_000 },
+  { periode: "Uke 1",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 2",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 3",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 4",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 5",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 6",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 7",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 8",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 9",  EV: 0, PV: 0, AC: 0 },
+  { periode: "Uke 10", EV: 0, PV: 0, AC: 0 },
 ];
 
 // ── Hjelpefunksjoner ──────────────────────────────────────────────────────────
@@ -97,8 +97,36 @@ export default function EVMTrendGraf() {
     setRedigerModus(false);
   }
 
+  const hasData = perioder.some((p) => p.EV > 0 || p.PV > 0 || p.AC > 0);
+
   return (
     <div>
+      {/* Tom tilstand */}
+      {!hasData && !redigerModus && (
+        <div style={{
+          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+          gap: "0.75rem", padding: "3rem 1.5rem",
+          backgroundColor: "var(--color-surface-low)", borderRadius: "0.875rem",
+          marginBottom: "1rem", textAlign: "center",
+        }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "2.5rem", color: "var(--color-primary)", opacity: 0.35 }}>
+            show_chart
+          </span>
+          <p style={{ fontSize: "0.875rem", color: "var(--color-outline)", maxWidth: "24rem", lineHeight: 1.6 }}>
+            Ingen data tilgjengelig. Klikk <strong>Rediger data</strong> for å legge inn EV, PV og AC per periode.
+          </p>
+          <button onClick={() => setRedigerModus(true)} style={{
+            padding: "0.5rem 1.125rem", borderRadius: "0.625rem", border: "2px solid var(--color-primary)",
+            backgroundColor: "transparent", color: "var(--color-primary)", fontSize: "0.8125rem",
+            fontWeight: 700, fontFamily: "Manrope, sans-serif", cursor: "pointer",
+          }}>
+            Rediger data
+          </button>
+        </div>
+      )}
+
+      {/* Alle grafer og KPIer — kun når data finnes */}
+      {hasData && (<>
       {/* KPI-rad */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", marginBottom: "1.25rem" }}>
         {[
@@ -232,7 +260,7 @@ export default function EVMTrendGraf() {
               Oppdater grafer
             </button>
             <button onClick={nullstill} style={{ padding: "0.5rem 1rem", borderRadius: "0.625rem", border: "none", backgroundColor: "var(--color-surface-container)", color: "var(--color-on-surface-variant)", fontSize: "0.8125rem", fontWeight: 600, fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>
-              Nullstill til demo
+              Nullstill
             </button>
           </div>
         </div>
@@ -247,6 +275,7 @@ export default function EVMTrendGraf() {
           <p key="4"><strong>Tolkning — siste periode:</strong><br />SPI {spiTrend >= 0 ? "▲ bedrer seg" : "▼ forverrer seg"} (fremdrift {siste.SPI >= 1 ? "over" : "under"} plan).<br />CPI = {siste.CPI.toFixed(3)} — prosjektet bruker <strong>{((1 / siste.CPI - 1) * 100).toFixed(1)} % mer</strong> enn opptjent verdi tilsier.</p>,
         ]}
       />
+      </>)}
     </div>
   );
 }
