@@ -92,6 +92,8 @@ export default function PERTCalculator() {
   const hasValues = lv !== null && tv !== null && hv !== null && errors.length === 0;
   const E = hasValues ? (lv! + 4 * tv! + hv!) / 6 : null;
   const risk = E !== null && tv !== null ? E - tv : null;
+  const sigma = hasValues && hv !== null && lv !== null ? (hv! - lv!) / 6 : null;
+  const variance = sigma !== null ? sigma * sigma : null;
 
   const chartData = hasValues && lv !== null && tv !== null && hv !== null && hv > lv
     ? generatePERTData(lv, tv, hv)
@@ -210,37 +212,51 @@ export default function PERTCalculator() {
         </div>
       )}
 
-      {/* Results */}
+      {/* Results — 4 KPI-bokser */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "1rem" }}>
         <div style={{ backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "1rem" }}>
           <p className="section-label" style={{ marginBottom: "0.25rem" }}>Forventningsverdi (E)</p>
-          <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-primary)" }}>
+          <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-primary)", fontVariantNumeric: "tabular-nums" }}>
             {E !== null ? `${fmt(E)} kr` : "—"}
           </p>
-          <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Statistisk korrekt budsjett</p>
+          <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Statistisk korrekt budsjett</p>
         </div>
         <div style={{ backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "1rem" }}>
           <p className="section-label" style={{ marginBottom: "0.25rem" }}>Risikoavsetning (E − T)</p>
-          <p style={{ fontSize: "1.5rem", fontWeight: 800, color: risk !== null && risk > 0 ? "var(--color-tertiary)" : "var(--color-outline)" }}>
+          <p style={{ fontSize: "1.5rem", fontWeight: 800, color: risk !== null && risk > 0 ? "var(--color-tertiary)" : "var(--color-outline)", fontVariantNumeric: "tabular-nums" }}>
             {risk !== null ? `${fmt(risk)} kr` : "—"}
           </p>
-          <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Buffer over typisk anslag</p>
+          <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Buffer over typisk anslag</p>
+        </div>
+        <div style={{ backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "1rem" }}>
+          <p className="section-label" style={{ marginBottom: "0.25rem" }}>Standardavvik (σ)</p>
+          <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-on-surface-variant)", fontVariantNumeric: "tabular-nums" }}>
+            {sigma !== null ? `${fmt(sigma)} kr` : "—"}
+          </p>
+          <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>σ = (H − L) / 6</p>
+        </div>
+        <div style={{ backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", padding: "1rem" }}>
+          <p className="section-label" style={{ marginBottom: "0.25rem" }}>Varians (σ²)</p>
+          <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-on-surface-variant)", fontVariantNumeric: "tabular-nums" }}>
+            {variance !== null ? `${fmt(variance)} kr²` : "—"}
+          </p>
+          <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Mål på total usikkerhet</p>
         </div>
       </div>
 
-      {hasValues && E !== null && tv !== null && (
-        <div style={{ marginTop: "1rem", padding: "0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.75rem" }}>
-          <p style={{ fontSize: "0.75rem", color: "var(--color-on-secondary-container)" }}>
-            <strong>Høyreskjev fordeling:</strong> E ({fmt(E)} kr) ligger{" "}
-            <strong>{fmt(E - tv)} kr over</strong> typisk anslag ({fmt(tv)} kr). Kostnader løper lettere oppover enn nedover.
+      {hasValues && E !== null && tv !== null && sigma !== null && (
+        <div style={{ marginTop: "1rem", padding: "0.875rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.75rem" }}>
+          <p style={{ fontSize: "0.75rem", color: "var(--color-on-secondary-container)", lineHeight: 1.6 }}>
+            <strong>Usikkerhetsanalyse:</strong> Med σ = {fmt(sigma)} kr betyr det at 68 % av utfall forventes i intervallet{" "}
+            <strong>{fmt(E - sigma)} – {fmt(E + sigma)} kr</strong> (E ± σ). Høy σ indikerer stor usikkerhet — prosjektet bør vurdere økt risikoavsetning.
           </p>
         </div>
       )}
 
-      {hasValues && E !== null && lv !== null && tv !== null && hv !== null && (
+      {hasValues && E !== null && lv !== null && tv !== null && hv !== null && sigma !== null && variance !== null && (
         <VisBeregning>
           <p style={{ marginBottom: "0.375rem" }}><strong>Formel:</strong> E = (L + 4T + H) / 6</p>
-          <p>E = ({fmt(lv)} + 4 × {fmt(tv)} + {fmt(hv)}) / 6</p>
+          <p>E = ({fmt(lv)} kr + 4 × {fmt(tv)} kr + {fmt(hv)} kr) / 6</p>
           <p>E = ({fmt(lv)} + {fmt(4 * tv)} + {fmt(hv)}) / 6</p>
           <p>E = {fmt(lv + 4 * tv + hv)} / 6</p>
           <p style={{ marginTop: "0.5rem", fontWeight: 700, color: "var(--color-primary)" }}>
@@ -251,6 +267,15 @@ export default function PERTCalculator() {
               <strong>Risikoavsetning:</strong> E − T = {fmt(E)} − {fmt(tv)} = <strong>{fmt(risk)} kr</strong>
             </p>
           )}
+          <div style={{ marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(188,201,198,0.2)" }}>
+            <p><strong>Standardavvik:</strong> σ = (H − L) / 6</p>
+            <p>σ = ({fmt(hv)} − {fmt(lv)}) / 6 = {fmt(hv - lv)} / 6</p>
+            <p style={{ fontWeight: 700, color: "var(--color-on-surface-variant)" }}>σ = {fmt(sigma)} kr</p>
+            <p style={{ marginTop: "0.5rem" }}><strong>Varians:</strong> σ² = {fmt(sigma)}² = <strong>{fmt(variance)} kr²</strong></p>
+            <p style={{ marginTop: "0.5rem", fontSize: "0.75rem", color: "var(--color-outline)" }}>
+              68 %-intervall (E ± σ): {fmt(E - sigma)} – {fmt(E + sigma)} kr
+            </p>
+          </div>
         </VisBeregning>
       )}
     </div>

@@ -5,6 +5,11 @@ import dynamic from "next/dynamic";
 import PERTCalculator from "./PERTCalculator";
 import VisBeregning from "./VisBeregning";
 
+const EVMTrendGraf = dynamic(() => import("./EVMTrendGraf"), {
+  ssr: false,
+  loading: () => <Skeleton height={480} />,
+});
+
 // ── Lazy-loaded tunge komponenter (grafer og matrise) ─────────────────────────
 
 function Skeleton({ height }: { height: number }) {
@@ -684,6 +689,24 @@ export default function HomeDashboard({
             initialEv="1040000"
             initialNevner="1130000"
           />
+        </div>
+
+        {/* ── Rad 3b: EVM Trend Graf (full bredde) ── */}
+        <div className="bento-col-12 bento-tech-grid" style={{ backgroundColor: "var(--color-surface-lowest)", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.5rem" }}>
+            <div>
+              <h2 style={{ fontSize: "1.125rem", fontWeight: 800, letterSpacing: "-0.015em", color: "var(--color-on-surface)" }}>
+                EVM-trend: S-kurve over tid
+              </h2>
+              <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.25rem" }}>
+                EV, PV og AC over 10 perioder — med SPI- og CPI-trendlinjer
+              </p>
+            </div>
+            <span style={{ backgroundColor: "var(--color-secondary-container)", color: "var(--color-primary)", fontSize: "0.625rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              Demo-data
+            </span>
+          </div>
+          <EVMTrendGraf />
         </div>
 
         {/* ── Rad 4: PERT-kalkulator (full bredde) ── */}
