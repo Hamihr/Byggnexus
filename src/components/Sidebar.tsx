@@ -158,41 +158,28 @@ export default function Sidebar({
 
       {/* Nav */}
       <nav style={{ flex: 1, padding: "0 0.75rem" }}>
-        <p className="section-label" style={{ padding: "0 0.75rem", marginBottom: "0.5rem" }}>Emner</p>
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-          {categories.map((cat) => {
-            const isActive = pathname.startsWith(`/kategori/${cat.id}`);
-            return (
-              <Link
-                key={cat.id}
-                href={`/kategori/${cat.id}`}
-                className={`nav-link${isActive ? " nav-link-active" : ""}`}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                  {cat.icon}
-                </span>
-                <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>{cat.label}</span>
-              </Link>
-            );
-          })}
+        {/* Kalkulatorer — primærlenke med Teal-glød */}
+        <div style={{ marginBottom: "0.75rem" }}>
+          <Link
+            href="/kalkulatorer"
+            className={`nav-link${pathname === "/kalkulatorer" ? " nav-link-active" : ""}`}
+            style={{
+              boxShadow: pathname !== "/kalkulatorer" ? "0 0 0 1px rgba(0,81,71,0.15)" : undefined,
+              background: pathname !== "/kalkulatorer" ? "linear-gradient(135deg, rgba(0,81,71,0.06), rgba(0,81,71,0.02))" : undefined,
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--color-primary)" }}>calculate</span>
+            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25", fontWeight: 700, color: "var(--color-primary)" }}>Kalkulatorer</span>
+          </Link>
         </div>
 
-        {/* Oppgavebank — eget menypunkt */}
-        <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(188,201,198,0.15)" }}>
-          <p className="section-label" style={{ padding: "0 0.75rem", marginBottom: "0.5rem" }}>Verktøy</p>
+        <div style={{ borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
           <Link
-            href="/oppgavebank"
-            className={`nav-link${pathname === "/oppgavebank" ? " nav-link-active" : ""}`}
+            href="/"
+            className={`nav-link${pathname === "/" ? " nav-link-active" : ""}`}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>quiz</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Oppgavebank</span>
-          </Link>
-          <Link
-            href="/cpm"
-            className={`nav-link${pathname === "/cpm" ? " nav-link-active" : ""}`}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>account_tree</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>CPM-kalkulator</span>
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>home</span>
+            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Hjem</span>
           </Link>
           <Link
             href="/hms"
@@ -201,6 +188,35 @@ export default function Sidebar({
             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield</span>
             <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>HMS & Sikkerhet</span>
           </Link>
+          <Link
+            href="/oppgavebank"
+            className={`nav-link${pathname === "/oppgavebank" ? " nav-link-active" : ""}`}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>quiz</span>
+            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Oppgavebank</span>
+          </Link>
+        </div>
+
+        {/* Emner */}
+        <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(188,201,198,0.15)" }}>
+          <p className="section-label" style={{ padding: "0 0.75rem", marginBottom: "0.5rem" }}>Emner</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+            {categories.map((cat) => {
+              const isActive = pathname.startsWith(`/kategori/${cat.id}`);
+              return (
+                <Link
+                  key={cat.id}
+                  href={`/kategori/${cat.id}`}
+                  className={`nav-link${isActive ? " nav-link-active" : ""}`}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+                    {cat.icon}
+                  </span>
+                  <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>{cat.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </nav>
 

@@ -4,18 +4,6 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import VisBeregning from "./VisBeregning";
 
-const EVMTrendGraf = dynamic(() => import("./calculators/EVMTrendGraf"), {
-  ssr: false,
-  loading: () => <Skeleton height={480} />,
-});
-
-const LOHKalkulator = dynamic(() => import("./calculators/LOHKalkulator"), {
-  ssr: false,
-  loading: () => <Skeleton height={440} />,
-});
-
-// ── Lazy-loaded tunge komponenter (grafer og matrise) ─────────────────────────
-
 function Skeleton({ height }: { height: number }) {
   return <div className="bento-skeleton" style={{ height }} />;
 }
@@ -23,11 +11,6 @@ function Skeleton({ height }: { height: number }) {
 const SKurveGraf = dynamic(() => import("./calculators/SKurveGraf"), {
   ssr: false,
   loading: () => <Skeleton height={340} />,
-});
-
-const RisikomatriseInteraktiv = dynamic(() => import("./RisikomatriseInteraktiv"), {
-  ssr: false,
-  loading: () => <Skeleton height={280} />,
 });
 
 // ── Typer ─────────────────────────────────────────────────────────────────────
@@ -243,108 +226,6 @@ function EVMKort({
   );
 }
 
-// ── Coming Soon-kort ──────────────────────────────────────────────────────────
-
-function ComingSoonKort({
-  icon,
-  tittel,
-  beskrivelse,
-  accent,
-}: {
-  icon: string;
-  tittel: string;
-  beskrivelse: string;
-  accent: string;
-}) {
-  return (
-    <div
-      style={{
-        backgroundColor: "var(--color-surface-lowest)",
-        borderRadius: "1.5rem",
-        padding: "1.75rem",
-        boxShadow: "var(--shadow-card)",
-        opacity: 0.72,
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {/* Dekorativ gradient-bue i hjørnet */}
-      <div
-        style={{
-          position: "absolute",
-          top: "-1.5rem",
-          right: "-1.5rem",
-          width: "6rem",
-          height: "6rem",
-          borderRadius: "9999px",
-          background: `radial-gradient(circle, ${accent}22 0%, transparent 70%)`,
-        }}
-      />
-
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "1rem" }}>
-        <div
-          style={{
-            width: "2.75rem",
-            height: "2.75rem",
-            borderRadius: "0.875rem",
-            backgroundColor: `${accent}18`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <span
-            className="material-symbols-outlined"
-            style={{ color: accent, fontSize: "1.375rem" }}
-          >
-            {icon}
-          </span>
-        </div>
-        <div style={{ flex: 1 }}>
-          <div
-            style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.5rem" }}
-          >
-            <h3
-              style={{
-                fontSize: "1rem",
-                fontWeight: 700,
-                color: "var(--color-on-surface)",
-                letterSpacing: "-0.01em",
-              }}
-            >
-              {tittel}
-            </h3>
-            <span
-              style={{
-                fontSize: "0.6rem",
-                fontWeight: 700,
-                padding: "0.2rem 0.5rem",
-                borderRadius: "9999px",
-                backgroundColor: "var(--color-surface-container)",
-                color: "var(--color-outline)",
-                textTransform: "uppercase",
-                letterSpacing: "0.06em",
-              }}
-            >
-              Kommer snart
-            </span>
-          </div>
-          <p
-            style={{
-              fontSize: "0.8125rem",
-              color: "var(--color-on-surface-variant)",
-              lineHeight: 1.6,
-            }}
-          >
-            {beskrivelse}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Hoveddashboard ────────────────────────────────────────────────────────────
 
 export default function HomeDashboard({
@@ -396,7 +277,7 @@ export default function HomeDashboard({
           {[
             { val: totalArticles, label: "Artikler" },
             { val: categories.length, label: "Emner" },
-            { val: 6, label: "Kalkulatorer" },
+            { val: 9, label: "Kalkulatorer" },
           ].map(({ val, label }) => (
             <div key={label}>
               <p
@@ -512,27 +393,7 @@ export default function HomeDashboard({
           />
         </div>
 
-        {/* ── Rad 3b: EVM Trend Graf (full bredde) ── */}
-        <div className="bento-col-12 bento-tech-grid" style={{ backgroundColor: "var(--color-surface-lowest)", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.5rem" }}>
-            <div>
-              <h2 style={{ fontSize: "1.125rem", fontWeight: 800, letterSpacing: "-0.015em", color: "var(--color-on-surface)" }}>
-                EVM-trend: S-kurve over tid
-              </h2>
-              <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.25rem" }}>
-                EV, PV og AC over 10 perioder — med SPI- og CPI-trendlinjer
-              </p>
-            </div>
-            <span style={{ backgroundColor: "var(--color-secondary-container)", color: "var(--color-primary)", fontSize: "0.625rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              Demo-data
-            </span>
-          </div>
-          <EVMTrendGraf />
-          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
-            NS-EN ISO 21508:2018 · Earned Value Management i porteføljestyring
-          </p>
-        </div>
-        {/* ── Rad 5: S-kurve (8 kol) + Risikomatrise (4 kol) ── */}
+        {/* ── S-kurve (8 kol) + placeholder (4 kol) ── */}
         <div className="bento-skurve">
           <div
             style={{
@@ -618,137 +479,31 @@ export default function HomeDashboard({
           </div>
         </div>
 
+        {/* ── Kalkulatorer-lenke-kort (4 kol) ── */}
         <div className="bento-risiko">
-          <div
-            style={{
-              backgroundColor: "var(--color-surface-lowest)",
-              borderRadius: "1.5rem",
-              padding: "1.5rem",
-              boxShadow: "var(--shadow-card)",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                marginBottom: "1.25rem",
-                flexWrap: "wrap",
-                gap: "0.5rem",
-              }}
-            >
-              <div>
-                <h2
-                  style={{
-                    fontSize: "1.125rem",
-                    fontWeight: 800,
-                    letterSpacing: "-0.015em",
-                    color: "var(--color-on-surface)",
-                  }}
-                >
-                  HMS: Risikomatrise (5 × 5)
-                </h2>
-                <p
-                  style={{
-                    fontSize: "0.8125rem",
-                    color: "var(--color-on-surface-variant)",
-                    marginTop: "0.25rem",
-                  }}
-                >
-                  Farger fra S × K — klikk celle for tiltak
-                </p>
-              </div>
-              <span
-                style={{
-                  backgroundColor: "var(--color-secondary-container)",
-                  color: "var(--color-primary)",
-                  fontSize: "0.625rem",
-                  fontWeight: 700,
-                  padding: "0.25rem 0.625rem",
-                  borderRadius: "9999px",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                }}
-              >
-                NS 5815
-              </span>
-            </div>
-
-            <RisikomatriseInteraktiv />
-
-            <VisBeregning label="Vis beregning (Risiko)">
-              <p>
-                <strong>Formel (NS 5815):</strong> R = S × K
-              </p>
-              <p style={{ marginTop: "0.375rem" }}>
-                <strong>S</strong> = Sannsynlighet (1–5) · <strong>K</strong> = Konsekvens (1–5)
-              </p>
-              <p style={{ marginTop: "0.625rem" }}>
-                <strong>Klassifikasjon (dynamisk fargelogikk):</strong>
-              </p>
-              <p>• R 1–4: Lav &nbsp;· R 5–8: Middels &nbsp;· R 9–12: Betydelig</p>
-              <p>• R 13–16: Høy &nbsp;· R 17–25: Kritisk — stopp arbeid, SJA påkrevd</p>
-            </VisBeregning>
-            <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
-              NS 5815:2020 · Risikostyring i bygg og anlegg · AML § 3-1
-            </p>
-          </div>
-        </div>
-
-        {/* ── Rad 6: CPM (6 kol) + SJA Coming Soon (6 kol) ── */}
-        <div className="bento-col-6">
-          <Link href="/cpm" style={{ textDecoration: "none" }}>
+          <Link href="/kalkulatorer" style={{ textDecoration: "none", display: "block", height: "100%" }}>
             <div
               className="card"
-              style={{ cursor: "pointer", height: "100%", transition: "box-shadow 200ms" }}
+              style={{ cursor: "pointer", height: "100%", transition: "box-shadow 200ms", display: "flex", flexDirection: "column", justifyContent: "center", gap: "1rem" }}
               onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "var(--shadow-card-hover)")}
               onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "var(--shadow-card)")}
             >
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "1rem" }}>
-                <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.875rem", background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <span className="material-symbols-outlined" style={{ color: "white", fontSize: "1.375rem" }}>account_tree</span>
-                </div>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.375rem" }}>
-                    <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-on-surface)", letterSpacing: "-0.01em" }}>CPM-kalkulator</h3>
-                    <span style={{ fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", backgroundColor: "var(--color-secondary-container)", color: "var(--color-primary)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Nytt</span>
-                  </div>
-                  <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", lineHeight: 1.6 }}>
-                    Beregn kritisk sti, float og prosjektlengde. Gantt-diagram inkludert.
-                  </p>
-                  <p style={{ fontSize: "0.75rem", color: "var(--color-primary)", marginTop: "0.625rem", fontWeight: 600 }}>
-                    Åpne kalkulator →
-                  </p>
-                </div>
+              <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.875rem", background: "linear-gradient(135deg, var(--color-primary), #4e8f87)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <span className="material-symbols-outlined" style={{ color: "white", fontSize: "1.375rem" }}>calculate</span>
+              </div>
+              <div>
+                <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-on-surface)", letterSpacing: "-0.01em", marginBottom: "0.375rem" }}>
+                  Alle kalkulatorer
+                </h3>
+                <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", lineHeight: 1.6 }}>
+                  PERT, EVM, CPM, HMS, U-verdi og LOH — samlet i én hub.
+                </p>
+                <p style={{ fontSize: "0.75rem", color: "var(--color-primary)", marginTop: "0.625rem", fontWeight: 600 }}>
+                  Åpne kalkulator-hub →
+                </p>
               </div>
             </div>
           </Link>
-        </div>
-        <div className="bento-col-6">
-          <ComingSoonKort
-            icon="verified_user"
-            tittel="SJA-generator"
-            beskrivelse="Opprett, tiltaksvurder og eksporter formelle SJA-dokumenter som PDF."
-            accent="var(--color-tertiary)"
-          />
-        </div>
-
-        {/* ── Rad 7: LOH / Overvannskalkulator (full bredde) ── */}
-        <div className="bento-col-12" style={{ backgroundColor: "#fdfcfb", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.5rem" }}>
-            <div>
-              <h2 style={{ fontSize: "1.125rem", fontWeight: 800, letterSpacing: "-0.015em", color: "var(--color-on-surface)" }}>
-                Overvannskalkulator (LOH)
-              </h2>
-              <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.25rem" }}>
-                Dimensjonerende avrenning med den rasjonelle metoden — for overvannshåndtering i byggeprosjekter
-              </p>
-            </div>
-            <span style={{ backgroundColor: "var(--color-secondary-container)", color: "var(--color-primary)", fontSize: "0.625rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              NVE-metode
-            </span>
-          </div>
-          <LOHKalkulator />
         </div>
       </div>
 
