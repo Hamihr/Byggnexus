@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo } from "react";
+import VisBeregning from "./VisBeregning";
 
 // ── Typer ─────────────────────────────────────────────────────────────────────
 
@@ -200,6 +201,7 @@ export default function CPMKalkulator() {
   const [nyNavn, setNyNavn] = useState("");
   const [nyVarighet, setNyVarighet] = useState("");
   const [nyForutsetninger, setNyForutsetninger] = useState("");
+  const [valgtId, setValgtId] = useState<string | null>("A");
 
   const beregnet = useMemo(() => beregnCPM(aktiviteter), [aktiviteter]);
 
@@ -326,7 +328,16 @@ export default function CPMKalkulator() {
                 </thead>
                 <tbody>
                   {beregnet.map((a) => (
-                    <tr key={a.id} style={{ backgroundColor: a.erKritisk ? "rgba(183,28,28,0.04)" : "transparent" }}>
+                    <tr
+                      key={a.id}
+                      onClick={() => setValgtId(a.id === valgtId ? null : a.id)}
+                      style={{
+                        backgroundColor: a.id === valgtId ? "rgba(0,81,71,0.06)" : a.erKritisk ? "rgba(183,28,28,0.04)" : "transparent",
+                        cursor: "pointer",
+                        outline: a.id === valgtId ? "2px solid var(--color-primary)" : "none",
+                        outlineOffset: "-1px",
+                      }}
+                    >
                       <td style={{ padding: "0.5rem", textAlign: "center" }}>
                         <span style={{ fontWeight: 800, fontSize: "0.875rem", color: a.erKritisk ? "#b71c1c" : "var(--color-primary)" }}>{a.id}</span>
                       </td>
@@ -351,6 +362,82 @@ export default function CPMKalkulator() {
                 ES = Earliest Start · EF = Earliest Finish · LS = Latest Start · LF = Latest Finish · TF = Total Float (slakktid i dager)
               </div>
 
+              {/* Steg-for-steg for valgt aktivitet */}
+              {valgtId && (() => {
+                const a = beregnet.find((b) => b.id === valgtId);
+                if (!a) return null;
+                return (
+                  <div style={{ marginTop: "1rem" }}>
+                    <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginBottom: "0.5rem" }}>
+                      Klikk en rad for å se trinnvis beregning · Valgt:{" "}
+                      <strong style={{ color: "var(--color-primary)" }}>{a.id} – {a.navn}</strong>
+                    </p>
+                    <VisBeregning
+                      label={`Vis trinnvis beregning for ${a.id}`}
+                      steps={[
+                        <div key="1">
+                          <p><strong>Trinn 1 — Fremoverpassering (ES og EF)</strong></p>
+                          <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.375rem", lineHeight: 1.6 }}>
+                            ES (Earliest Start) = maks EF blant alle forgjengere. Hvis ingen forgjengere: ES = 0.
+                          </p>
+                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontFamily: "monospace", fontSize: "0.8125rem" }}>
+                            <p>ES<sub>{a.id}</sub> = {a.forutsetninger.length === 0 ? "0 (startaktivitet)" : `max(EF_forgjengere) = ${a.ES}`}</p>
+                            <p style={{ marginTop: "0.25rem", fontWeight: 700, color: "var(--color-primary)" }}>
+                              EF<sub>{a.id}</sub> = ES + varighet = {a.ES} + {a.varighet} = <strong>{a.EF}</strong>
+                            </p>
+                          </div>
+                        </div>,
+                        <div key="2">
+                          <p><strong>Trinn 2 — Bakoverpassering (LS og LF)</strong></p>
+                          <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.375rem", lineHeight: 1.6 }}>
+                            LF (Latest Finish) = minimum LS blant alle etterfølgere. Hvis siste aktivitet: LF = prosjektlengde = {prosjektLengde}.
+                          </p>
+                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontFamily: "monospace", fontSize: "0.8125rem" }}>
+                            <p>LF<sub>{a.id}</sub> = {a.LF}</p>
+                            <p style={{ marginTop: "0.25rem", fontWeight: 700, color: "var(--color-primary)" }}>
+                              LS<sub>{a.id}</sub> = LF − varighet = {a.LF} − {a.varighet} = <strong>{a.LS}</strong>
+                            </p>
+                          </div>
+                        </div>,
+                        <div key="3">
+                          <p><strong>Trinn 3 — Total Float (TF = slakktid)</strong></p>
+                          <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.375rem", lineHeight: 1.6 }}>
+                            TF viser hvor mange dager aktiviteten kan utsettes uten å forsinke prosjektet.
+                          </p>
+                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontFamily: "monospace", fontSize: "0.8125rem" }}>
+                            <p>TF = LF − EF = LS − ES</p>
+                            <p>TF = {a.LF} − {a.EF} = {a.LS} − {a.ES}</p>
+                            <p style={{ marginTop: "0.25rem", fontWeight: 700, color: a.TF === 0 ? "#b71c1c" : "#1b5e20" }}>
+                              TF<sub>{a.id}</sub> = <strong>{a.TF} dager</strong>
+                            </p>
+                          </div>
+                        </div>,
+                        <div key="4">
+                          <p><strong>Trinn 4 — Konklusjon</strong></p>
+                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", borderRadius: "0.5rem", backgroundColor: a.erKritisk ? "#ffebee" : "#e8f5e9", borderLeft: `3px solid ${a.erKritisk ? "#b71c1c" : "#1b5e20"}` }}>
+                            {a.erKritisk ? (
+                              <>
+                                <p style={{ fontWeight: 700, color: "#b71c1c" }}>⚠ Kritisk aktivitet — TF = 0</p>
+                                <p style={{ fontSize: "0.8125rem", color: "#b71c1c", marginTop: "0.25rem", lineHeight: 1.6 }}>
+                                  {a.id} ({a.navn}) ligger på kritisk sti. Enhver forsinkelse her forsinker hele prosjektet med tilsvarende antall dager. Prioriter ressurser og overvåk nøye.
+                                </p>
+                              </>
+                            ) : (
+                              <>
+                                <p style={{ fontWeight: 700, color: "#1b5e20" }}>✓ Ikke-kritisk — TF = {a.TF} dager</p>
+                                <p style={{ fontSize: "0.8125rem", color: "#1b5e20", marginTop: "0.25rem", lineHeight: 1.6 }}>
+                                  {a.id} ({a.navn}) har {a.TF} dagers slakk. Aktiviteten kan utsettes opptil {a.TF} dager uten å påvirke prosjektlengden.
+                                </p>
+                              </>
+                            )}
+                          </div>
+                        </div>,
+                      ]}
+                    />
+                  </div>
+                );
+              })()}
+
               {/* Gantt */}
               <GanttDiagram beregnet={beregnet} />
             </div>
@@ -373,7 +460,18 @@ export default function CPMKalkulator() {
               </div>
             ))}
           </div>
+          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "1rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.625rem" }}>
+            Critical Path Method · NS-EN ISO 21500:2021 · PMI PMBOK Guide 7th ed.
+          </p>
         </div>
+      </div>
+
+      {/* Ansvarsfraskrivelse */}
+      <div style={{ marginTop: "2rem", padding: "1rem 1.25rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.875rem", borderLeft: "3px solid var(--color-outline-variant)" }}>
+        <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", lineHeight: 1.6 }}>
+          <strong style={{ color: "var(--color-on-surface-variant)" }}>Merk:</strong>{" "}
+          Dette er et pedagogisk verktøy for studenter. Alle kritiske beregninger i reelle prosjekter må kontrolleres mot gjeldende standarder og utføres av ansvarlig prosjekterende.
+        </p>
       </div>
     </div>
   );

@@ -10,6 +10,11 @@ const EVMTrendGraf = dynamic(() => import("./EVMTrendGraf"), {
   loading: () => <Skeleton height={480} />,
 });
 
+const LOHKalkulator = dynamic(() => import("./LOHKalkulator"), {
+  ssr: false,
+  loading: () => <Skeleton height={440} />,
+});
+
 // ── Lazy-loaded tunge komponenter (grafer og matrise) ─────────────────────────
 
 function Skeleton({ height }: { height: number }) {
@@ -392,7 +397,7 @@ export default function HomeDashboard({
           {[
             { val: totalArticles, label: "Artikler" },
             { val: categories.length, label: "Emner" },
-            { val: 5, label: "Kalkulatorer" },
+            { val: 6, label: "Kalkulatorer" },
           ].map(({ val, label }) => (
             <div key={label}>
               <p
@@ -580,6 +585,9 @@ export default function HomeDashboard({
               ))}
             </div>
           </div>
+          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
+            PERT/Beta-distribusjon · NS-EN ISO 21500:2021
+          </p>
         </div>
 
         <div
@@ -707,6 +715,9 @@ export default function HomeDashboard({
             </span>
           </div>
           <EVMTrendGraf />
+          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
+            NS-EN ISO 21508:2018 · Earned Value Management i porteføljestyring
+          </p>
         </div>
 
         {/* ── Rad 4: PERT-kalkulator (full bredde) ── */}
@@ -836,6 +847,9 @@ export default function HomeDashboard({
                 for å gjenspeile høy innledende kostnad i oppstartsfasen.
               </p>
             </VisBeregning>
+            <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
+              Sigmoidmodell · NS-EN ISO 21508:2018 · Prosjektøkonomi i bygg og anlegg
+            </p>
           </div>
         </div>
 
@@ -910,6 +924,9 @@ export default function HomeDashboard({
               <p>• R 1–4: Lav &nbsp;· R 5–8: Middels &nbsp;· R 9–12: Betydelig</p>
               <p>• R 13–16: Høy &nbsp;· R 17–25: Kritisk — stopp arbeid, SJA påkrevd</p>
             </VisBeregning>
+            <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
+              NS 5815:2020 · Risikostyring i bygg og anlegg · AML § 3-1
+            </p>
           </div>
         </div>
 
@@ -950,13 +967,49 @@ export default function HomeDashboard({
             accent="var(--color-tertiary)"
           />
         </div>
+
+        {/* ── Rad 7: LOH / Overvannskalkulator (full bredde) ── */}
+        <div className="bento-col-12" style={{ backgroundColor: "#fdfcfb", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.5rem" }}>
+            <div>
+              <h2 style={{ fontSize: "1.125rem", fontWeight: 800, letterSpacing: "-0.015em", color: "var(--color-on-surface)" }}>
+                Overvannskalkulator (LOH)
+              </h2>
+              <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.25rem" }}>
+                Dimensjonerende avrenning med den rasjonelle metoden — for overvannshåndtering i byggeprosjekter
+              </p>
+            </div>
+            <span style={{ backgroundColor: "var(--color-secondary-container)", color: "var(--color-primary)", fontSize: "0.625rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              NVE-metode
+            </span>
+          </div>
+          <LOHKalkulator />
+        </div>
+      </div>
+
+      {/* ── Ansvarsfraskrivelse ── */}
+      <div
+        style={{
+          marginTop: "3rem",
+          padding: "1rem 1.25rem",
+          backgroundColor: "var(--color-surface-low)",
+          borderRadius: "0.875rem",
+          borderLeft: "3px solid var(--color-outline-variant)",
+        }}
+      >
+        <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", lineHeight: 1.7 }}>
+          <strong style={{ color: "var(--color-on-surface-variant)" }}>Merk:</strong>{" "}
+          Dette er et pedagogisk verktøy for studenter. Alle kritiske beregninger i reelle
+          prosjekter må kontrolleres mot gjeldende standarder og utføres av ansvarlig
+          prosjekterende.
+        </p>
       </div>
 
       {/* ── Footer (kun startsiden) ── */}
       <footer
         style={{
-          marginTop: "4rem",
-          paddingTop: "2rem",
+          marginTop: "2rem",
+          paddingTop: "1.5rem",
           borderTop: "1px solid rgba(188, 201, 198, 0.2)",
           display: "flex",
           justifyContent: "space-between",
