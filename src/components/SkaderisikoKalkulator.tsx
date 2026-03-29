@@ -1287,19 +1287,9 @@ export default function SkaderisikoKalkulator() {
                       <input
                         className="input-field"
                         style={{ ...inputInCell, textAlign: "center", width: "36px" }}
-                        value={isNewProsess ? h.prosessNr : ""}
-                        placeholder={isNewProsess ? "" : ""}
-                        readOnly={!isNewProsess}
-                        onChange={(e) => {
-                          if (!isNewProsess) return;
-                          const val = e.target.value;
-                          const procName = h.prosessNavn;
-                          setHendelser((hs) =>
-                            hs.map((hh) =>
-                              hh.prosessNavn === procName ? { ...hh, prosessNr: val } : hh
-                            )
-                          );
-                        }}
+                        value={h.prosessNr}
+                        placeholder="Nr"
+                        onChange={(e) => updateHendelse(h.id, "prosessNr", e.target.value)}
                       />
                     </td>
 
@@ -1308,26 +1298,9 @@ export default function SkaderisikoKalkulator() {
                       <input
                         className="input-field"
                         style={inputInCell}
-                        value={isNewProsess ? h.prosessNavn : ""}
-                        readOnly={!isNewProsess}
-                        placeholder={isNewProsess ? "Prosessnavn…" : ""}
-                        onChange={(e) => {
-                          if (!isNewProsess) return;
-                          const oldName = h.prosessNavn;
-                          const newName = e.target.value;
-                          setHendelser((hs) =>
-                            hs.map((hh) =>
-                              hh.prosessNavn === oldName ? { ...hh, prosessNavn: newName } : hh
-                            )
-                          );
-                          setFase3((f) => {
-                            const pp = { ...f.plotProsess };
-                            const val = pp[oldName] ?? true;
-                            delete pp[oldName];
-                            pp[newName] = val;
-                            return { ...f, plotProsess: pp };
-                          });
-                        }}
+                        value={h.prosessNavn}
+                        placeholder="Prosessnavn…"
+                        onChange={(e) => updateHendelse(h.id, "prosessNavn", e.target.value)}
                       />
                     </td>
 
