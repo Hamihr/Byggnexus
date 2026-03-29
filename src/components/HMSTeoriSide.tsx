@@ -3,7 +3,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BlockMath, InlineMath } from "react-katex";
 
-const NS5814Flytskjema = dynamic(() => import("@/components/NS5814Flytskjema"), { ssr: false });
+const NS5814Flytskjema      = dynamic(() => import("@/components/NS5814Flytskjema"), { ssr: false });
+const NS5815Tracker         = dynamic(() => import("@/components/calculators/NS5815Tracker"), { ssr: false });
+const RisikomatriseInteraktiv = dynamic(() => import("@/components/RisikomatriseInteraktiv"), { ssr: false });
+const KostnadstabellHMS     = dynamic(() => import("@/components/calculators/KostnadstabellHMS"), { ssr: false });
 
 const TEAL   = "#005147";
 const SIENNA = "#723521";
@@ -18,12 +21,38 @@ const BARRIERER = [
   { id: "b6", navn: "Hjelm med hakestropp",          p: 0.70, farge: TEAL },
 ] as const;
 
-// Kumulativ sannsynlighet: P_n = P_{n-1} × (1 − p_n), P_0 = 1.0
 const K_SERIE: number[] = BARRIERER.reduce<number[]>((acc, b) => {
   const prev = acc.length === 0 ? 1.0 : acc[acc.length - 1];
   acc.push(prev * (1 - b.p));
   return acc;
 }, []);
+
+const VERKTØY_KORT = [
+  {
+    href: "/sja",
+    ikon: "shield_check",
+    tittel: "SJA-Generator",
+    besk: "Sikker Jobb Analyse iht. NS 5814 med mal-modal, risikomatrise og PDF-eksport.",
+    farge: "#fee2e2",
+    tekstfarge: "#991b1b",
+  },
+  {
+    href: "/eta",
+    ikon: "lan",
+    tittel: "ETA – Hendelsestre",
+    besk: "Interaktiv barriere-analyse med kumulativ sviktsannsynlighet og ALARP-vurdering.",
+    farge: "#fef3c7",
+    tekstfarge: "#92400e",
+  },
+  {
+    href: "/tg",
+    ikon: "assignment",
+    tittel: "TG-Bibliotek",
+    besk: "SINTEF Tilstandsgrader TG0–TG3, Uldal 20550 U-verdi og NS 3424 sjekkpunkter.",
+    farge: "#d1fae5",
+    tekstfarge: "#065f46",
+  },
+];
 
 export default function HMSTeoriSide() {
   return (
@@ -181,34 +210,87 @@ export default function HMSTeoriSide() {
         </div>
       </section>
 
-      {/* ── CTA ── */}
+      {/* ── NS 5815 Tracker ── */}
+      <section style={{ marginBottom: "3rem" }}>
+        <h2 style={{ fontSize: "1.0625rem", fontWeight: 800, color: "var(--color-on-surface)", letterSpacing: "-0.015em", marginBottom: "1rem" }}>
+          NS 5815 Sjekkliste
+        </h2>
+        <div className="card" style={{ padding: "1.5rem" }}>
+          <NS5815Tracker />
+        </div>
+      </section>
+
+      {/* ── Risikomatrise ── */}
+      <section style={{ marginBottom: "3rem" }}>
+        <h2 style={{ fontSize: "1.0625rem", fontWeight: 800, color: "var(--color-on-surface)", letterSpacing: "-0.015em", marginBottom: "1rem" }}>
+          Risikomatrise 5×5
+        </h2>
+        <div className="card" style={{ padding: "1.5rem" }}>
+          <RisikomatriseInteraktiv />
+        </div>
+      </section>
+
+      {/* ── Kostnadstabell HMS ── */}
+      <section style={{ marginBottom: "3rem" }}>
+        <h2 style={{ fontSize: "1.0625rem", fontWeight: 800, color: "var(--color-on-surface)", letterSpacing: "-0.015em", marginBottom: "1rem" }}>
+          HMS-kostnadstabell
+        </h2>
+        <div className="card" style={{ padding: "1.5rem" }}>
+          <KostnadstabellHMS />
+        </div>
+      </section>
+
+      {/* ── Verktøy-velger ── */}
       <section>
-        <Link href="/kalkulatorer?tab=hms" style={{ textDecoration: "none" }}>
-          <div style={{
-            display: "flex", alignItems: "center", gap: "1rem",
-            padding: "1.25rem 1.5rem",
-            borderRadius: "1rem",
-            background: `linear-gradient(135deg, rgba(0,81,71,0.09), rgba(0,81,71,0.03))`,
-            border: "1px solid rgba(0,81,71,0.18)",
-            cursor: "pointer",
-            transition: "border-color 200ms",
-          }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(0,81,71,0.45)")}
-            onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(0,81,71,0.18)")}
-          >
-            <span className="material-symbols-outlined" style={{ color: TEAL, fontSize: "2rem", flexShrink: 0 }}>
-              account_tree
-            </span>
-            <div>
-              <p style={{ fontSize: "0.9375rem", fontWeight: 700, color: TEAL }}>
-                Utfør din egen risikoanalyse i Kalkulator-huben →
-              </p>
-              <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.2rem" }}>
-                Hendelsestre-kalkulator (ETA), risikomatrise og NS 5814-tracker — alt samlet på ett sted.
-              </p>
-            </div>
-          </div>
-        </Link>
+        <h2 style={{ fontSize: "1.0625rem", fontWeight: 800, color: "var(--color-on-surface)", letterSpacing: "-0.015em", marginBottom: "0.375rem" }}>
+          Spesialiserte HMS-verktøy
+        </h2>
+        <p style={{ fontSize: "0.875rem", color: "var(--color-on-surface-variant)", lineHeight: 1.7, marginBottom: "1.25rem" }}>
+          Gå direkte til de interaktive verktøyene for risikoanalyse, tilstandsvurdering og sikker jobbanalyse.
+        </p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", gap: "1rem" }}>
+          {VERKTØY_KORT.map((v) => (
+            <Link key={v.href} href={v.href} style={{ textDecoration: "none" }}>
+              <div
+                style={{
+                  backgroundColor: "white",
+                  border: "1.5px solid rgba(0,81,71,0.12)",
+                  borderRadius: "1rem",
+                  padding: "1.25rem",
+                  height: "100%",
+                  cursor: "pointer",
+                  transition: "box-shadow 200ms, transform 200ms, border-color 200ms",
+                  display: "flex", flexDirection: "column",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,81,71,0.12)";
+                  e.currentTarget.style.transform = "translateY(-2px)";
+                  e.currentTarget.style.borderColor = TEAL;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.boxShadow = "";
+                  e.currentTarget.style.transform = "";
+                  e.currentTarget.style.borderColor = "rgba(0,81,71,0.12)";
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem" }}>
+                  <div style={{
+                    width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem",
+                    backgroundColor: v.farge, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                  }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: "1.125rem", color: v.tekstfarge }}>{v.ikon}</span>
+                  </div>
+                  <span style={{ fontWeight: 800, fontSize: "0.9rem", color: "#1e293b" }}>{v.tittel}</span>
+                </div>
+                <p style={{ fontSize: "0.775rem", color: "#64748b", lineHeight: 1.55, flex: 1, margin: 0 }}>{v.besk}</p>
+                <div style={{ marginTop: "0.875rem", display: "flex", alignItems: "center", gap: "0.25rem", color: TEAL, fontSize: "0.75rem", fontWeight: 600 }}>
+                  Åpne verktøy
+                  <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>arrow_forward</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
       </section>
 
     </div>

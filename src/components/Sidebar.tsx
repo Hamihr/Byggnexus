@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { Article } from "@/lib/content";
 
 interface Category {
@@ -9,6 +9,53 @@ interface Category {
   label: string;
   icon: string;
   description: string;
+}
+
+/* ─── Ingeniørverktøy grupper ────────────────────────────────────────── */
+const GRUPPER = [
+  {
+    id: "prosjekt",
+    tittel: "Prosjektstyring",
+    ikon: "account_tree",
+    verktøy: [
+      { href: "/wbs",           ikon: "device_hub",      label: "WBS – Struktur" },
+      { href: "/cpm",           ikon: "timeline",        label: "CPM – Kritisk linje" },
+      { href: "/pert-standard", ikon: "bar_chart",       label: "PERT – Standard" },
+      { href: "/pert-avansert", ikon: "analytics",       label: "PERT – Avansert P1/P99" },
+    ],
+  },
+  {
+    id: "okonomi",
+    tittel: "Økonomi & Kontroll",
+    ikon: "monitoring",
+    verktøy: [
+      { href: "/evm",           ikon: "area_chart",      label: "EVM – Dashboard" },
+      { href: "/kalkyle-risiko",ikon: "calculate",       label: "Kalkyle & Risikoavsetn." },
+    ],
+  },
+  {
+    id: "sikkerhet",
+    tittel: "Sikkerhet & Tilstand",
+    ikon: "health_and_safety",
+    verktøy: [
+      { href: "/sja",           ikon: "shield_check",    label: "SJA – Sikker Jobb Analyse" },
+      { href: "/eta",           ikon: "lan",             label: "ETA – Hendelsestre" },
+      { href: "/tg",            ikon: "assignment",      label: "TG – SINTEF Tilstand" },
+    ],
+  },
+  {
+    id: "teknisk",
+    tittel: "Tekniske Beregninger",
+    ikon: "engineering",
+    verktøy: [
+      { href: "/u-verdi",       ikon: "layers",          label: "U-verdi – Varmetap" },
+      { href: "/overvann",      ikon: "water_drop",      label: "Overvann – Q\u2093\u1d35\u1d39" },
+    ],
+  },
+] as const;
+
+function alleVerktøyHrefs() {
+  return GRUPPER.flatMap((g) => g.verktøy.map((v) => v.href));
 }
 
 export default function Sidebar({
@@ -24,6 +71,31 @@ export default function Sidebar({
   const [query, setQuery] = useState("");
   const [emnerOpen, setEmnerOpen] = useState(true);
 
+  // Finn hvilken gruppe er aktiv basert på pathname
+  const aktiveGruppe = useMemo(() => {
+    return GRUPPER.find((g) => g.verktøy.some((v) => pathname === v.href))?.id ?? null;
+  }, [pathname]);
+
+  const [åpneGrupper, setÅpneGrupper] = useState<Set<string>>(() => {
+    return aktiveGruppe ? new Set([aktiveGruppe]) : new Set(["prosjekt"]);
+  });
+
+  // Åpne gruppen som inneholder aktiv rute automatisk
+  useEffect(() => {
+    if (aktiveGruppe) {
+      setÅpneGrupper((prev) => new Set([...prev, aktiveGruppe]));
+    }
+  }, [aktiveGruppe]);
+
+  const toggleGruppe = (id: string) => {
+    setÅpneGrupper((prev) => {
+      const neste = new Set(prev);
+      if (neste.has(id)) neste.delete(id);
+      else neste.add(id);
+      return neste;
+    });
+  };
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -32,29 +104,21 @@ export default function Sidebar({
       .slice(0, 8);
   }, [query, articles]);
 
+  const erIngeniørRute = alleVerktøyHrefs().includes(pathname as never);
+
   return (
-    <aside
-      style={{
-        width: "16rem",
-        flexShrink: 0,
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        overflowY: "auto",
-        backgroundColor: "var(--color-surface-lowest)",
-        boxShadow: "var(--shadow-card)",
-      }}
-    >
-      {/* Lukkeknapp (kun mobil) */}
+    <aside style={{
+      width: "16rem", flexShrink: 0,
+      display: "flex", flexDirection: "column",
+      height: "100%", overflowY: "auto",
+      backgroundColor: "var(--color-surface-lowest)",
+      boxShadow: "var(--shadow-card)",
+    }}>
+      {/* Lukkeknapp mobil */}
       {onClose && (
         <div style={{ display: "flex", justifyContent: "flex-end", padding: "0.75rem 0.75rem 0" }}>
-          <button
-            onClick={onClose}
-            aria-label="Lukk meny"
-            style={{
-              background: "none", border: "none", cursor: "pointer",
-              padding: "0.375rem", borderRadius: "0.5rem", display: "flex", alignItems: "center",
-            }}
+          <button onClick={onClose} aria-label="Lukk meny"
+            style={{ background: "none", border: "none", cursor: "pointer", padding: "0.375rem", borderRadius: "0.5rem", display: "flex", alignItems: "center" }}
             onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
           >
@@ -85,26 +149,16 @@ export default function Sidebar({
       {/* Søk */}
       <div style={{ padding: "0 0.75rem 0.75rem", position: "relative" }}>
         <div style={{ position: "relative" }}>
-          <span className="material-symbols-outlined" style={{
-            position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)",
-            fontSize: "1rem", color: "var(--color-outline)", pointerEvents: "none",
-          }}>search</span>
-          <input
-            type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+          <span className="material-symbols-outlined" style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", fontSize: "1rem", color: "var(--color-outline)", pointerEvents: "none" }}>search</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder="Søk i artikler…" className="input-field"
-            style={{ paddingLeft: "2.25rem", fontSize: "0.8125rem" }}
-          />
+            style={{ paddingLeft: "2.25rem", fontSize: "0.8125rem" }} />
         </div>
         {results.length > 0 && (
-          <div style={{
-            marginTop: "0.375rem", backgroundColor: "var(--color-surface-lowest)",
-            borderRadius: "0.625rem", boxShadow: "0 8px 24px rgba(23,28,31,0.10)", overflow: "hidden",
-          }}>
+          <div style={{ marginTop: "0.375rem", backgroundColor: "var(--color-surface-lowest)", borderRadius: "0.625rem", boxShadow: "0 8px 24px rgba(23,28,31,0.10)", overflow: "hidden" }}>
             {results.map((a) => (
-              <Link key={a.slug} href={`/kategori/${a.category}/${a.slug}`}
-                onClick={() => setQuery("")} style={{ display: "block", textDecoration: "none" }}>
-                <div
-                  style={{ padding: "0.5rem 0.875rem", fontSize: "0.8125rem", color: "var(--color-on-surface)", transition: "background 120ms" }}
+              <Link key={a.slug} href={`/kategori/${a.category}/${a.slug}`} onClick={() => setQuery("")} style={{ display: "block", textDecoration: "none" }}>
+                <div style={{ padding: "0.5rem 0.875rem", fontSize: "0.8125rem", color: "var(--color-on-surface)", transition: "background 120ms" }}
                   onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "")}>
                   <span style={{ fontWeight: 500 }}>{a.title}</span>
@@ -117,48 +171,38 @@ export default function Sidebar({
       </div>
 
       {/* Nav */}
-      <nav style={{ flex: 1, padding: "0 0.75rem" }}>
-
-        {/* Primær navigasjon */}
+      <nav style={{ flex: 1, padding: "0 0.75rem", overflowY: "auto" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
 
           {/* Hjem */}
           <Link href="/" className={`nav-link${pathname === "/" ? " nav-link-active" : ""}`}>
             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>home</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Hjem</span>
+            <span style={{ fontSize: "0.8125rem" }}>Hjem</span>
           </Link>
 
-          {/* Emner — ekspanderbar */}
+          {/* Emner */}
           <div>
-            <button
-              onClick={() => setEmnerOpen((v) => !v)}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", gap: "0.625rem",
-                padding: "0.5rem 0.75rem", borderRadius: "0.75rem", border: "none",
-                background: "none", cursor: "pointer", fontFamily: "Manrope, sans-serif",
-                color: "var(--color-on-surface-variant)",
-                transition: "background 120ms",
-              }}
+            <button onClick={() => setEmnerOpen((v) => !v)} style={{
+              width: "100%", display: "flex", alignItems: "center", gap: "0.625rem",
+              padding: "0.5rem 0.75rem", borderRadius: "0.75rem", border: "none",
+              background: "none", cursor: "pointer", fontFamily: "Manrope, sans-serif",
+              color: "var(--color-on-surface-variant)", transition: "background 120ms",
+            }}
               onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
             >
               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>book</span>
               <span style={{ fontSize: "0.8125rem", fontWeight: 500, flex: 1, textAlign: "left" }}>Emner</span>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px", transition: "transform 200ms", transform: emnerOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
-                expand_more
-              </span>
+              <span className="material-symbols-outlined" style={{ fontSize: "14px", transition: "transform 200ms", transform: emnerOpen ? "rotate(180deg)" : "rotate(0deg)" }}>expand_more</span>
             </button>
-
             {emnerOpen && (
               <div style={{ paddingLeft: "0.875rem", display: "flex", flexDirection: "column", gap: "0.125rem", marginTop: "0.125rem" }}>
                 {categories.map((cat) => {
                   const isActive = pathname.startsWith(`/kategori/${cat.id}`);
                   return (
-                    <Link key={cat.id} href={`/kategori/${cat.id}`}
-                      className={`nav-link${isActive ? " nav-link-active" : ""}`}
-                      style={{ fontSize: "0.8125rem" }}>
+                    <Link key={cat.id} href={`/kategori/${cat.id}`} className={`nav-link${isActive ? " nav-link-active" : ""}`} style={{ fontSize: "0.8125rem" }}>
                       <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>{cat.icon}</span>
-                      <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>{cat.label}</span>
+                      <span style={{ fontSize: "0.8125rem" }}>{cat.label}</span>
                     </Link>
                   );
                 })}
@@ -169,58 +213,94 @@ export default function Sidebar({
           {/* HMS */}
           <Link href="/hms" className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`}>
             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>HMS & Sikkerhet</span>
+            <span style={{ fontSize: "0.8125rem" }}>HMS & Sikkerhet</span>
           </Link>
 
           {/* Oppgavebank */}
           <Link href="/oppgavebank" className={`nav-link${pathname === "/oppgavebank" ? " nav-link-active" : ""}`}>
             <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>quiz</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>Oppgavebank</span>
+            <span style={{ fontSize: "0.8125rem" }}>Oppgavebank</span>
           </Link>
         </div>
 
-        {/* VERKTØY-seksjon */}
-        <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(188,201,198,0.15)" }}>
-          <p style={{
-            fontSize: "0.65rem", fontWeight: 700, letterSpacing: "0.1em",
-            color: "var(--color-outline)", padding: "0 0.75rem", marginBottom: "0.5rem",
-            textTransform: "uppercase",
-          }}>Verktøy</p>
+        {/* ── INGENIØRVERKTØY ── */}
+        <div style={{ marginTop: "1rem", paddingTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.18)" }}>
 
-          <Link
-            href="/kalkulatorer"
-            className={`nav-link${pathname === "/kalkulatorer" ? " nav-link-active" : ""}`}
-            style={{
-              boxShadow: pathname !== "/kalkulatorer" ? "0 0 0 1px rgba(0,81,71,0.15)" : undefined,
-              background: pathname !== "/kalkulatorer" ? "linear-gradient(135deg, rgba(0,81,71,0.07), rgba(0,81,71,0.02))" : undefined,
-            }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--color-primary)" }}>calculate</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25", fontWeight: 700, color: "var(--color-primary)" }}>Kalkulatorer</span>
-          </Link>
+          {/* Alle verktøy – launchpad */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 0.75rem", marginBottom: "0.625rem" }}>
+            <p style={{ fontSize: "0.625rem", fontWeight: 700, letterSpacing: "0.1em", color: "var(--color-outline)", textTransform: "uppercase" }}>
+              Ingeniørverktøy
+            </p>
+            <Link href="/kalkulatorer" style={{
+              fontSize: "0.625rem", fontWeight: 600, color: "#005147",
+              textDecoration: "none", letterSpacing: "0.04em",
+            }}>
+              Se alle →
+            </Link>
+          </div>
 
-          {/* WBS */}
-          <Link href="/wbs" className={`nav-link${pathname === "/wbs" ? " nav-link-active" : ""}`}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>account_tree</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>WBS-Visualisering</span>
-          </Link>
+          {GRUPPER.map((gruppe) => {
+            const erÅpen = åpneGrupper.has(gruppe.id);
+            const harAktiv = gruppe.verktøy.some((v) => pathname === v.href);
+            return (
+              <div key={gruppe.id} style={{ marginBottom: "0.125rem" }}>
+                {/* Gruppe-header */}
+                <button
+                  onClick={() => toggleGruppe(gruppe.id)}
+                  style={{
+                    width: "100%", display: "flex", alignItems: "center", gap: "0.5rem",
+                    padding: "0.4rem 0.75rem", borderRadius: "0.625rem", border: "none",
+                    background: harAktiv && !erÅpen ? "rgba(0,81,71,0.07)" : "none",
+                    cursor: "pointer", fontFamily: "Manrope, sans-serif",
+                    color: harAktiv ? "var(--color-primary)" : "var(--color-on-surface-variant)",
+                    transition: "background 120ms",
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = harAktiv && !erÅpen ? "rgba(0,81,71,0.07)" : "transparent")}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>{gruppe.ikon}</span>
+                  <span style={{ fontSize: "0.75rem", fontWeight: harAktiv ? 700 : 600, flex: 1, textAlign: "left" }}>
+                    {gruppe.tittel}
+                  </span>
+                  <span className="material-symbols-outlined" style={{
+                    fontSize: "13px", transition: "transform 200ms",
+                    transform: erÅpen ? "rotate(180deg)" : "rotate(0deg)",
+                  }}>
+                    expand_more
+                  </span>
+                </button>
 
-          {/* SJA */}
-          <Link href="/sja" className={`nav-link${pathname === "/sja" ? " nav-link-active" : ""}`}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield_check</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>SJA-Generator</span>
-          </Link>
-
-          {/* TG */}
-          <Link href="/tg" className={`nav-link${pathname === "/tg" ? " nav-link-active" : ""}`}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>assignment</span>
-            <span style={{ fontSize: "0.8125rem", lineHeight: "1.25" }}>TG-Bibliotek</span>
-          </Link>
+                {/* Verktøy-lenker */}
+                {erÅpen && (
+                  <div style={{
+                    paddingLeft: "1.5rem",
+                    borderLeft: "1.5px solid rgba(0,81,71,0.15)",
+                    marginLeft: "1.1rem",
+                    display: "flex", flexDirection: "column", gap: "0.0625rem",
+                    marginBottom: "0.25rem",
+                  }}>
+                    {gruppe.verktøy.map((v) => {
+                      const aktiv = pathname === v.href;
+                      return (
+                        <Link key={v.href} href={v.href}
+                          className={`nav-link${aktiv ? " nav-link-active" : ""}`}
+                          style={{ fontSize: "0.775rem", paddingTop: "0.35rem", paddingBottom: "0.35rem" }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>{v.ikon}</span>
+                          <span style={{ fontSize: "0.775rem", lineHeight: 1.3 }}>{v.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </nav>
 
       {/* Footer */}
-      <div style={{ padding: "1rem 1.5rem 1.25rem" }}>
+      <div style={{ padding: "1rem 1.5rem 1.25rem", borderTop: "1px solid rgba(188,201,198,0.12)", marginTop: "0.5rem" }}>
         <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", lineHeight: 1.5 }}>
           ByggNexus v3 &nbsp;·&nbsp; Hamim Ihrari
         </p>
