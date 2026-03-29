@@ -39,6 +39,7 @@ const GRUPPER = [
     ikon: "health_and_safety",
     verktøy: [
       { href: "/sja",           ikon: "shield_check",    label: "SJA – Sikker Jobb Analyse" },
+      { href: "/skaderisiko",   ikon: "warning",         label: "Skaderisiko – NS 5814" },
       { href: "/eta",           ikon: "lan",             label: "ETA – Hendelsestre" },
       { href: "/tg",            ikon: "assignment",      label: "TG – SINTEF Tilstand" },
     ],

@@ -13,6 +13,7 @@ const ALLE_VERKTØY = [
   { href: "/kalkyle-risiko", tittel: "Kalkyle & Risiko", besk: "Suksessiv kalkulasjon — P50/P85 og Tornado-diagram",          ikon: "calculate",     kategori: "Økonomi" },
   // Sikkerhet
   { href: "/sja",            tittel: "SJA-Generator",    besk: "Sikker Jobb Analyse iht. NS 5814 med PDF-eksport",            ikon: "shield_check",  kategori: "HMS" },
+  { href: "/skaderisiko",    tittel: "Skaderisiko",      besk: "Risikoanalyse 5×5-matrise med før/etter-tiltak iht. NS 5814",  ikon: "warning",       kategori: "HMS" },
   { href: "/eta",            tittel: "ETA Hendelsestre", besk: "Barriere-analyse og kumulativ sviktsannsynlighet",             ikon: "lan",           kategori: "HMS" },
   { href: "/tg",             tittel: "TG-Bibliotek",     besk: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi",       ikon: "assignment",    kategori: "HMS" },
   // Teknisk

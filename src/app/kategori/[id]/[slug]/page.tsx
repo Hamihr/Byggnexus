@@ -9,7 +9,6 @@ import SKurveGraf from "@/components/calculators/SKurveGraf";
 import RisikomatriseInteraktiv from "@/components/RisikomatriseInteraktiv";
 import SJAFlytskjema from "@/components/SJAFlytskjema";
 import UverdiKalkulator from "@/components/calculators/UverdiKalkulator";
-import PdfExportKnapp from "@/components/PdfExportKnapp";
 import Link from "next/link";
 
 // Slugs → which calculator to embed after article text
@@ -155,10 +154,6 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      {/* PDF export button */}
-      <div style={{ marginTop: "2.5rem", paddingTop: "1.5rem", borderTop: "1px solid var(--color-outline-variant)" }} className="print-hide">
-        <PdfExportKnapp />
-      </div>
     </div>
   );
 }
