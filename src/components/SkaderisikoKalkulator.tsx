@@ -27,8 +27,7 @@ interface Hendelse {
   usikkerhetsTyper: string[];
   sannsynlighet: number;
   konsBesk: string;
-  kHelse: number;
-  kPerson: number;
+  kVerdier: Record<string, number>;   // key = konsekvenstype kode, value = 0-5
   naermereBesk: string;
   tiltak: string;
   visUtregning: boolean;
@@ -52,8 +51,7 @@ interface ProsjektInfo {
 interface Fase4Rad {
   hendelseId: string;  // links to Hendelse.id
   sEtter: number;      // 0 = not set, 1-5
-  khEtter: number;     // 0-5
-  kpEtter: number;     // 0-5
+  kEtterVerdier: Record<string, number>;  // key = konsekvenstype kode, value = 0-5
   kommentar: string;
 }
 
@@ -86,6 +84,23 @@ function riskSumLabel(sum: number): string {
   if (sum === 6) return "Moderat";
   if (sum <= 8) return "Høy";
   return "Kritisk";
+}
+
+// Returns K_max from a kVerdier record
+function kMax(kVerdier: Record<string, number>): number {
+  const vals = Object.values(kVerdier);
+  return vals.length > 0 ? Math.max(0, ...vals) : 0;
+}
+
+// Returns the kode with the highest value (for matrix label)
+function dominantKode(kVerdier: Record<string, number>): string {
+  let best = "";
+  let bestVal = 0;
+  for (const [k, v] of Object.entries(kVerdier)) {
+    if (v > bestVal) { bestVal = v; best = k; }
+    else if (v === bestVal && v > 0) { best = best ? `${best}/${k}` : k; }
+  }
+  return best;
 }
 
 const STORAGE_KEY = "skaderisiko-v2";
@@ -132,9 +147,9 @@ export default function SkaderisikoKalkulator() {
       if (raw) {
         const data = JSON.parse(raw) as {
           grunnlag?: Grunnlag;
-          hendelser?: Hendelse[];
+          hendelser?: (Hendelse & { kHelse?: number; kPerson?: number })[];
           fase3?: Fase3State;
-          fase4Data?: Record<string, Fase4Rad>;
+          fase4Data?: Record<string, Fase4Rad & { khEtter?: number; kpEtter?: number }>;
           prosjektInfo?: ProsjektInfo;
           grunnlagLastet?: boolean;
           aktivFase?: number;
@@ -143,11 +158,30 @@ export default function SkaderisikoKalkulator() {
         if (data.grunnlag) setGrunnlag(data.grunnlag);
         if (data.hendelser) {
           setHendelser(
-            data.hendelser.map((h) => ({ ...h, visUtregning: false }))
+            data.hendelser.map((h) => {
+              // Migrate old format
+              const kVerdier: Record<string, number> = h.kVerdier ?? {};
+              if (!h.kVerdier) {
+                if (h.kHelse) kVerdier["H"] = h.kHelse;
+                if (h.kPerson) kVerdier["S"] = h.kPerson;
+              }
+              return { ...h, kVerdier, visUtregning: false };
+            })
           );
         }
         if (data.fase3) setFase3(data.fase3);
-        if (data.fase4Data) setFase4Data(data.fase4Data);
+        if (data.fase4Data) {
+          const migrated: Record<string, Fase4Rad> = {};
+          for (const [id, row] of Object.entries(data.fase4Data)) {
+            const kEtterVerdier: Record<string, number> = row.kEtterVerdier ?? {};
+            if (!row.kEtterVerdier) {
+              if (row.khEtter) kEtterVerdier["H"] = row.khEtter;
+              if (row.kpEtter) kEtterVerdier["S"] = row.kpEtter;
+            }
+            migrated[id] = { ...row, kEtterVerdier };
+          }
+          setFase4Data(migrated);
+        }
         if (data.prosjektInfo) setProsjektInfo(data.prosjektInfo);
         if (typeof data.grunnlagLastet === "boolean") setGrunnlagLastet(data.grunnlagLastet);
         if (typeof data.fase3Besøkt === "boolean") setFase3Besøkt(data.fase3Besøkt);
@@ -243,8 +277,7 @@ export default function SkaderisikoKalkulator() {
       usikkerhetsTyper: [],
       sannsynlighet: 0,
       konsBesk: "",
-      kHelse: 0,
-      kPerson: 0,
+      kVerdier: {},
       naermereBesk: "",
       tiltak: "",
       visUtregning: false,
@@ -275,6 +308,16 @@ export default function SkaderisikoKalkulator() {
     },
     []
   );
+
+  const updateHendelseK = useCallback((id: string, kode: string, value: number) => {
+    setHendelser((prev) =>
+      prev.map((h) =>
+        h.id === id
+          ? { ...h, kVerdier: { ...h.kVerdier, [kode]: value } }
+          : h
+      )
+    );
+  }, []);
 
   const deleteHendelse = useCallback((id: string) => {
     setHendelser((hs) => hs.filter((h) => h.id !== id));
@@ -399,37 +442,45 @@ export default function SkaderisikoKalkulator() {
     doc.setTextColor(40, 40, 40);
     doc.setFont("helvetica", "normal");
 
+    const kTyper = grunnlag.konsekvensTyper.filter(r => r.kode.trim() && r.besk.trim());
+
+    const fase2Head = ["PNr", "Prosess", "HNr", "Årsak", "Usikkerhetstype", "S",
+      ...kTyper.map(kt => `K: ${kt.kode}`),
+      "K'", "R", "Tiltak"];
+
+    const fase2Body = hendelser.map((h) => {
+      const kMaxVal = kMax(h.kVerdier);
+      const r = h.sannsynlighet > 0 && kMaxVal > 0 ? h.sannsynlighet * kMaxVal : 0;
+      return [
+        h.prosessNr,
+        h.prosessNavn,
+        h.hendelseNr,
+        h.arsak,
+        h.usikkerhetsTyper.join(", "),
+        h.sannsynlighet || "–",
+        ...kTyper.map(kt => String(h.kVerdier[kt.kode] || "–")),
+        String(kMaxVal || "–"),
+        String(r || "–"),
+        h.tiltak,
+      ];
+    });
+
+    const rColIndex = 6 + kTyper.length + 1; // S col=5, then k cols, then K', then R
+
     autoTable(doc, {
       startY: 22,
-      head: [["PNr", "Prosess", "HNr", "Årsak", "Usikkerhetstype", "S", "K-h", "K-p", "K-max", "R", "Tiltak"]],
-      body: hendelser.map((h) => {
-        const kmax = Math.max(h.kHelse || 0, h.kPerson || 0);
-        const r = h.sannsynlighet > 0 && kmax > 0 ? h.sannsynlighet * kmax : 0;
-        const sum = h.sannsynlighet + kmax;
-        return [
-          h.prosessNr,
-          h.prosessNavn,
-          h.hendelseNr,
-          h.arsak,
-          h.usikkerhetsTyper.join(", "),
-          h.sannsynlighet || "–",
-          h.kHelse || "–",
-          h.kPerson || "–",
-          kmax || "–",
-          r || "–",
-          h.tiltak,
-        ];
-      }),
+      head: [fase2Head],
+      body: fase2Body,
       theme: "grid",
       headStyles: { fillColor: teal, textColor: [255, 255, 255], fontSize: 8 },
       styles: { fontSize: 8 },
       didParseCell: (data) => {
-        if (data.section === "body" && data.column.index === 9) {
+        if (data.section === "body" && data.column.index === rColIndex) {
           const rowIdx = data.row.index;
           const h = hendelser[rowIdx];
           if (h) {
-            const kmax = Math.max(h.kHelse || 0, h.kPerson || 0);
-            const sum = h.sannsynlighet + kmax;
+            const kMaxVal = kMax(h.kVerdier);
+            const sum = h.sannsynlighet + kMaxVal;
             if (sum > 0) {
               const col = riskSumColor(sum);
               data.cell.styles.fillColor = col;
@@ -487,9 +538,9 @@ export default function SkaderisikoKalkulator() {
     doc.setTextColor(0, 0, 0);
     const cellLabels: Record<string, string[]> = {};
     hendelser.forEach((h) => {
-      const kmax = Math.max(h.kHelse || 0, h.kPerson || 0);
-      if (!h.sannsynlighet || !kmax) return;
-      const cellKey = `${h.sannsynlighet}-${kmax}`;
+      const kMaxVal = kMax(h.kVerdier);
+      if (!h.sannsynlighet || !kMaxVal) return;
+      const cellKey = `${h.sannsynlighet}-${kMaxVal}`;
       const label = `${h.prosessNr}:${h.hendelseNr}`;
       if (!cellLabels[cellKey]) cellLabels[cellKey] = [];
       cellLabels[cellKey].push(label);
@@ -524,7 +575,7 @@ export default function SkaderisikoKalkulator() {
     doc.setFontSize(8);
     doc.setTextColor(120);
     doc.text(
-      "Metodikk: K = max(K_helse, K_person), R = S × K, Fargekoding basert på S + K sum",
+      "Metodikk: K = max(K-verdier), R = S × K, Fargekoding basert på S + K sum",
       14,
       pageH - 20
     );
@@ -539,40 +590,50 @@ export default function SkaderisikoKalkulator() {
     doc.setTextColor(40, 40, 40);
     doc.setFont("helvetica", "normal");
 
+    const fase4Head = ["Nr", "Prosess", "Hendelse", "S'",
+      ...kTyper.map(kt => `K': ${kt.kode}`),
+      "K'", "R'", "ΔR", "%Red", "Status", "Kommentar"];
+
     const f4TableData = hendelser.map((h) => {
       const f4 = fase4Data[h.id];
-      const kMaxFor = Math.max(h.kHelse || 0, h.kPerson || 0);
+      const kMaxFor = kMax(h.kVerdier);
       const rFor = h.sannsynlighet * kMaxFor;
       if (!f4 || f4.sEtter === 0) return [
         `${h.prosessNr}:${h.hendelseNr}`, h.prosessNavn, h.arsak.slice(0, 40),
-        "–", "–", "–", "–", "–", "–", "–", "Ikke vurdert", f4?.kommentar || "",
+        "–",
+        ...kTyper.map(() => "–"),
+        "–", "–", "–", "–", "Ikke vurdert", f4?.kommentar || "",
       ];
-      const kMaxEtter = Math.max(f4.khEtter || 0, f4.kpEtter || 0);
+      const kMaxEtter = kMax(f4.kEtterVerdier);
       const rEtter = f4.sEtter * kMaxEtter;
       const sum = f4.sEtter + kMaxEtter;
       const deltaR = rFor - rEtter;
       const pct = rFor > 0 ? ((deltaR / rFor) * 100).toFixed(0) + "%" : "–";
       return [
         `${h.prosessNr}:${h.hendelseNr}`, h.prosessNavn, h.arsak.slice(0, 40),
-        String(f4.sEtter), String(f4.khEtter || "–"), String(f4.kpEtter || "–"),
+        String(f4.sEtter),
+        ...kTyper.map(kt => String(f4.kEtterVerdier[kt.kode] || "–")),
         String(kMaxEtter), String(rEtter),
         deltaR > 0 ? `↓ ${deltaR}` : deltaR < 0 ? `↑ ${Math.abs(deltaR)}` : "0",
         pct, riskSumLabel(sum), f4.kommentar,
       ];
     });
 
+    const f4RColIndex = 4 + kTyper.length + 1; // Nr,Prosess,Hendelse,S' = 4 base cols, then k cols, then K', then R'
+
     autoTable(doc, {
       startY: 28,
-      head: [["Nr", "Prosess", "Hendelse", "S'", "Kh'", "Kp'", "K'", "R'", "ΔR", "%Red", "Status", "Kommentar"]],
+      head: [fase4Head],
       body: f4TableData,
       styles: { fontSize: 7, cellPadding: 2 },
       headStyles: { fillColor: [0, 81, 71] as [number, number, number], textColor: [255, 255, 255] as [number, number, number] },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       didDrawCell: (data: any) => {
-        if (data.section === "body" && data.column.index === 7) {
+        if (data.section === "body" && data.column.index === f4RColIndex) {
           const rowData = f4TableData[data.row.index];
           const s = parseFloat(rowData[3] as string);
-          const k = parseFloat(rowData[6] as string);
+          const kIdx = 4 + kTyper.length;
+          const k = parseFloat(rowData[kIdx] as string);
           if (!isNaN(s) && !isNaN(k) && s > 0) {
             const sum = s + k;
             const color = sum <= 3 ? [0, 176, 80] : sum <= 5 ? [146, 208, 80] : sum === 6 ? [255, 255, 0] : sum <= 8 ? [255, 192, 0] : [255, 0, 0];
@@ -1040,14 +1101,16 @@ export default function SkaderisikoKalkulator() {
 
   // ─── Render: Utregning accordion ─────────────────────────────────────────────
   const renderUtregning = (h: Hendelse) => {
-    const kh = h.kHelse || 0;
-    const kp = h.kPerson || 0;
-    const kmax = Math.max(kh, kp);
+    const gyldigeKTyper = grunnlag.konsekvensTyper.filter(r => r.kode.trim() && r.besk.trim());
+    const kMaxVal = kMax(h.kVerdier);
     const s = h.sannsynlighet || 0;
-    const r = s > 0 && kmax > 0 ? s * kmax : 0;
-    const sum = s + kmax;
+    const r = s > 0 && kMaxVal > 0 ? s * kMaxVal : 0;
+    const sum = s + kMaxVal;
     const color = sum > 0 ? riskSumColor(sum) : "#eee";
     const label = sum > 0 ? riskSumLabel(sum) : "–";
+
+    const kValuesStr = gyldigeKTyper.map(kt => `K_{${kt.kode}} = ${h.kVerdier[kt.kode] || 0}`).join(", ");
+    const kMaxFormula = `K = \\max(${gyldigeKTyper.map(kt => h.kVerdier[kt.kode] || 0).join(",\\,")})`;
 
     return (
       <tr key={`${h.id}-utregning`}>
@@ -1066,10 +1129,10 @@ export default function SkaderisikoKalkulator() {
               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.25rem" }}>
                 Steg 1: Dimensjonerende konsekvens
               </div>
-              <div style={{ color: "#555", marginBottom: "0.3rem" }}>
-                K<sub>h</sub> = {kh}, K<sub>p</sub> = {kp}
+              <div style={{ color: "#555", marginBottom: "0.3rem", fontSize: "0.78rem" }}>
+                {kValuesStr}
               </div>
-              <BlockMath math={`K = \\max(K_h,\\, K_p) = \\max(${kh},\\, ${kp}) = ${kmax}`} />
+              <BlockMath math={`${kMaxFormula} = ${kMaxVal}`} />
               <div style={{ fontSize: "0.78rem", color: "#777", fontStyle: "italic" }}>
                 Vi velger den høyeste konsekvensen for å sikre konservativ vurdering.
               </div>
@@ -1080,7 +1143,7 @@ export default function SkaderisikoKalkulator() {
               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.25rem" }}>
                 Steg 2: Risikoscore
               </div>
-              <BlockMath math={`R = S \\times K = ${s} \\times ${kmax} = ${r}`} />
+              <BlockMath math={`R = S \\times K = ${s} \\times ${kMaxVal} = ${r}`} />
             </div>
 
             {/* Steg 3 */}
@@ -1088,7 +1151,7 @@ export default function SkaderisikoKalkulator() {
               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.25rem" }}>
                 Steg 3: Fargenivå
               </div>
-              <BlockMath math={`S + K = ${s} + ${kmax} = ${sum}`} />
+              <BlockMath math={`S + K = ${s} + ${kMaxVal} = ${sum}`} />
               <span
                 style={{
                   display: "inline-block",
@@ -1118,6 +1181,7 @@ export default function SkaderisikoKalkulator() {
   // ─── Render: Phase 2 main table ─────────────────────────────────────────────
   const renderFase2Table = () => {
     const validUsikkerhetsTyper = grunnlag.usikkerhetsTyper.filter((r) => r.kode && r.besk);
+    const gyldigeKTyper = grunnlag.konsekvensTyper.filter(r => r.kode.trim() && r.besk.trim());
 
     return (
       <div style={{ overflowX: "auto", border: "1px solid #e0e0a0", borderRadius: "8px" }}>
@@ -1149,12 +1213,18 @@ export default function SkaderisikoKalkulator() {
               <th style={{ ...thStyle, width: "55px", textAlign: "center" }} rowSpan={2}>
                 S
               </th>
-              <th
-                style={{ ...thStyle, textAlign: "center" }}
-                colSpan={2}
-              >
-                Konsekvens
-              </th>
+              {gyldigeKTyper.length > 0 ? (
+                <th
+                  style={{ ...thStyle, textAlign: "center" }}
+                  colSpan={gyldigeKTyper.length}
+                >
+                  Konsekvens
+                </th>
+              ) : (
+                <th style={{ ...thStyle, textAlign: "center" }} rowSpan={2}>
+                  K
+                </th>
+              )}
               <th style={{ ...thStyle, width: "180px" }} rowSpan={2}>
                 Besk. konsekvens
               </th>
@@ -1168,19 +1238,32 @@ export default function SkaderisikoKalkulator() {
                 Handl.
               </th>
             </tr>
-            <tr>
-              <th style={{ ...thStyle, width: "60px", textAlign: "center" }}>K Helse</th>
-              <th style={{ ...thStyle, width: "60px", textAlign: "center" }}>K Person</th>
-            </tr>
+            {gyldigeKTyper.length > 0 && (
+              <tr>
+                {gyldigeKTyper.map(kt => (
+                  <th key={kt.id} style={{ ...thStyle, width: 55, textAlign: "center" }}>
+                    K: {kt.kode}
+                    <div style={{ fontSize: "0.65rem", fontWeight: 400, color: "#888" }}>{kt.besk}</div>
+                  </th>
+                ))}
+              </tr>
+            )}
           </thead>
           <tbody>
             {hendelser.length === 0 && (
               <tr>
                 <td
-                  colSpan={12}
+                  colSpan={7 + gyldigeKTyper.length}
                   style={{ ...tdStyle, textAlign: "center", color: "#aaa", fontStyle: "italic", padding: "1rem" }}
                 >
                   Ingen hendelser ennå. Klikk &quot;Legg til rad&quot; for å starte.
+                </td>
+              </tr>
+            )}
+            {gyldigeKTyper.length === 0 && hendelser.length === 0 && (
+              <tr>
+                <td colSpan={12} style={{ ...tdStyle, textAlign: "center", color: "#999", fontStyle: "italic", padding: "0.75rem 1rem", background: "#fffde7" }}>
+                  Definer konsekvenstyper i Fase 1 for å aktivere K-kolonner
                 </td>
               </tr>
             )}
@@ -1375,63 +1458,28 @@ export default function SkaderisikoKalkulator() {
                       </select>
                     </td>
 
-                    {/* K Helse */}
-                    <td
-                      style={{
-                        ...tdStyle,
-                        textAlign: "center",
-                        backgroundColor: h.kHelse > 0 ? cellColor(h.kHelse) : "#fffff0",
-                      }}
-                    >
-                      <select
-                        value={h.kHelse}
-                        onChange={(e) => updateHendelse(h.id, "kHelse", Number(e.target.value))}
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          textAlign: "center",
-                          fontFamily: "Manrope, sans-serif",
-                          fontSize: "0.85rem",
-                          cursor: "pointer",
-                          width: "100%",
-                        }}
-                      >
-                        <option value={0}>–</option>
-                        {[1, 2, 3, 4, 5].map((v) => (
-                          <option key={v} value={v}>{v}</option>
-                        ))}
-                      </select>
-                    </td>
-
-                    {/* K Person */}
-                    <td
-                      style={{
-                        ...tdStyle,
-                        textAlign: "center",
-                        backgroundColor: h.kPerson > 0 ? cellColor(h.kPerson) : "#fffff0",
-                      }}
-                    >
-                      <select
-                        value={h.kPerson}
-                        onChange={(e) =>
-                          updateHendelse(h.id, "kPerson", Number(e.target.value))
-                        }
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          textAlign: "center",
-                          fontFamily: "Manrope, sans-serif",
-                          fontSize: "0.85rem",
-                          cursor: "pointer",
-                          width: "100%",
-                        }}
-                      >
-                        <option value={0}>–</option>
-                        {[1, 2, 3, 4, 5].map((v) => (
-                          <option key={v} value={v}>{v}</option>
-                        ))}
-                      </select>
-                    </td>
+                    {/* Dynamic K columns */}
+                    {gyldigeKTyper.length === 0 ? (
+                      <td style={{ ...tdStyle, textAlign: "center", color: "#ccc", fontStyle: "italic", fontSize: "0.75rem" }}>
+                        –
+                      </td>
+                    ) : (
+                      gyldigeKTyper.map(kt => {
+                        const val = h.kVerdier[kt.kode] ?? 0;
+                        return (
+                          <td key={kt.id} style={{ ...tdStyle, textAlign: "center", backgroundColor: val > 0 ? cellColor(val) : "#fffff0" }}>
+                            <select
+                              value={val}
+                              onChange={e => updateHendelseK(h.id, kt.kode, Number(e.target.value))}
+                              style={{ background: "transparent", border: "none", fontFamily: "Manrope,sans-serif", fontSize: "0.8125rem", width: "100%", textAlign: "center" }}
+                            >
+                              <option value={0}>–</option>
+                              {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
+                            </select>
+                          </td>
+                        );
+                      })
+                    )}
 
                     {/* Besk. konsekvens */}
                     <td style={tdStyle}>
@@ -1504,6 +1552,11 @@ export default function SkaderisikoKalkulator() {
             })()}
           </tbody>
         </table>
+        {gyldigeKTyper.length === 0 && (
+          <div style={{ padding: "0.6rem 1rem", background: "#fffde7", borderTop: "1px solid #e0e0a0", fontSize: "0.82rem", color: "#888", fontStyle: "italic", fontFamily: "Manrope, sans-serif" }}>
+            Definer konsekvenstyper i Fase 1 for å aktivere K-kolonner
+          </div>
+        )}
       </div>
     );
   };
@@ -1642,6 +1695,8 @@ export default function SkaderisikoKalkulator() {
 
   // ─── Render: Risk Matrix SVG ─────────────────────────────────────────────────
   const renderRiskMatrix = () => {
+    const gyldigeKTyper = grunnlag.konsekvensTyper.filter(r => r.kode.trim() && r.besk.trim());
+
     // Build cell labels for Fase 2 (original) data
     const buildFase2CellLabels = () => {
       const cellLabels: Record<string, { h: Hendelse; label: string }[]> = {};
@@ -1651,26 +1706,23 @@ export default function SkaderisikoKalkulator() {
           h.usikkerhetsTyper.length === 0 ||
           h.usikkerhetsTyper.some((k) => fase3.plotUsikkerhet[k] !== false);
         if (!hasU) return;
-        const kmax = Math.max(h.kHelse || 0, h.kPerson || 0);
-        if (!h.sannsynlighet || !kmax) return;
-        const kType0 = grunnlag.konsekvensTyper[0];
-        const kType1 = grunnlag.konsekvensTyper[1];
+        const kMaxVal = kMax(h.kVerdier);
+        if (!h.sannsynlighet || !kMaxVal) return;
+
+        // konsPass: at least one of the hendelse's K types is checked
         let konsPass = false;
-        if (h.kHelse > 0 && kType0 && fase3.plotKonsekvens[kType0.kode] !== false) konsPass = true;
-        if (h.kPerson > 0 && kType1 && fase3.plotKonsekvens[kType1.kode] !== false) konsPass = true;
-        if (!kType0 && !kType1) konsPass = true;
-        if (!konsPass) return;
-        let dominantKode = "";
-        if (kType0 && kType1) {
-          if (h.kHelse > h.kPerson) dominantKode = kType0.kode || "H";
-          else if (h.kPerson > h.kHelse) dominantKode = kType1.kode || "S";
-          else if (h.kHelse > 0) dominantKode = `${kType0.kode || "H"}/${kType1.kode || "S"}`;
-          else dominantKode = kType0.kode || "H";
-        } else if (kType0) {
-          dominantKode = kType0.kode || "H";
+        for (const [kode, val] of Object.entries(h.kVerdier)) {
+          if (val > 0 && fase3.plotKonsekvens[kode] !== false) {
+            konsPass = true;
+            break;
+          }
         }
-        const label = `${h.prosessNr}:${h.hendelseNr}${dominantKode ? "-" + dominantKode : ""}`;
-        const key = `${h.sannsynlighet}-${kmax}`;
+        if (gyldigeKTyper.length === 0) konsPass = true;
+        if (!konsPass) return;
+
+        const domKode = dominantKode(h.kVerdier);
+        const label = `${h.prosessNr}:${h.hendelseNr}${domKode ? "-" + domKode : ""}`;
+        const key = `${h.sannsynlighet}-${kMaxVal}`;
         if (!cellLabels[key]) cellLabels[key] = [];
         cellLabels[key].push({ h, label });
       });
@@ -1686,21 +1738,26 @@ export default function SkaderisikoKalkulator() {
           h.usikkerhetsTyper.length === 0 ||
           h.usikkerhetsTyper.some((k) => fase3.plotUsikkerhet[k] !== false);
         if (!hasU) return;
-        const kType0 = grunnlag.konsekvensTyper[0];
-        const kType1 = grunnlag.konsekvensTyper[1];
-        let konsPass = false;
-        if (h.kHelse > 0 && kType0 && fase3.plotKonsekvens[kType0.kode] !== false) konsPass = true;
-        if (h.kPerson > 0 && kType1 && fase3.plotKonsekvens[kType1.kode] !== false) konsPass = true;
-        if (!kType0 && !kType1) konsPass = true;
-        if (!konsPass) return;
+
+        // f4 konsPass
+        let konsPassEtter = false;
         const f4 = fase4Data[h.id];
         if (!f4 || f4.sEtter === 0) return;
-        const kMaxEtter = Math.max(f4.khEtter || 0, f4.kpEtter || 0);
-        if (!kMaxEtter) return;
-        const label = `${h.prosessNr}:${h.hendelseNr}-${
-          kType0?.kode ?? "K"
-        }'`;
-        const key = `${f4.sEtter}-${kMaxEtter}`;
+
+        for (const [kode, val] of Object.entries(f4.kEtterVerdier)) {
+          if (val > 0 && fase3.plotKonsekvens[kode] !== false) {
+            konsPassEtter = true;
+            break;
+          }
+        }
+        if (gyldigeKTyper.length === 0) konsPassEtter = true;
+        if (!konsPassEtter) return;
+
+        const kMaxEtterVal = kMax(f4.kEtterVerdier);
+        if (!kMaxEtterVal) return;
+        const domKodeEtter = dominantKode(f4.kEtterVerdier);
+        const label = `${h.prosessNr}:${h.hendelseNr}${domKodeEtter ? "-" + domKodeEtter : ""}'`;
+        const key = `${f4.sEtter}-${kMaxEtterVal}`;
         if (!cellLabels[key]) cellLabels[key] = [];
         cellLabels[key].push({ h, label });
       });
@@ -2142,31 +2199,50 @@ export default function SkaderisikoKalkulator() {
     );
   };
 
-  // ─── Fase 4: update helper ───────────────────────────────────────────────────
-  const updateFase4 = (hendelseId: string, field: keyof Fase4Rad, value: string | number) => {
+  // ─── Fase 4: update helpers ───────────────────────────────────────────────────
+  const updateFase4 = (hendelseId: string, field: "sEtter" | "kommentar" | "kEtterVerdier", value: string | number | Record<string, number>) => {
     setFase4Data((prev) => {
       const existing: Fase4Rad = prev[hendelseId] ?? {
         hendelseId,
         sEtter: 0,
-        khEtter: 0,
-        kpEtter: 0,
+        kEtterVerdier: {},
         kommentar: "",
       };
       return { ...prev, [hendelseId]: { ...existing, [field]: value } };
     });
   };
 
+  // New helper for updating a single K value in Fase 4
+  const updateFase4K = (hendelseId: string, kode: string, value: number) => {
+    setFase4Data((prev) => {
+      const existing: Fase4Rad = prev[hendelseId] ?? {
+        hendelseId,
+        sEtter: 0,
+        kEtterVerdier: {},
+        kommentar: "",
+      };
+      return {
+        ...prev,
+        [hendelseId]: {
+          ...existing,
+          kEtterVerdier: { ...existing.kEtterVerdier, [kode]: value },
+        },
+      };
+    });
+  };
+
   // ─── Render: Phase 4 ────────────────────────────────────────────────────────
   const renderFase4 = () => {
+    const gyldigeKTyper = grunnlag.konsekvensTyper.filter(r => r.kode.trim() && r.besk.trim());
     const f4Rows = hendelser.map((h) => fase4Data[h.id]).filter(Boolean) as Fase4Rad[];
     const greenCount = f4Rows.filter(
-      (r) => r.sEtter > 0 && r.sEtter + Math.max(r.khEtter, r.kpEtter) <= 5
+      (r) => r.sEtter > 0 && r.sEtter + kMax(r.kEtterVerdier) <= 5
     ).length;
     const yellowCount = f4Rows.filter(
-      (r) => r.sEtter > 0 && [6, 7].includes(r.sEtter + Math.max(r.khEtter, r.kpEtter))
+      (r) => r.sEtter > 0 && [6, 7].includes(r.sEtter + kMax(r.kEtterVerdier))
     ).length;
     const redCount = f4Rows.filter(
-      (r) => r.sEtter > 0 && r.sEtter + Math.max(r.khEtter, r.kpEtter) >= 8
+      (r) => r.sEtter > 0 && r.sEtter + kMax(r.kEtterVerdier) >= 8
     ).length;
 
     return (
@@ -2220,8 +2296,11 @@ export default function SkaderisikoKalkulator() {
                 <th style={{ ...thStyle, width: 140 }}>Prosjektprosess</th>
                 <th style={{ ...thStyle, width: 200 }}>Hendelse / Årsak</th>
                 <th style={{ ...thStyle, width: 55, textAlign: "center" }}>S&apos;</th>
-                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>Kh&apos;</th>
-                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>Kp&apos;</th>
+                {gyldigeKTyper.map(kt => (
+                  <th key={kt.id} style={{ ...thStyle, width: 55, textAlign: "center" }}>
+                    K&apos;: {kt.kode}
+                  </th>
+                ))}
                 <th style={{ ...thStyle, width: 55, textAlign: "center" }}>K&apos;</th>
                 <th style={{ ...thStyle, width: 55, textAlign: "center" }}>R&apos;</th>
                 <th style={{ ...thStyle, width: 55, textAlign: "center" }}>ΔR</th>
@@ -2233,16 +2312,16 @@ export default function SkaderisikoKalkulator() {
             <tbody>
               {hendelser.length === 0 && (
                 <tr>
-                  <td colSpan={12} style={{ ...tdStyle, textAlign: "center", color: "#aaa", fontStyle: "italic", padding: "1rem" }}>
+                  <td colSpan={8 + gyldigeKTyper.length} style={{ ...tdStyle, textAlign: "center", color: "#aaa", fontStyle: "italic", padding: "1rem" }}>
                     Ingen hendelser i Fase 2.
                   </td>
                 </tr>
               )}
               {hendelser.map((h) => {
                 const f4 = fase4Data[h.id];
-                const kMaxFor = Math.max(h.kHelse || 0, h.kPerson || 0);
+                const kMaxFor = kMax(h.kVerdier);
                 const rFor = h.sannsynlighet * kMaxFor;
-                const kMaxEtter = Math.max(f4?.khEtter || 0, f4?.kpEtter || 0);
+                const kMaxEtter = kMax(f4?.kEtterVerdier ?? {});
                 const rEtter = (f4?.sEtter || 0) * kMaxEtter;
                 const deltaR = f4?.sEtter ? rFor - rEtter : null;
                 const pctRed = deltaR !== null && rFor > 0 ? (deltaR / rFor) * 100 : null;
@@ -2262,7 +2341,7 @@ export default function SkaderisikoKalkulator() {
                       <td style={{ ...tdStyle, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.arsak}>
                         {visOriginalRisiko && (
                           <div style={{ fontSize: "0.7rem", color: "#999", marginBottom: "2px" }}>
-                            S={h.sannsynlighet} Kh={h.kHelse} Kp={h.kPerson}
+                            S={h.sannsynlighet} K={kMaxFor > 0 ? kMaxFor : "–"}
                           </div>
                         )}
                         {h.arsak}
@@ -2281,34 +2360,26 @@ export default function SkaderisikoKalkulator() {
                           {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
                         </select>
                       </td>
-                      {/* Kh' */}
-                      <td style={{ ...tdStyle, textAlign: "center", backgroundColor: (f4?.khEtter ?? 0) > 0 ? cellColor(f4?.khEtter ?? 0) : "#fffff0" }}>
-                        {visOriginalRisiko && (
-                          <div style={{ fontSize: "0.7rem", color: "#999" }}>{h.kHelse || "–"}</div>
-                        )}
-                        <select
-                          value={f4?.khEtter ?? 0}
-                          onChange={(e) => updateFase4(h.id, "khEtter", Number(e.target.value))}
-                          style={{ background: "transparent", border: "none", textAlign: "center", fontFamily: "Manrope, sans-serif", fontSize: "0.85rem", cursor: "pointer", width: "100%" }}
-                        >
-                          <option value={0}>–</option>
-                          {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
-                        </select>
-                      </td>
-                      {/* Kp' */}
-                      <td style={{ ...tdStyle, textAlign: "center", backgroundColor: (f4?.kpEtter ?? 0) > 0 ? cellColor(f4?.kpEtter ?? 0) : "#fffff0" }}>
-                        {visOriginalRisiko && (
-                          <div style={{ fontSize: "0.7rem", color: "#999" }}>{h.kPerson || "–"}</div>
-                        )}
-                        <select
-                          value={f4?.kpEtter ?? 0}
-                          onChange={(e) => updateFase4(h.id, "kpEtter", Number(e.target.value))}
-                          style={{ background: "transparent", border: "none", textAlign: "center", fontFamily: "Manrope, sans-serif", fontSize: "0.85rem", cursor: "pointer", width: "100%" }}
-                        >
-                          <option value={0}>–</option>
-                          {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
-                        </select>
-                      </td>
+                      {/* Dynamic K' columns */}
+                      {gyldigeKTyper.map(kt => {
+                        const val = f4?.kEtterVerdier?.[kt.kode] ?? 0;
+                        const origVal = h.kVerdier[kt.kode] ?? 0;
+                        return (
+                          <td key={kt.id} style={{ ...tdStyle, textAlign: "center", backgroundColor: val > 0 ? cellColor(val) : "#fffff0" }}>
+                            {visOriginalRisiko && (
+                              <div style={{ fontSize: "0.65rem", color: "#999", marginBottom: "2px" }}>{origVal || "–"}</div>
+                            )}
+                            <select
+                              value={val}
+                              onChange={e => updateFase4K(h.id, kt.kode, Number(e.target.value))}
+                              style={{ background: "transparent", border: "none", fontFamily: "Manrope,sans-serif", fontSize: "0.8125rem", width: "100%", textAlign: "center" }}
+                            >
+                              <option value={0}>–</option>
+                              {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
+                            </select>
+                          </td>
+                        );
+                      })}
                       {/* K' */}
                       <td style={{ ...tdStyle, textAlign: "center" }}>
                         {kMaxEtter > 0 ? (
@@ -2354,7 +2425,7 @@ export default function SkaderisikoKalkulator() {
                     </tr>
                     {/* KaTeX utregning accordion */}
                     <tr>
-                      <td colSpan={12} style={{ ...tdStyle, paddingTop: 0, paddingBottom: "0.25rem", background: "#fafafa" }}>
+                      <td colSpan={8 + gyldigeKTyper.length} style={{ ...tdStyle, paddingTop: 0, paddingBottom: "0.25rem", background: "#fafafa" }}>
                         <button
                           style={{ background: "none", border: "none", cursor: "pointer", color: "#005147", fontSize: "0.75rem", fontFamily: "Manrope, sans-serif", padding: "0 2px" }}
                           onClick={() => setFase4OpenUtregning((prev) => ({ ...prev, [h.id]: !prev[h.id] }))}
@@ -2364,8 +2435,8 @@ export default function SkaderisikoKalkulator() {
                         {openUtregning && f4?.sEtter && (
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.75rem", padding: "0.5rem 0", fontSize: "0.82rem" }}>
                             <div>
-                              <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>K&apos; = max(Kh&apos;, Kp&apos;)</div>
-                              <BlockMath math={`K' = \\max(${f4.khEtter},\\,${f4.kpEtter}) = ${kMaxEtter}`} />
+                              <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>K&apos; = max(K&apos;-verdier)</div>
+                              <BlockMath math={`K' = \\max(${gyldigeKTyper.map(kt => f4.kEtterVerdier[kt.kode] ?? 0).join(",\\,")}) = ${kMaxEtter}`} />
                             </div>
                             <div>
                               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>R&apos; = S&apos; × K&apos;</div>
