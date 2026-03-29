@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { BlockMath } from "react-katex";
 import "katex/dist/katex.min.css";
 
@@ -49,6 +49,14 @@ interface ProsjektInfo {
   utfortAv: string;
 }
 
+interface Fase4Rad {
+  hendelseId: string;  // links to Hendelse.id
+  sEtter: number;      // 0 = not set, 1-5
+  khEtter: number;     // 0-5
+  kpEtter: number;     // 0-5
+  kommentar: string;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function genId(): string {
@@ -85,7 +93,7 @@ const STORAGE_KEY = "skaderisiko-v2";
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function SkaderisikoKalkulator() {
-  const [aktivFase, setAktivFase] = useState<1 | 2 | 3>(1);
+  const [aktivFase, setAktivFase] = useState<1 | 2 | 3 | 4>(1);
   const [grunnlagLastet, setGrunnlagLastet] = useState(false);
   const [grunnlag, setGrunnlag] = useState<Grunnlag>({
     usikkerhetsTyper: [],
@@ -107,7 +115,12 @@ export default function SkaderisikoKalkulator() {
     dato: new Date().toISOString().slice(0, 10),
     utfortAv: "",
   });
+  const [fase4Data, setFase4Data] = useState<Record<string, Fase4Rad>>({});
+  const [fase3Besøkt, setFase3Besøkt] = useState(false);
+  const [visOriginalRisiko, setVisOriginalRisiko] = useState(false);
+  const [fase4OpenUtregning, setFase4OpenUtregning] = useState<Record<string, boolean>>({});
   const [highlightedHendelseId, setHighlightedHendelseId] = useState<string | null>(null);
+  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
   const [fase1Error, setFase1Error] = useState("");
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
   const fase2Ref = useRef<HTMLDivElement>(null);
@@ -121,9 +134,11 @@ export default function SkaderisikoKalkulator() {
           grunnlag?: Grunnlag;
           hendelser?: Hendelse[];
           fase3?: Fase3State;
+          fase4Data?: Record<string, Fase4Rad>;
           prosjektInfo?: ProsjektInfo;
           grunnlagLastet?: boolean;
           aktivFase?: number;
+          fase3Besøkt?: boolean;
         };
         if (data.grunnlag) setGrunnlag(data.grunnlag);
         if (data.hendelser) {
@@ -132,9 +147,11 @@ export default function SkaderisikoKalkulator() {
           );
         }
         if (data.fase3) setFase3(data.fase3);
+        if (data.fase4Data) setFase4Data(data.fase4Data);
         if (data.prosjektInfo) setProsjektInfo(data.prosjektInfo);
         if (typeof data.grunnlagLastet === "boolean") setGrunnlagLastet(data.grunnlagLastet);
-        if (data.aktivFase === 1 || data.aktivFase === 2 || data.aktivFase === 3) {
+        if (typeof data.fase3Besøkt === "boolean") setFase3Besøkt(data.fase3Besøkt);
+        if (data.aktivFase === 1 || data.aktivFase === 2 || data.aktivFase === 3 || data.aktivFase === 4) {
           setAktivFase(data.aktivFase);
         }
       }
@@ -148,12 +165,12 @@ export default function SkaderisikoKalkulator() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ grunnlag, hendelser, fase3, prosjektInfo, grunnlagLastet, aktivFase })
+        JSON.stringify({ grunnlag, hendelser, fase3, fase4Data, prosjektInfo, grunnlagLastet, aktivFase, fase3Besøkt })
       );
     } catch {
       // ignore
     }
-  }, [grunnlag, hendelser, fase3, prosjektInfo, grunnlagLastet, aktivFase]);
+  }, [grunnlag, hendelser, fase3, fase4Data, prosjektInfo, grunnlagLastet, aktivFase, fase3Besøkt]);
 
   // ─── Grunnlag helpers ───────────────────────────────────────────────────────
   type GrunnlagKey = keyof Grunnlag;
@@ -511,7 +528,61 @@ export default function SkaderisikoKalkulator() {
       14,
       pageH - 20
     );
-    addFooter(4, 4);
+    addFooter(4, 5);
+
+    // Fase 4 page
+    doc.addPage("a4", "landscape");
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...teal);
+    doc.text("FASE 4: Evaluering av Restrisiko", 14, 20);
+    doc.setTextColor(40, 40, 40);
+    doc.setFont("helvetica", "normal");
+
+    const f4TableData = hendelser.map((h) => {
+      const f4 = fase4Data[h.id];
+      const kMaxFor = Math.max(h.kHelse || 0, h.kPerson || 0);
+      const rFor = h.sannsynlighet * kMaxFor;
+      if (!f4 || f4.sEtter === 0) return [
+        `${h.prosessNr}:${h.hendelseNr}`, h.prosessNavn, h.arsak.slice(0, 40),
+        "–", "–", "–", "–", "–", "–", "–", "Ikke vurdert", f4?.kommentar || "",
+      ];
+      const kMaxEtter = Math.max(f4.khEtter || 0, f4.kpEtter || 0);
+      const rEtter = f4.sEtter * kMaxEtter;
+      const sum = f4.sEtter + kMaxEtter;
+      const deltaR = rFor - rEtter;
+      const pct = rFor > 0 ? ((deltaR / rFor) * 100).toFixed(0) + "%" : "–";
+      return [
+        `${h.prosessNr}:${h.hendelseNr}`, h.prosessNavn, h.arsak.slice(0, 40),
+        String(f4.sEtter), String(f4.khEtter || "–"), String(f4.kpEtter || "–"),
+        String(kMaxEtter), String(rEtter),
+        deltaR > 0 ? `↓ ${deltaR}` : deltaR < 0 ? `↑ ${Math.abs(deltaR)}` : "0",
+        pct, riskSumLabel(sum), f4.kommentar,
+      ];
+    });
+
+    autoTable(doc, {
+      startY: 28,
+      head: [["Nr", "Prosess", "Hendelse", "S'", "Kh'", "Kp'", "K'", "R'", "ΔR", "%Red", "Status", "Kommentar"]],
+      body: f4TableData,
+      styles: { fontSize: 7, cellPadding: 2 },
+      headStyles: { fillColor: [0, 81, 71] as [number, number, number], textColor: [255, 255, 255] as [number, number, number] },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      didDrawCell: (data: any) => {
+        if (data.section === "body" && data.column.index === 7) {
+          const rowData = f4TableData[data.row.index];
+          const s = parseFloat(rowData[3] as string);
+          const k = parseFloat(rowData[6] as string);
+          if (!isNaN(s) && !isNaN(k) && s > 0) {
+            const sum = s + k;
+            const color = sum <= 3 ? [0, 176, 80] : sum <= 5 ? [146, 208, 80] : sum === 6 ? [255, 255, 0] : sum <= 8 ? [255, 192, 0] : [255, 0, 0];
+            data.cell.styles.fillColor = color;
+          }
+        }
+      },
+      margin: { left: 14, right: 14 },
+    });
+    addFooter(5, 5);
 
     doc.save(`skaderisiko-rapport-${prosjektInfo.dato || "export"}.pdf`);
   };
@@ -691,13 +762,15 @@ export default function SkaderisikoKalkulator() {
       { num: 1 as const, label: "Grunnlag" },
       { num: 2 as const, label: "Identifikasjon" },
       { num: 3 as const, label: "Analyse & Evaluering" },
+      { num: 4 as const, label: "Restrisiko" },
     ];
-    const isLocked = (n: 1 | 2 | 3) => {
+    const isLocked = (n: 1 | 2 | 3 | 4) => {
       if (n === 2) return !grunnlagLastet;
       if (n === 3) return !grunnlagLastet || hendelser.length === 0;
+      if (n === 4) return !fase3Besøkt;
       return false;
     };
-    const isCompleted = (n: 1 | 2 | 3) => aktivFase > n;
+    const isCompleted = (n: 1 | 2 | 3 | 4) => aktivFase > n;
 
     return (
       <div
@@ -730,7 +803,10 @@ export default function SkaderisikoKalkulator() {
                   cursor: canClick ? "pointer" : "default",
                 }}
                 onClick={() => {
-                  if (!locked) setAktivFase(step.num);
+                  if (!locked) {
+                    setAktivFase(step.num);
+                    if (step.num === 3) setFase3Besøkt(true);
+                  }
                 }}
               >
                 <div
@@ -1447,8 +1523,11 @@ export default function SkaderisikoKalkulator() {
     </div>
   );
 
-  // ─── Render: Risk Matrix SVG ─────────────────────────────────────────────────
-  const renderRiskMatrix = () => {
+  // ─── Render: Risk Matrix SVG (shared helper) ────────────────────────────────
+  const renderRiskMatrixSvg = (
+    cellLabels: Record<string, { h: Hendelse; label: string }[]>,
+    onLabelClick: (h: Hendelse) => void
+  ) => {
     const cellW = 60;
     const cellH = 55;
     const marginLeft = 40;
@@ -1457,176 +1536,212 @@ export default function SkaderisikoKalkulator() {
     const svgW = marginLeft + 5 * cellW + 20;
     const svgH = marginTop + 5 * cellH + marginBottom;
 
-    // Build cell labels
-    const cellLabels: Record<string, { h: Hendelse; label: string }[]> = {};
-
-    hendelser.forEach((h) => {
-      // Filter checks
-      if (fase3.plotProsess[h.prosessNavn] === false) return;
-      const hasU =
-        h.usikkerhetsTyper.length === 0 ||
-        h.usikkerhetsTyper.some((k) => fase3.plotUsikkerhet[k] !== false);
-      if (!hasU) return;
-
-      const kmax = Math.max(h.kHelse || 0, h.kPerson || 0);
-      if (!h.sannsynlighet || !kmax) return;
-
-      // Konsekvenstype filter
-      const kType0 = grunnlag.konsekvensTyper[0];
-      const kType1 = grunnlag.konsekvensTyper[1];
-      let konsPass = false;
-      if (h.kHelse > 0 && kType0 && fase3.plotKonsekvens[kType0.kode] !== false) konsPass = true;
-      if (h.kPerson > 0 && kType1 && fase3.plotKonsekvens[kType1.kode] !== false) konsPass = true;
-      if (!kType0 && !kType1) konsPass = true; // No konsekvens defined, show all
-      if (!konsPass) return;
-
-      // Determine dominant kode label
-      let dominantKode = "";
-      if (kType0 && kType1) {
-        if (h.kHelse > h.kPerson) dominantKode = kType0.kode || "H";
-        else if (h.kPerson > h.kHelse) dominantKode = kType1.kode || "S";
-        else if (h.kHelse > 0) dominantKode = `${kType0.kode || "H"}/${kType1.kode || "S"}`;
-        else dominantKode = kType0.kode || "H";
-      } else if (kType0) {
-        dominantKode = kType0.kode || "H";
-      }
-
-      const label = `${h.prosessNr}:${h.hendelseNr}${dominantKode ? "-" + dominantKode : ""}`;
-      const key = `${h.sannsynlighet}-${kmax}`;
-      if (!cellLabels[key]) cellLabels[key] = [];
-      cellLabels[key].push({ h, label });
-    });
-
     return (
-      <div style={{ overflowX: "auto" }}>
-        <svg
-          width={svgW}
-          height={svgH}
-          style={{ fontFamily: "Manrope, sans-serif", display: "block", margin: "0 auto" }}
+      <svg
+        width={svgW}
+        height={svgH}
+        style={{ fontFamily: "Manrope, sans-serif", display: "block", margin: "0 auto" }}
+      >
+        {/* Y-axis label */}
+        <text
+          x={12}
+          y={marginTop + (5 * cellH) / 2}
+          transform={`rotate(-90, 12, ${marginTop + (5 * cellH) / 2})`}
+          textAnchor="middle"
+          fontSize="11"
+          fill="#555"
+          fontWeight="600"
         >
-          {/* Y-axis label */}
-          <text
-            x={12}
-            y={marginTop + (5 * cellH) / 2}
-            transform={`rotate(-90, 12, ${marginTop + (5 * cellH) / 2})`}
-            textAnchor="middle"
-            fontSize="11"
-            fill="#555"
-            fontWeight="600"
-          >
-            Sannsynlighet (S)
-          </text>
+          Sannsynlighet (S)
+        </text>
 
-          {/* Draw cells */}
-          {[1, 2, 3, 4, 5].map((s) =>
-            [1, 2, 3, 4, 5].map((k) => {
-              const sum = s + k;
-              const col = riskSumColor(sum);
-              const row = 5 - s; // S=5 at top (row 0), S=1 at bottom (row 4)
-              const x = marginLeft + (k - 1) * cellW;
-              const y = marginTop + row * cellH;
-              return (
-                <rect
-                  key={`${s}-${k}`}
-                  x={x}
-                  y={y}
-                  width={cellW}
-                  height={cellH}
-                  fill={col}
-                  stroke="#fff"
-                  strokeWidth="1"
-                />
-              );
-            })
-          )}
-
-          {/* Y-axis S labels */}
-          {[1, 2, 3, 4, 5].map((s) => {
+        {/* Draw cells */}
+        {[1, 2, 3, 4, 5].map((s) =>
+          [1, 2, 3, 4, 5].map((k) => {
+            const sum = s + k;
+            const col = riskSumColor(sum);
             const row = 5 - s;
-            const y = marginTop + row * cellH + cellH / 2 + 4;
+            const x = marginLeft + (k - 1) * cellW;
+            const y = marginTop + row * cellH;
             return (
-              <text
-                key={s}
-                x={marginLeft - 8}
-                y={y}
-                textAnchor="middle"
-                fontSize="12"
-                fill="#333"
-                fontWeight="700"
-              >
-                {s}
-              </text>
-            );
-          })}
-
-          {/* X-axis K labels */}
-          {[1, 2, 3, 4, 5].map((k) => {
-            const x = marginLeft + (k - 1) * cellW + cellW / 2;
-            return (
-              <text
-                key={k}
+              <rect
+                key={`${s}-${k}`}
                 x={x}
-                y={marginTop + 5 * cellH + 18}
-                textAnchor="middle"
-                fontSize="12"
-                fill="#333"
-                fontWeight="700"
-              >
-                {k}
-              </text>
+                y={y}
+                width={cellW}
+                height={cellH}
+                fill={col}
+                stroke="#fff"
+                strokeWidth="1"
+              />
             );
-          })}
+          })
+        )}
 
-          {/* X-axis label */}
-          <text
-            x={marginLeft + (5 * cellW) / 2}
-            y={svgH - 4}
-            textAnchor="middle"
-            fontSize="11"
-            fill="#555"
-            fontWeight="600"
-          >
-            Konsekvens (K)
-          </text>
+        {/* Y-axis S labels */}
+        {[1, 2, 3, 4, 5].map((s) => {
+          const row = 5 - s;
+          const y = marginTop + row * cellH + cellH / 2 + 4;
+          return (
+            <text key={s} x={marginLeft - 8} y={y} textAnchor="middle" fontSize="12" fill="#333" fontWeight="700">
+              {s}
+            </text>
+          );
+        })}
 
-          {/* Plot labels */}
-          {Object.entries(cellLabels).map(([key, items]) => {
-            const [sStr, kStr] = key.split("-");
-            const s = parseInt(sStr, 10);
-            const k = parseInt(kStr, 10);
-            const row = 5 - s;
-            const cellX = marginLeft + (k - 1) * cellW;
-            const cellY = marginTop + row * cellH;
-            return items.map(({ h, label }, i) => (
-              <g
-                key={`${h.id}-label`}
-                onClick={() => {
-                  setHighlightedHendelseId(h.id);
-                  fase2Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                style={{ cursor: "pointer" }}
-              >
-                <rect
-                  x={cellX + 4}
-                  y={cellY + 5 + i * 16}
-                  width={label.length * 6.5 + 6}
-                  height={14}
-                  rx={3}
-                  fill="rgba(255,255,255,0.85)"
-                />
-                <text
-                  x={cellX + 7}
-                  y={cellY + 16 + i * 16}
-                  fontSize="10"
-                  fill="#111"
-                  fontWeight="600"
-                >
-                  {label}
-                </text>
-              </g>
-            ));
+        {/* X-axis K labels */}
+        {[1, 2, 3, 4, 5].map((k) => {
+          const x = marginLeft + (k - 1) * cellW + cellW / 2;
+          return (
+            <text key={k} x={x} y={marginTop + 5 * cellH + 18} textAnchor="middle" fontSize="12" fill="#333" fontWeight="700">
+              {k}
+            </text>
+          );
+        })}
+
+        {/* X-axis label */}
+        <text x={marginLeft + (5 * cellW) / 2} y={svgH - 4} textAnchor="middle" fontSize="11" fill="#555" fontWeight="600">
+          Konsekvens (K)
+        </text>
+
+        {/* Plot labels */}
+        {Object.entries(cellLabels).map(([key, items]) => {
+          const [sStr, kStr] = key.split("-");
+          const s = parseInt(sStr, 10);
+          const k = parseInt(kStr, 10);
+          const row = 5 - s;
+          const cellX = marginLeft + (k - 1) * cellW;
+          const cellY = marginTop + row * cellH;
+          return items.map(({ h, label }, i) => (
+            <g
+              key={`${h.id}-label`}
+              onClick={() => onLabelClick(h)}
+              onMouseEnter={() => setHoveredLabel(h.id)}
+              onMouseLeave={() => setHoveredLabel(null)}
+              style={{ cursor: "pointer" }}
+            >
+              <rect
+                x={cellX + 4}
+                y={cellY + 5 + i * 16}
+                width={label.length * 6.5 + 6}
+                height={14}
+                rx={3}
+                fill="rgba(255,255,255,0.85)"
+                stroke={hoveredLabel === h.id ? "gold" : "none"}
+                strokeWidth={hoveredLabel === h.id ? 2 : 0}
+              />
+              <text x={cellX + 7} y={cellY + 16 + i * 16} fontSize="10" fill="#111" fontWeight="600">
+                {label}
+              </text>
+            </g>
+          ));
+        })}
+      </svg>
+    );
+  };
+
+  // ─── Render: Risk Matrix SVG ─────────────────────────────────────────────────
+  const renderRiskMatrix = () => {
+    // Build cell labels for Fase 2 (original) data
+    const buildFase2CellLabels = () => {
+      const cellLabels: Record<string, { h: Hendelse; label: string }[]> = {};
+      hendelser.forEach((h) => {
+        if (fase3.plotProsess[h.prosessNavn] === false) return;
+        const hasU =
+          h.usikkerhetsTyper.length === 0 ||
+          h.usikkerhetsTyper.some((k) => fase3.plotUsikkerhet[k] !== false);
+        if (!hasU) return;
+        const kmax = Math.max(h.kHelse || 0, h.kPerson || 0);
+        if (!h.sannsynlighet || !kmax) return;
+        const kType0 = grunnlag.konsekvensTyper[0];
+        const kType1 = grunnlag.konsekvensTyper[1];
+        let konsPass = false;
+        if (h.kHelse > 0 && kType0 && fase3.plotKonsekvens[kType0.kode] !== false) konsPass = true;
+        if (h.kPerson > 0 && kType1 && fase3.plotKonsekvens[kType1.kode] !== false) konsPass = true;
+        if (!kType0 && !kType1) konsPass = true;
+        if (!konsPass) return;
+        let dominantKode = "";
+        if (kType0 && kType1) {
+          if (h.kHelse > h.kPerson) dominantKode = kType0.kode || "H";
+          else if (h.kPerson > h.kHelse) dominantKode = kType1.kode || "S";
+          else if (h.kHelse > 0) dominantKode = `${kType0.kode || "H"}/${kType1.kode || "S"}`;
+          else dominantKode = kType0.kode || "H";
+        } else if (kType0) {
+          dominantKode = kType0.kode || "H";
+        }
+        const label = `${h.prosessNr}:${h.hendelseNr}${dominantKode ? "-" + dominantKode : ""}`;
+        const key = `${h.sannsynlighet}-${kmax}`;
+        if (!cellLabels[key]) cellLabels[key] = [];
+        cellLabels[key].push({ h, label });
+      });
+      return cellLabels;
+    };
+
+    // Build cell labels for Fase 4 (after measures) data
+    const buildFase4CellLabels = () => {
+      const cellLabels: Record<string, { h: Hendelse; label: string }[]> = {};
+      hendelser.forEach((h) => {
+        if (fase3.plotProsess[h.prosessNavn] === false) return;
+        const hasU =
+          h.usikkerhetsTyper.length === 0 ||
+          h.usikkerhetsTyper.some((k) => fase3.plotUsikkerhet[k] !== false);
+        if (!hasU) return;
+        const kType0 = grunnlag.konsekvensTyper[0];
+        const kType1 = grunnlag.konsekvensTyper[1];
+        let konsPass = false;
+        if (h.kHelse > 0 && kType0 && fase3.plotKonsekvens[kType0.kode] !== false) konsPass = true;
+        if (h.kPerson > 0 && kType1 && fase3.plotKonsekvens[kType1.kode] !== false) konsPass = true;
+        if (!kType0 && !kType1) konsPass = true;
+        if (!konsPass) return;
+        const f4 = fase4Data[h.id];
+        if (!f4 || f4.sEtter === 0) return;
+        const kMaxEtter = Math.max(f4.khEtter || 0, f4.kpEtter || 0);
+        if (!kMaxEtter) return;
+        const label = `${h.prosessNr}:${h.hendelseNr}-${
+          kType0?.kode ?? "K"
+        }'`;
+        const key = `${f4.sEtter}-${kMaxEtter}`;
+        if (!cellLabels[key]) cellLabels[key] = [];
+        cellLabels[key].push({ h, label });
+      });
+      return cellLabels;
+    };
+
+    const hasFase4Data = Object.values(fase4Data).some((r) => r.sEtter > 0);
+
+    if (!hasFase4Data) {
+      // Single matrix (original behavior)
+      return (
+        <div style={{ overflowX: "auto" }}>
+          {renderRiskMatrixSvg(buildFase2CellLabels(), (h) => {
+            setHighlightedHendelseId(h.id);
+            fase2Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           })}
-        </svg>
+        </div>
+      );
+    }
+
+    // Dual matrices side by side
+    return (
+      <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 auto", overflowX: "auto" }}>
+          <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#005147", marginBottom: "0.4rem", fontFamily: "Manrope, sans-serif" }}>
+            Risikobilde Før Tiltak
+          </div>
+          {renderRiskMatrixSvg(buildFase2CellLabels(), (h) => {
+            setHighlightedHendelseId(h.id);
+            fase2Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          })}
+        </div>
+        <div style={{ flex: "1 1 auto", overflowX: "auto" }}>
+          <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#c00000", marginBottom: "0.4rem", fontFamily: "Manrope, sans-serif" }}>
+            Risikobilde Etter Tiltak
+          </div>
+          {renderRiskMatrixSvg(buildFase4CellLabels(), (h) => {
+            setHighlightedHendelseId(h.id);
+            fase2Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          })}
+        </div>
       </div>
     );
   };
@@ -2027,6 +2142,259 @@ export default function SkaderisikoKalkulator() {
     );
   };
 
+  // ─── Fase 4: update helper ───────────────────────────────────────────────────
+  const updateFase4 = (hendelseId: string, field: keyof Fase4Rad, value: string | number) => {
+    setFase4Data((prev) => {
+      const existing: Fase4Rad = prev[hendelseId] ?? {
+        hendelseId,
+        sEtter: 0,
+        khEtter: 0,
+        kpEtter: 0,
+        kommentar: "",
+      };
+      return { ...prev, [hendelseId]: { ...existing, [field]: value } };
+    });
+  };
+
+  // ─── Render: Phase 4 ────────────────────────────────────────────────────────
+  const renderFase4 = () => {
+    const f4Rows = hendelser.map((h) => fase4Data[h.id]).filter(Boolean) as Fase4Rad[];
+    const greenCount = f4Rows.filter(
+      (r) => r.sEtter > 0 && r.sEtter + Math.max(r.khEtter, r.kpEtter) <= 5
+    ).length;
+    const yellowCount = f4Rows.filter(
+      (r) => r.sEtter > 0 && [6, 7].includes(r.sEtter + Math.max(r.khEtter, r.kpEtter))
+    ).length;
+    const redCount = f4Rows.filter(
+      (r) => r.sEtter > 0 && r.sEtter + Math.max(r.khEtter, r.kpEtter) >= 8
+    ).length;
+
+    return (
+      <div>
+        <h2 style={{ color: "#c00000", fontWeight: 700, fontSize: "1.375rem", marginBottom: "1.5rem" }}>
+          Fase 4: Restrisiko etter tiltak
+        </h2>
+
+        {/* Summary cards */}
+        <div style={{ display: "flex", gap: "1rem", marginBottom: "1.5rem", flexWrap: "wrap" }}>
+          <div style={{ flex: 1, minWidth: 140, background: "#e8f5e9", borderRadius: "0.75rem", padding: "1rem", border: "1px solid #a5d6a7" }}>
+            <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#1b5e20" }}>{greenCount}</div>
+            <div style={{ fontSize: "0.8125rem", color: "#2e7d32", fontWeight: 600 }}>🟢 Lav / Akseptabel</div>
+            <div style={{ fontSize: "0.7rem", color: "#388e3c" }}>S&apos; + K&apos; ≤ 5</div>
+          </div>
+          <div style={{ flex: 1, minWidth: 140, background: "#fffde7", borderRadius: "0.75rem", padding: "1rem", border: "1px solid #fff176" }}>
+            <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#f57f17" }}>{yellowCount}</div>
+            <div style={{ fontSize: "0.8125rem", color: "#f9a825", fontWeight: 600 }}>🟡 Moderat</div>
+            <div style={{ fontSize: "0.7rem", color: "#f9a825" }}>S&apos; + K&apos; = 6–7</div>
+          </div>
+          <div style={{ flex: 1, minWidth: 140, background: "#ffebee", borderRadius: "0.75rem", padding: "1rem", border: redCount > 0 ? "2px solid #ef5350" : "1px solid #ef9a9a" }}>
+            <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#c62828" }}>{redCount}</div>
+            <div style={{ fontSize: "0.8125rem", color: "#c62828", fontWeight: 600 }}>🔴 Kritisk</div>
+            <div style={{ fontSize: "0.7rem", color: "#c62828" }}>S&apos; + K&apos; ≥ 8</div>
+          </div>
+        </div>
+
+        {/* ALARP warning */}
+        {redCount > 0 && (
+          <div style={{ background: "#fff3e0", border: "1.5px solid #ff9800", borderRadius: "0.75rem", padding: "0.875rem 1.25rem", marginBottom: "1.5rem", display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+            <span className="material-symbols-outlined" style={{ color: "#e65100", fontSize: "1.25rem", flexShrink: 0, marginTop: "0.1rem" }}>warning</span>
+            <div>
+              <div style={{ fontWeight: 700, color: "#bf360c", fontSize: "0.875rem" }}>ALARP: {redCount} hendelse(r) med kritisk restrisiko</div>
+              <div style={{ fontSize: "0.8125rem", color: "#bf360c", marginTop: "0.25rem" }}>Ytterligere tiltak må vurderes. Begrunnelse kreves i kommentarfeltet for røde rader.</div>
+            </div>
+          </div>
+        )}
+
+        {/* Toggle original risk */}
+        <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem", cursor: "pointer", fontSize: "0.8125rem", color: "#334155" }}>
+          <input type="checkbox" checked={visOriginalRisiko} onChange={(e) => setVisOriginalRisiko(e.target.checked)} />
+          Vis opprinnelig risiko (før tiltak) som referanse
+        </label>
+
+        {/* Main table */}
+        <div style={{ overflowX: "auto", border: "1px solid #e0e0a0", borderRadius: "8px" }}>
+          <table style={{ ...tableStyle, borderCollapse: "separate", borderSpacing: 0, minWidth: "1200px" }}>
+            <thead>
+              <tr>
+                <th style={{ ...thStyle, width: 50, textAlign: "center" }}>Nr</th>
+                <th style={{ ...thStyle, width: 140 }}>Prosjektprosess</th>
+                <th style={{ ...thStyle, width: 200 }}>Hendelse / Årsak</th>
+                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>S&apos;</th>
+                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>Kh&apos;</th>
+                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>Kp&apos;</th>
+                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>K&apos;</th>
+                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>R&apos;</th>
+                <th style={{ ...thStyle, width: 55, textAlign: "center" }}>ΔR</th>
+                <th style={{ ...thStyle, width: 60, textAlign: "center" }}>% Red.</th>
+                <th style={{ ...thStyle, width: 90, textAlign: "center" }}>Status</th>
+                <th style={{ ...thStyle }}>Kommentar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hendelser.length === 0 && (
+                <tr>
+                  <td colSpan={12} style={{ ...tdStyle, textAlign: "center", color: "#aaa", fontStyle: "italic", padding: "1rem" }}>
+                    Ingen hendelser i Fase 2.
+                  </td>
+                </tr>
+              )}
+              {hendelser.map((h) => {
+                const f4 = fase4Data[h.id];
+                const kMaxFor = Math.max(h.kHelse || 0, h.kPerson || 0);
+                const rFor = h.sannsynlighet * kMaxFor;
+                const kMaxEtter = Math.max(f4?.khEtter || 0, f4?.kpEtter || 0);
+                const rEtter = (f4?.sEtter || 0) * kMaxEtter;
+                const deltaR = f4?.sEtter ? rFor - rEtter : null;
+                const pctRed = deltaR !== null && rFor > 0 ? (deltaR / rFor) * 100 : null;
+                const sumEtter = (f4?.sEtter || 0) + kMaxEtter;
+                const statusLabel = f4?.sEtter ? riskSumLabel(sumEtter) : "–";
+                const statusColor = f4?.sEtter ? riskSumColor(sumEtter) : "#eee";
+                const isKritisk = f4?.sEtter && sumEtter >= 9;
+                const openUtregning = !!fase4OpenUtregning[h.id];
+
+                return (
+                  <React.Fragment key={h.id}>
+                    <tr>
+                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700 }}>
+                        {h.prosessNr}:{h.hendelseNr}
+                      </td>
+                      <td style={{ ...tdStyle, maxWidth: 140 }}>{h.prosessNavn}</td>
+                      <td style={{ ...tdStyle, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.arsak}>
+                        {visOriginalRisiko && (
+                          <div style={{ fontSize: "0.7rem", color: "#999", marginBottom: "2px" }}>
+                            S={h.sannsynlighet} Kh={h.kHelse} Kp={h.kPerson}
+                          </div>
+                        )}
+                        {h.arsak}
+                      </td>
+                      {/* S' */}
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        {visOriginalRisiko && (
+                          <div style={{ fontSize: "0.7rem", color: "#999" }}>{h.sannsynlighet || "–"}</div>
+                        )}
+                        <select
+                          value={f4?.sEtter ?? 0}
+                          onChange={(e) => updateFase4(h.id, "sEtter", Number(e.target.value))}
+                          style={{ background: "transparent", border: "none", textAlign: "center", fontFamily: "Manrope, sans-serif", fontSize: "0.85rem", cursor: "pointer", width: "100%" }}
+                        >
+                          <option value={0}>–</option>
+                          {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
+                        </select>
+                      </td>
+                      {/* Kh' */}
+                      <td style={{ ...tdStyle, textAlign: "center", backgroundColor: (f4?.khEtter ?? 0) > 0 ? cellColor(f4?.khEtter ?? 0) : "#fffff0" }}>
+                        {visOriginalRisiko && (
+                          <div style={{ fontSize: "0.7rem", color: "#999" }}>{h.kHelse || "–"}</div>
+                        )}
+                        <select
+                          value={f4?.khEtter ?? 0}
+                          onChange={(e) => updateFase4(h.id, "khEtter", Number(e.target.value))}
+                          style={{ background: "transparent", border: "none", textAlign: "center", fontFamily: "Manrope, sans-serif", fontSize: "0.85rem", cursor: "pointer", width: "100%" }}
+                        >
+                          <option value={0}>–</option>
+                          {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
+                        </select>
+                      </td>
+                      {/* Kp' */}
+                      <td style={{ ...tdStyle, textAlign: "center", backgroundColor: (f4?.kpEtter ?? 0) > 0 ? cellColor(f4?.kpEtter ?? 0) : "#fffff0" }}>
+                        {visOriginalRisiko && (
+                          <div style={{ fontSize: "0.7rem", color: "#999" }}>{h.kPerson || "–"}</div>
+                        )}
+                        <select
+                          value={f4?.kpEtter ?? 0}
+                          onChange={(e) => updateFase4(h.id, "kpEtter", Number(e.target.value))}
+                          style={{ background: "transparent", border: "none", textAlign: "center", fontFamily: "Manrope, sans-serif", fontSize: "0.85rem", cursor: "pointer", width: "100%" }}
+                        >
+                          <option value={0}>–</option>
+                          {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}
+                        </select>
+                      </td>
+                      {/* K' */}
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        {kMaxEtter > 0 ? (
+                          <span style={{ display: "inline-block", background: cellColor(kMaxEtter), borderRadius: "4px", padding: "1px 6px", fontWeight: 700 }}>
+                            {kMaxEtter}
+                          </span>
+                        ) : "–"}
+                      </td>
+                      {/* R' */}
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        {f4?.sEtter && kMaxEtter > 0 ? (
+                          <span style={{ display: "inline-block", background: riskSumColor(sumEtter), color: sumEtter >= 7 ? "#fff" : "#333", borderRadius: "4px", padding: "1px 6px", fontWeight: 700 }}>
+                            {rEtter}
+                          </span>
+                        ) : "–"}
+                      </td>
+                      {/* ΔR */}
+                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700, color: deltaR === null ? "#aaa" : deltaR > 0 ? "#1b5e20" : deltaR < 0 ? "#c00000" : "#333" }}>
+                        {deltaR === null ? "–" : deltaR > 0 ? `↓ ${deltaR}` : deltaR < 0 ? `↑ ${Math.abs(deltaR)}` : "0"}
+                      </td>
+                      {/* % Red. */}
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        {pctRed === null ? "–" : `${pctRed.toFixed(0)}%`}
+                      </td>
+                      {/* Status */}
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        {f4?.sEtter ? (
+                          <span style={{ display: "inline-block", background: statusColor, color: sumEtter >= 7 ? "#fff" : "#333", borderRadius: "6px", padding: "2px 6px", fontWeight: 700, fontSize: "0.75rem" }}>
+                            {statusLabel}
+                          </span>
+                        ) : "–"}
+                      </td>
+                      {/* Kommentar */}
+                      <td style={{ ...tdStyle, minWidth: 140 }}>
+                        <input
+                          className="input-field"
+                          style={{ ...inputInCell, border: isKritisk && !(f4?.kommentar?.trim()) ? "1px solid #ef5350" : "none" }}
+                          value={f4?.kommentar ?? ""}
+                          placeholder={isKritisk ? "Begrunnelse kreves for kritisk risiko…" : "Kommentar…"}
+                          onChange={(e) => updateFase4(h.id, "kommentar", e.target.value)}
+                        />
+                      </td>
+                    </tr>
+                    {/* KaTeX utregning accordion */}
+                    <tr>
+                      <td colSpan={12} style={{ ...tdStyle, paddingTop: 0, paddingBottom: "0.25rem", background: "#fafafa" }}>
+                        <button
+                          style={{ background: "none", border: "none", cursor: "pointer", color: "#005147", fontSize: "0.75rem", fontFamily: "Manrope, sans-serif", padding: "0 2px" }}
+                          onClick={() => setFase4OpenUtregning((prev) => ({ ...prev, [h.id]: !prev[h.id] }))}
+                        >
+                          {openUtregning ? "▲ Skjul utregning" : "▼ Utregning"}
+                        </button>
+                        {openUtregning && f4?.sEtter && (
+                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.75rem", padding: "0.5rem 0", fontSize: "0.82rem" }}>
+                            <div>
+                              <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>K&apos; = max(Kh&apos;, Kp&apos;)</div>
+                              <BlockMath math={`K' = \\max(${f4.khEtter},\\,${f4.kpEtter}) = ${kMaxEtter}`} />
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>R&apos; = S&apos; × K&apos;</div>
+                              <BlockMath math={`R' = ${f4.sEtter} \\times ${kMaxEtter} = ${rEtter}`} />
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>ΔR = R − R&apos;</div>
+                              <BlockMath math={`\\Delta R = ${rFor} - ${rEtter} = ${rFor - rEtter}`} />
+                            </div>
+                            {pctRed !== null && (
+                              <div>
+                                <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>Risikoreduksjon</div>
+                                <BlockMath math={`\\frac{\\Delta R}{R} = ${pctRed.toFixed(1)}\\%`} />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
   // ─── Main render ─────────────────────────────────────────────────────────────
   return (
     <div
@@ -2060,7 +2428,7 @@ export default function SkaderisikoKalkulator() {
             fontFamily: "Manrope, sans-serif",
           }}
         >
-          Risikovurdering iht. NS 5814:2021 — 3-fase arbeidsflyt
+          Risikovurdering iht. NS 5814:2021 — 4-fase arbeidsflyt
         </p>
       </div>
 
@@ -2080,6 +2448,7 @@ export default function SkaderisikoKalkulator() {
         {aktivFase === 1 && renderFase1()}
         {aktivFase === 2 && grunnlagLastet && renderFase2()}
         {aktivFase === 3 && grunnlagLastet && hendelser.length > 0 && renderFase3()}
+        {aktivFase === 4 && fase3Besøkt && renderFase4()}
       </div>
 
       {/* Mobile-only: show only active step name */}
