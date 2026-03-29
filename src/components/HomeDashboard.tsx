@@ -1,16 +1,6 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
-
-function Skeleton({ height }: { height: number }) {
-  return <div className="bento-skeleton" style={{ height }} />;
-}
-
-const EVMTrendGraf = dynamic(() => import("./calculators/EVMTrendGraf"), {
-  ssr: false,
-  loading: () => <Skeleton height={420} />,
-});
 
 interface Kategori {
   id: string;
@@ -25,7 +15,7 @@ interface Props {
   totalArticles: number;
 }
 
-export default function HomeDashboard({ categories, articleCounts, totalArticles: _totalArticles }: Props) {
+export default function HomeDashboard({ categories, articleCounts }: Props) {
   const [ctaHover, setCtaHover] = useState(false);
 
   return (
@@ -97,6 +87,82 @@ export default function HomeDashboard({ categories, articleCounts, totalArticles
         </Link>
       </div>
 
+      {/* ── Hurtigaksess-kort (Verktøy) ── */}
+      <div style={{ marginBottom: "2rem" }}>
+        <p style={{
+          fontSize: "0.65rem", fontWeight: 700, letterSpacing: "0.1em",
+          color: "var(--color-outline)", marginBottom: "0.75rem",
+          textTransform: "uppercase",
+        }}>Verktøy</p>
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))",
+          gap: "0.875rem",
+        }}>
+          {[
+            {
+              href: "/sja",
+              ikon: "shield_check",
+              tittel: "SJA-Generator",
+              besk: "Sikker Jobb Analyse iht. NS 5814 — risikovurdering med PDF-eksport",
+              farge: "#005147",
+            },
+            {
+              href: "/wbs",
+              ikon: "account_tree",
+              tittel: "WBS-Visualisering",
+              besk: "Interaktiv Work Breakdown Structure med SVG-tre, budsjett-roll-up og CPM-eksport",
+              farge: "#005147",
+            },
+            {
+              href: "/tg",
+              ikon: "assignment",
+              tittel: "TG-Bibliotek",
+              besk: "SINTEF Tilstandsgrader (TG0–TG3) — NS 3424 vurdering med Uldal 20550 U-verdi kalkulator",
+              farge: "#005147",
+            },
+          ].map((kort) => (
+            <Link key={kort.href} href={kort.href} style={{ textDecoration: "none" }}>
+              <div
+                style={{
+                  display: "flex", alignItems: "flex-start", gap: "0.875rem",
+                  padding: "1.125rem 1.25rem",
+                  backgroundColor: "white",
+                  border: "1.5px solid rgba(0,81,71,0.15)",
+                  borderRadius: "1rem",
+                  boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+                  cursor: "pointer",
+                  transition: "box-shadow 200ms, transform 200ms, border-color 200ms",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,81,71,0.12)";
+                  e.currentTarget.style.transform = "translateY(-2px)";
+                  e.currentTarget.style.borderColor = "#005147";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.boxShadow = "0 1px 4px rgba(0,0,0,0.05)";
+                  e.currentTarget.style.transform = "";
+                  e.currentTarget.style.borderColor = "rgba(0,81,71,0.15)";
+                }}
+              >
+                <div style={{
+                  width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem",
+                  backgroundColor: "rgba(0,81,71,0.08)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  flexShrink: 0,
+                }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "1.125rem", color: kort.farge }}>{kort.ikon}</span>
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: "0.9rem", color: "#1e293b", marginBottom: "0.25rem" }}>{kort.tittel}</div>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", lineHeight: 1.5 }}>{kort.besk}</div>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+
       {/* ── Kategori-kort ── */}
       <div style={{
         display: "grid",
@@ -134,22 +200,6 @@ export default function HomeDashboard({ categories, articleCounts, totalArticles
             </div>
           </Link>
         ))}
-      </div>
-
-      {/* ── EVM Trendgraf ── */}
-      <div className="card" style={{ marginBottom: "2.5rem" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
-          <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "1.25rem" }}>trending_up</span>
-          <div>
-            <h2 style={{ fontSize: "1rem", fontWeight: 800, letterSpacing: "-0.015em", color: "var(--color-on-surface)" }}>
-              EVM — Opptjent verdi trend
-            </h2>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-on-surface-variant)", marginTop: "0.125rem" }}>
-              Interaktiv EV/PV/AC-trendanalyse med SPI og CPI
-            </p>
-          </div>
-        </div>
-        <EVMTrendGraf />
       </div>
 
       {/* ── Ansvarsfraskrivelse ── */}

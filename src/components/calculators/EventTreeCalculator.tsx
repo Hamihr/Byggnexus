@@ -3,6 +3,12 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BlockMath, InlineMath } from "react-katex";
 import VisBeregning from "../VisBeregning";
+import dynamic from "next/dynamic";
+
+const MonteCarloPanel = dynamic(
+  () => import("./MonteCarloPanel"),
+  { ssr: false, loading: () => <p style={{ color: "var(--color-outline)", fontSize: "0.8125rem", padding: "1rem 0" }}>Laster simulering…</p> },
+);
 
 // ── Konstanter ────────────────────────────────────────────────────────────────
 const TEAL = "#005147";
@@ -56,7 +62,7 @@ function riskLabel(r: number): string {
 }
 
 // ── Typer ─────────────────────────────────────────────────────────────────────
-interface Barriere { id: string; name: string; p: string; }
+interface Barriere { id: string; name: string; p: string; unc: string; }
 interface EndepunktKonfig { severity: number; tiltak: string; }
 interface Endepunkt { index: number; path: boolean[]; P: number; }
 
@@ -280,18 +286,38 @@ function IntegrertMatrise({ endepunkter, konsekvenser }: { endepunkter: Endepunk
 let _idCtr = 3;
 function nextId() { return `b${_idCtr++}`; }
 
+// ── Stillas-preset ────────────────────────────────────────────────────────────
+const STILLAS_PRESET = {
+  ie: "Fall fra usikkert stillas",
+  barrierer: [
+    { id: "s1", name: "Rød lapp (arbeidstillatelse)", p: "0.70", unc: "20" },
+    { id: "s2", name: "Rapporteringskultur",           p: "0.60", unc: "25" },
+    { id: "s3", name: "Opplæring / Risikoforståelse",  p: "0.40", unc: "30" },
+    { id: "s4", name: "Teknisk svikt stillas",         p: "0.50", unc: "20" },
+    { id: "s5", name: "Ryddig arbeidsområde",          p: "0.60", unc: "15" },
+    { id: "s6", name: "Hjelm med hakestropp",          p: "0.70", unc: "10" },
+  ] as Barriere[],
+};
+
 // ── Hoveddkomponent ───────────────────────────────────────────────────────────
 export default function EventTreeCalculator() {
+  const [fane, setFane] = useState<"analyse" | "simulering">("analyse");
   const [initiativhendelse, setInitiativhendelse] = useState("Brann oppstår");
   const [barrierer, setBarrierer] = useState<Barriere[]>([
-    { id: "b1", name: "Deteksjon", p: "0.99" },
-    { id: "b2", name: "Automatisk slukking", p: "0.95" },
+    { id: "b1", name: "Deteksjon",            p: "0.99", unc: "15" },
+    { id: "b2", name: "Automatisk slukking",  p: "0.95", unc: "15" },
   ]);
   const [konsekvenser, setKonsekvenser] = useState<EndepunktKonfig[]>([]);
 
+  function lastInnStillas() {
+    setInitiativhendelse(STILLAS_PRESET.ie);
+    setBarrierer(STILLAS_PRESET.barrierer);
+    setKonsekvenser([]);
+  }
+
   function leggTilBarriere() {
     if (barrierer.length >= 6) return;
-    setBarrierer((prev) => [...prev, { id: nextId(), name: `Barriere ${prev.length + 1}`, p: "0.9" }]);
+    setBarrierer((prev) => [...prev, { id: nextId(), name: `Barriere ${prev.length + 1}`, p: "0.9", unc: "15" }]);
   }
 
   function fjernBarriere(id: string) {
@@ -299,10 +325,14 @@ export default function EventTreeCalculator() {
     setBarrierer((prev) => prev.filter((b) => b.id !== id));
   }
 
-  function oppdaterBarriere(id: string, field: "name" | "p", value: string) {
+  function oppdaterBarriere(id: string, field: "name" | "p" | "unc", value: string) {
     if (field === "p") {
       const n = parseFloat(value.replace(",", "."));
       if (value !== "" && isFinite(n) && (n < 0 || n > 1)) return;
+    }
+    if (field === "unc") {
+      const n = parseFloat(value);
+      if (value !== "" && isFinite(n) && (n < 0 || n > 100)) return;
     }
     setBarrierer((prev) => prev.map((b) => b.id === id ? { ...b, [field]: value } : b));
   }
@@ -333,6 +363,60 @@ export default function EventTreeCalculator() {
 
   return (
     <div>
+      {/* ── Faneveksler ── */}
+      <div style={{ display: "flex", gap: "0.375rem", marginBottom: "1.25rem", borderBottom: "1px solid rgba(188,201,198,0.2)", paddingBottom: "0" }}>
+        {(["analyse", "simulering"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => setFane(f)}
+            style={{
+              padding: "0.5rem 1rem", border: "none", cursor: "pointer",
+              fontFamily: "Manrope, sans-serif", fontSize: "0.8125rem", fontWeight: 700,
+              background: "none", borderBottom: `2px solid ${fane === f ? TEAL : "transparent"}`,
+              color: fane === f ? TEAL : "var(--color-on-surface-variant)",
+              transition: "color 150ms, border-color 150ms",
+              marginBottom: "-1px",
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "0.9rem", verticalAlign: "middle", marginRight: "0.375rem" }}>
+              {f === "analyse" ? "account_tree" : "casino"}
+            </span>
+            {f === "analyse" ? "ETA-analyse" : "Monte Carlo"}
+          </button>
+        ))}
+      </div>
+
+      {fane === "simulering" && <MonteCarloPanel barrierer={barrierer} />}
+
+      {fane === "analyse" && (<>
+
+      {/* Stillas-preset */}
+      <div style={{ marginBottom: "1.25rem" }}>
+        <button
+          onClick={lastInnStillas}
+          style={{
+            display: "inline-flex", alignItems: "center", gap: "0.5rem",
+            padding: "0.5rem 1rem", borderRadius: "0.75rem",
+            border: `1.5px solid ${SIENNA}44`,
+            background: "linear-gradient(135deg, rgba(114,53,33,0.07), rgba(114,53,33,0.02))",
+            color: SIENNA, fontFamily: "Manrope, sans-serif",
+            fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
+            transition: "border-color 200ms, background 200ms",
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = `${SIENNA}88`;
+            e.currentTarget.style.background = "linear-gradient(135deg, rgba(114,53,33,0.13), rgba(114,53,33,0.05))";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = `${SIENNA}44`;
+            e.currentTarget.style.background = "linear-gradient(135deg, rgba(114,53,33,0.07), rgba(114,53,33,0.02))";
+          }}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "1rem" }}>engineering</span>
+          Last inn eksempel: Usikkert stillas
+        </button>
+      </div>
+
       {/* Initierende hendelse */}
       <div style={{ marginBottom: "1rem" }}>
         <label className="section-label" style={{ display: "block", marginBottom: "0.25rem" }}>
@@ -371,10 +455,11 @@ export default function EventTreeCalculator() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem" }}>
             <thead>
               <tr>
-                {["Barriere", "P (suksess)", "1−P (svikt)", ""].map((h) => (
+                {["Barriere", "P (suksess)", "1−P (svikt)", "Usikkerhet (±%)", ""].map((h) => (
                   <th key={h} style={{
                     padding: "0.375rem 0.625rem", textAlign: "left",
-                    fontWeight: 700, color: "var(--color-outline)",
+                    fontWeight: 700,
+                    color: h === "Usikkerhet (±%)" ? "#9eaea9" : "var(--color-outline)",
                     fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.04em",
                     borderBottom: "1px solid rgba(188,201,198,0.2)",
                   }}>{h}</th>
@@ -405,6 +490,15 @@ export default function EventTreeCalculator() {
                       </td>
                       <td style={{ padding: "0.375rem 0.625rem", fontVariantNumeric: "tabular-nums", color: SIENNA, fontWeight: 700 }}>
                         {pFail.toFixed(2)}
+                      </td>
+                      <td style={{ padding: "0.375rem 0.5rem", minWidth: "80px" }}>
+                        <input
+                          type="number" value={b.unc}
+                          onChange={(e) => oppdaterBarriere(b.id, "unc", e.target.value)}
+                          className="input-field"
+                          style={{ fontSize: "0.8125rem", padding: "0.375rem 0.625rem", color: "#9eaea9" }}
+                          min="0" max="100" step="1"
+                        />
                       </td>
                       <td style={{ padding: "0.25rem" }}>
                         {n > 1 && (
@@ -570,6 +664,8 @@ export default function EventTreeCalculator() {
       <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "0.875rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.5rem" }}>
         ETA · NS 5815:2006 · NS-EN IEC 62502:2011 · Fagskolen Oslo · Bygg og anlegg
       </p>
+
+      </>)}
     </div>
   );
 }
