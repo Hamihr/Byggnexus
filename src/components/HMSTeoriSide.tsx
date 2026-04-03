@@ -29,6 +29,22 @@ const K_SERIE: number[] = BARRIERER.reduce<number[]>((acc, b) => {
 
 const VERKTØY_KORT = [
   {
+    href: "/ros",
+    ikon: "analytics",
+    tittel: "ROS-analyse",
+    besk: "Risiko og Sårbarhetsanalyse med interaktiv tabell, automatisk S×K risikotall og fargekodede celler iht. NS 5814:2021.",
+    farge: "#dbeafe",
+    tekstfarge: "#1d4ed8",
+  },
+  {
+    href: "/bowtie",
+    ikon: "hub",
+    tittel: "Bow Tie-analyse",
+    besk: "Sløyfemodell med SVG-piler — visualiser årsaker, forebyggende og reaktive barrierer rundt én topphendelse.",
+    farge: "#ede9fe",
+    tekstfarge: "#5b21b6",
+  },
+  {
     href: "/sja",
     ikon: "shield_check",
     tittel: "SJA-Generator",

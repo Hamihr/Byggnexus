@@ -49,8 +49,8 @@ export default function PERTAvansertSide() {
 
   return (
     <EngineeringLayout
-      title="PERT – Avansert P1/P99"
-      subtitle="Usikkerhetsstyring med ekstremscenarieestimering"
+      title="Trippelanslag Avansert P1/P99"
+      subtitle=""
       standard="NS-ISO 21500"
       category="Prosjektstyring"
       categoryHref="/kalkulatorer"

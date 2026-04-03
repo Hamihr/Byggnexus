@@ -46,6 +46,8 @@ interface ProsjektInfo {
   navn: string;
   dato: string;
   utfortAv: string;
+  prosjektNr: string;
+  revisjon: string;
 }
 
 interface Fase4Rad {
@@ -70,20 +72,24 @@ function cellColor(val: number): string {
   return "#ff6b6b";
 }
 
-function riskSumColor(sum: number): string {
-  if (sum <= 3) return "#00B050";
-  if (sum <= 5) return "#92D050";
-  if (sum === 6) return "#FFFF00";
-  if (sum <= 8) return "#FFC000";
-  return "#FF0000";
+// NS 5814: R = S × K — fargekoding basert på produktet
+function riskSumColor(r: number): string {
+  if (r <= 0) return "transparent";
+  if (r <= 5) return "#00B050";   // Grønn  — Lav
+  if (r <= 12) return "#FFC000";  // Amber  — Moderat
+  return "#FF0000";               // Rød    — Kritisk
 }
 
-function riskSumLabel(sum: number): string {
-  if (sum <= 3) return "Lav risiko";
-  if (sum <= 5) return "Moderat lav";
-  if (sum === 6) return "Moderat";
-  if (sum <= 8) return "Høy";
+function riskSumLabel(r: number): string {
+  if (r <= 0) return "–";
+  if (r <= 5) return "Lav risiko";
+  if (r <= 12) return "Moderat";
   return "Kritisk";
+}
+
+// Tekstfarge på risiko-bakgrunn
+function riskTextColor(r: number): string {
+  return r > 0 && r <= 12 && r > 5 ? "#333" : "#fff";
 }
 
 // Returns K_max from a kVerdier record
@@ -129,6 +135,8 @@ export default function SkaderisikoKalkulator() {
     navn: "",
     dato: new Date().toISOString().slice(0, 10),
     utfortAv: "",
+    prosjektNr: "",
+    revisjon: "A",
   });
   const [fase4Data, setFase4Data] = useState<Record<string, Fase4Rad>>({});
   const [fase3Besøkt, setFase3Besøkt] = useState(false);
@@ -227,7 +235,40 @@ export default function SkaderisikoKalkulator() {
   );
 
   const deleteGrunnlagRad = useCallback((key: GrunnlagKey, id: string) => {
-    setGrunnlag((g) => ({ ...g, [key]: g[key].filter((r) => r.id !== id) }));
+    setGrunnlag((g) => {
+      const removed = g[key].find((r) => r.id === id);
+      const kode = removed?.kode ?? "";
+
+      // Cascade: fjern kode-referanser nedover i Fase 2 og Fase 4
+      if (key === "konsekvensTyper" && kode) {
+        setHendelser((hs) =>
+          hs.map((h) => ({
+            ...h,
+            kVerdier: Object.fromEntries(Object.entries(h.kVerdier).filter(([k]) => k !== kode)),
+          }))
+        );
+        setFase4Data((prev) => {
+          const result: Record<string, Fase4Rad> = {};
+          for (const [hId, row] of Object.entries(prev)) {
+            result[hId] = {
+              ...row,
+              kEtterVerdier: Object.fromEntries(Object.entries(row.kEtterVerdier).filter(([k]) => k !== kode)),
+            };
+          }
+          return result;
+        });
+      }
+      if (key === "usikkerhetsTyper" && kode) {
+        setHendelser((hs) =>
+          hs.map((h) => ({
+            ...h,
+            usikkerhetsTyper: h.usikkerhetsTyper.filter((k) => k !== kode),
+          }))
+        );
+      }
+
+      return { ...g, [key]: g[key].filter((r) => r.id !== id) };
+    });
   }, []);
 
   // ─── Phase 1: Confirm grunnlag ──────────────────────────────────────────────
@@ -376,7 +417,7 @@ export default function SkaderisikoKalkulator() {
       doc.setFontSize(8);
       doc.setTextColor(120);
       doc.text(
-        `${prosjektInfo.navn || "Skaderisiko-rapport"} — Side ${pageNum} av ${total}`,
+        `Side ${pageNum} av ${total}${prosjektInfo.prosjektNr ? ` | ProsjektNr: ${prosjektInfo.prosjektNr}` : ""}${prosjektInfo.revisjon ? ` | Rev.: ${prosjektInfo.revisjon}` : ""}`,
         pageW / 2,
         pageH - 8,
         { align: "center" }
@@ -389,7 +430,7 @@ export default function SkaderisikoKalkulator() {
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(26);
     doc.setFont("helvetica", "bold");
-    doc.text("SKADERISIKO-RAPPORT", pageW / 2, 22, { align: "center" });
+    doc.text("RISIKOVURDERING – NS 5814", pageW / 2, 22, { align: "center" });
     doc.setFontSize(13);
     doc.setFont("helvetica", "normal");
     doc.text("iht. NS 5814:2021", pageW / 2, 33, { align: "center" });
@@ -397,9 +438,11 @@ export default function SkaderisikoKalkulator() {
     doc.setTextColor(40, 40, 40);
     doc.setFontSize(12);
     doc.text(`Prosjekt: ${prosjektInfo.navn || "–"}`, 20, 60);
-    doc.text(`Dato: ${prosjektInfo.dato || "–"}`, 20, 70);
-    doc.text(`Utført av: ${prosjektInfo.utfortAv || "–"}`, 20, 80);
-    addFooter(1, 4);
+    doc.text(`Prosjektnr.: ${prosjektInfo.prosjektNr || "–"}`, 20, 70);
+    doc.text(`Revisjon: ${prosjektInfo.revisjon || "–"}`, 20, 80);
+    doc.text(`Dato: ${prosjektInfo.dato || "–"}`, 20, 90);
+    doc.text(`Utført av: ${prosjektInfo.utfortAv || "–"}`, 20, 100);
+    addFooter(1, 5);
 
     // Fase 1
     doc.addPage("a4", "portrait");
@@ -431,7 +474,7 @@ export default function SkaderisikoKalkulator() {
     y = tableConfig("Konsekvenstyper", grunnlag.konsekvensTyper, y);
     y = tableConfig("Risikoevaluering-strategier", grunnlag.evalStrategier, y);
     tableConfig("Risikoaversjon-nivåer", grunnlag.aversjonNivaer, y);
-    addFooter(2, 4);
+    addFooter(2, 5);
 
     // Fase 2
     doc.addPage("a4", "landscape");
@@ -480,18 +523,18 @@ export default function SkaderisikoKalkulator() {
           const h = hendelser[rowIdx];
           if (h) {
             const kMaxVal = kMax(h.kVerdier);
-            const sum = h.sannsynlighet + kMaxVal;
-            if (sum > 0) {
-              const col = riskSumColor(sum);
+            const rVal = h.sannsynlighet * kMaxVal;
+            if (rVal > 0) {
+              const col = riskSumColor(rVal);
               data.cell.styles.fillColor = col;
-              data.cell.styles.textColor = sum <= 5 ? "#000000" : "#ffffff";
+              data.cell.styles.textColor = rVal <= 12 && rVal > 5 ? "#000000" : "#ffffff";
             }
           }
         }
       },
       margin: { left: 14, right: 14 },
     });
-    addFooter(3, 4);
+    addFooter(3, 5);
 
     // Fase 3
     doc.addPage("a4", "portrait");
@@ -508,8 +551,7 @@ export default function SkaderisikoKalkulator() {
       for (let k = 1; k <= 5; k++) {
         const cx = mx + (k - 1) * cw + 16;
         const cy = my + (5 - s) * ch + 10;
-        const sum = s + k;
-        const col = riskSumColor(sum);
+        const col = riskSumColor(s * k);
         const r = parseInt(col.slice(1, 3), 16);
         const g = parseInt(col.slice(3, 5), 16);
         const b = parseInt(col.slice(5, 7), 16);
@@ -575,7 +617,7 @@ export default function SkaderisikoKalkulator() {
     doc.setFontSize(8);
     doc.setTextColor(120);
     doc.text(
-      "Metodikk: K = max(K-verdier), R = S × K, Fargekoding basert på S + K sum",
+      "Metodikk (NS 5814): K = max(K-verdier), R = S x K | Gronn R<=5 · Amber R 6-12 · Rod R>=15",
       14,
       pageH - 20
     );
@@ -606,7 +648,6 @@ export default function SkaderisikoKalkulator() {
       ];
       const kMaxEtter = kMax(f4.kEtterVerdier);
       const rEtter = f4.sEtter * kMaxEtter;
-      const sum = f4.sEtter + kMaxEtter;
       const deltaR = rFor - rEtter;
       const pct = rFor > 0 ? ((deltaR / rFor) * 100).toFixed(0) + "%" : "–";
       return [
@@ -614,8 +655,8 @@ export default function SkaderisikoKalkulator() {
         String(f4.sEtter),
         ...kTyper.map(kt => String(f4.kEtterVerdier[kt.kode] || "–")),
         String(kMaxEtter), String(rEtter),
-        deltaR > 0 ? `↓ ${deltaR}` : deltaR < 0 ? `↑ ${Math.abs(deltaR)}` : "0",
-        pct, riskSumLabel(sum), f4.kommentar,
+        deltaR > 0 ? `- ${deltaR}` : deltaR < 0 ? `+ ${Math.abs(deltaR)}` : "0",
+        pct, riskSumLabel(rEtter), f4.kommentar,
       ];
     });
 
@@ -635,17 +676,45 @@ export default function SkaderisikoKalkulator() {
           const kIdx = 4 + kTyper.length;
           const k = parseFloat(rowData[kIdx] as string);
           if (!isNaN(s) && !isNaN(k) && s > 0) {
-            const sum = s + k;
-            const color = sum <= 3 ? [0, 176, 80] : sum <= 5 ? [146, 208, 80] : sum === 6 ? [255, 255, 0] : sum <= 8 ? [255, 192, 0] : [255, 0, 0];
+            const rProd = s * k;
+            const color = rProd <= 5 ? [0, 176, 80] : rProd <= 12 ? [255, 192, 0] : [255, 0, 0];
             data.cell.styles.fillColor = color;
           }
         }
       },
       margin: { left: 14, right: 14 },
     });
+
+    // Delta-oversikt i PDF
+    const sigmaRForPdf = hendelser.reduce((s, h) => s + h.sannsynlighet * kMax(h.kVerdier), 0);
+    const sigmaREtterPdf = hendelser.reduce((s, h) => {
+      const f4 = fase4Data[h.id];
+      return s + (f4?.sEtter ? f4.sEtter * kMax(f4.kEtterVerdier) : 0);
+    }, 0);
+    const deltaRPdf = sigmaRForPdf - sigmaREtterPdf;
+    const pctRedPdf = sigmaRForPdf > 0 ? (deltaRPdf / sigmaRForPdf) * 100 : 0;
+    const kritiskEtterPdf = hendelser.filter((h) => {
+      const f4 = fase4Data[h.id];
+      return f4?.sEtter && f4.sEtter * kMax(f4.kEtterVerdier) >= 15;
+    }).length;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const finalY = (doc as any).lastAutoTable?.finalY ?? 160;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(...teal);
+    doc.text("Risikoreduksjon totalt (Delta-R)", 14, finalY + 10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(40, 40, 40);
+    doc.text(
+      `SigmaR (for): ${sigmaRForPdf}   SigmaR' (etter): ${sigmaREtterPdf > 0 ? sigmaREtterPdf : "-"}   Reduksjon: ${sigmaREtterPdf > 0 ? pctRedPdf.toFixed(0) + "%" : "-"}   R'>=15 (kritisk): ${kritiskEtterPdf}`,
+      14,
+      finalY + 17
+    );
+
     addFooter(5, 5);
 
-    doc.save(`skaderisiko-rapport-${prosjektInfo.dato || "export"}.pdf`);
+    doc.save(`risikovurdering-${prosjektInfo.dato || "export"}.pdf`);
   };
 
   // ─── Styles ──────────────────────────────────────────────────────────────────
@@ -945,6 +1014,8 @@ export default function SkaderisikoKalkulator() {
             { field: "navn", label: "Prosjektnavn" },
             { field: "dato", label: "Dato" },
             { field: "utfortAv", label: "Utført av" },
+            { field: "prosjektNr", label: "Prosjektnr." },
+            { field: "revisjon", label: "Revisjon" },
           ] as { field: keyof ProsjektInfo; label: string }[]
         ).map(({ field, label }) => (
           <label key={field} style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "0.85rem" }}>
@@ -1132,7 +1203,7 @@ export default function SkaderisikoKalkulator() {
               <div style={{ color: "#555", marginBottom: "0.3rem", fontSize: "0.78rem" }}>
                 {kValuesStr}
               </div>
-              <BlockMath math={`${kMaxFormula} = ${kMaxVal}`} />
+              <BlockMath settings={{ strict: false }} math={`${kMaxFormula} = ${kMaxVal}`} />
               <div style={{ fontSize: "0.78rem", color: "#777", fontStyle: "italic" }}>
                 Vi velger den høyeste konsekvensen for å sikre konservativ vurdering.
               </div>
@@ -1141,22 +1212,22 @@ export default function SkaderisikoKalkulator() {
             {/* Steg 2 */}
             <div>
               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.25rem" }}>
-                Steg 2: Risikoscore
+                Steg 2: Risikoscore (NS 5814)
               </div>
-              <BlockMath math={`R = S \\times K = ${s} \\times ${kMaxVal} = ${r}`} />
+              <BlockMath settings={{ strict: false }} math={`R = S \\times K = ${s} \\times ${kMaxVal} = ${r}`} />
             </div>
 
             {/* Steg 3 */}
             <div>
               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.25rem" }}>
-                Steg 3: Fargenivå
+                Steg 3: Fargenivå (R-skala)
               </div>
-              <BlockMath math={`S + K = ${s} + ${kMaxVal} = ${sum}`} />
+              <BlockMath settings={{ strict: false }} math={`R = ${r} \\Rightarrow \\text{${label}}`} />
               <span
                 style={{
                   display: "inline-block",
                   background: color,
-                  color: sum >= 7 ? "#fff" : "#333",
+                  color: riskTextColor(r),
                   borderRadius: "6px",
                   padding: "2px 10px",
                   fontWeight: 700,
@@ -1195,10 +1266,10 @@ export default function SkaderisikoKalkulator() {
         >
           <thead>
             <tr>
-              <th style={{ ...thStyle, width: "40px", textAlign: "center" }} rowSpan={2}>
+              <th style={{ ...thStyle, width: "40px", textAlign: "center", position: "sticky", left: 0, zIndex: 3 }} rowSpan={2}>
                 P-Nr
               </th>
-              <th style={{ ...thStyle, width: "150px" }} rowSpan={2}>
+              <th style={{ ...thStyle, width: "150px", position: "sticky", left: 40, zIndex: 3, boxShadow: "2px 0 4px rgba(0,0,0,0.07)" }} rowSpan={2}>
                 Prosjektprosess
               </th>
               <th style={{ ...thStyle, width: "40px", textAlign: "center" }} rowSpan={2}>
@@ -1283,7 +1354,7 @@ export default function SkaderisikoKalkulator() {
                     }}
                   >
                     {/* P-Nr */}
-                    <td style={{ ...tdStyle, textAlign: "center" }}>
+                    <td style={{ ...tdStyle, textAlign: "center", position: "sticky", left: 0, zIndex: 1 }}>
                       <input
                         className="input-field"
                         style={{ ...inputInCell, textAlign: "center", width: "36px" }}
@@ -1294,7 +1365,7 @@ export default function SkaderisikoKalkulator() {
                     </td>
 
                     {/* Prosessnavn */}
-                    <td style={tdStyle}>
+                    <td style={{ ...tdStyle, position: "sticky", left: 40, zIndex: 1, boxShadow: "2px 0 4px rgba(0,0,0,0.05)" }}>
                       <input
                         className="input-field"
                         style={inputInCell}
@@ -2209,14 +2280,28 @@ export default function SkaderisikoKalkulator() {
     const gyldigeKTyper = grunnlag.konsekvensTyper.filter(r => r.kode.trim() && r.besk.trim());
     const f4Rows = hendelser.map((h) => fase4Data[h.id]).filter(Boolean) as Fase4Rad[];
     const greenCount = f4Rows.filter(
-      (r) => r.sEtter > 0 && r.sEtter + kMax(r.kEtterVerdier) <= 5
+      (r) => r.sEtter > 0 && r.sEtter * kMax(r.kEtterVerdier) <= 5
     ).length;
-    const yellowCount = f4Rows.filter(
-      (r) => r.sEtter > 0 && [6, 7].includes(r.sEtter + kMax(r.kEtterVerdier))
-    ).length;
+    const yellowCount = f4Rows.filter((r) => {
+      const rP = r.sEtter * kMax(r.kEtterVerdier);
+      return r.sEtter > 0 && rP >= 6 && rP <= 12;
+    }).length;
     const redCount = f4Rows.filter(
-      (r) => r.sEtter > 0 && r.sEtter + kMax(r.kEtterVerdier) >= 8
+      (r) => r.sEtter > 0 && r.sEtter * kMax(r.kEtterVerdier) >= 15
     ).length;
+
+    // Delta-oversikt totals
+    const sigmaRFor = hendelser.reduce((sum, h) => sum + h.sannsynlighet * kMax(h.kVerdier), 0);
+    const sigmaREtter = hendelser.reduce((sum, h) => {
+      const f4 = fase4Data[h.id];
+      return sum + (f4?.sEtter ? f4.sEtter * kMax(f4.kEtterVerdier) : 0);
+    }, 0);
+    const deltaTotal = sigmaRFor - sigmaREtter;
+    const pctTotalRed = sigmaRFor > 0 ? (deltaTotal / sigmaRFor) * 100 : 0;
+    const kritiskEtterCount = hendelser.filter((h) => {
+      const f4 = fase4Data[h.id];
+      return f4?.sEtter && f4.sEtter * kMax(f4.kEtterVerdier) >= 15;
+    }).length;
 
     return (
       <div>
@@ -2229,17 +2314,17 @@ export default function SkaderisikoKalkulator() {
           <div style={{ flex: 1, minWidth: 140, background: "#e8f5e9", borderRadius: "0.75rem", padding: "1rem", border: "1px solid #a5d6a7" }}>
             <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#1b5e20" }}>{greenCount}</div>
             <div style={{ fontSize: "0.8125rem", color: "#2e7d32", fontWeight: 600 }}>🟢 Lav / Akseptabel</div>
-            <div style={{ fontSize: "0.7rem", color: "#388e3c" }}>S&apos; + K&apos; ≤ 5</div>
+            <div style={{ fontSize: "0.7rem", color: "#388e3c" }}>R&apos; = S&apos; × K&apos; ≤ 5</div>
           </div>
           <div style={{ flex: 1, minWidth: 140, background: "#fffde7", borderRadius: "0.75rem", padding: "1rem", border: "1px solid #fff176" }}>
             <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#f57f17" }}>{yellowCount}</div>
             <div style={{ fontSize: "0.8125rem", color: "#f9a825", fontWeight: 600 }}>🟡 Moderat</div>
-            <div style={{ fontSize: "0.7rem", color: "#f9a825" }}>S&apos; + K&apos; = 6–7</div>
+            <div style={{ fontSize: "0.7rem", color: "#f9a825" }}>R&apos; = S&apos; × K&apos; = 6–12</div>
           </div>
           <div style={{ flex: 1, minWidth: 140, background: "#ffebee", borderRadius: "0.75rem", padding: "1rem", border: redCount > 0 ? "2px solid #ef5350" : "1px solid #ef9a9a" }}>
             <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#c62828" }}>{redCount}</div>
             <div style={{ fontSize: "0.8125rem", color: "#c62828", fontWeight: 600 }}>🔴 Kritisk</div>
-            <div style={{ fontSize: "0.7rem", color: "#c62828" }}>S&apos; + K&apos; ≥ 8</div>
+            <div style={{ fontSize: "0.7rem", color: "#c62828" }}>R&apos; = S&apos; × K&apos; ≥ 15</div>
           </div>
         </div>
 
@@ -2250,6 +2335,23 @@ export default function SkaderisikoKalkulator() {
             <div>
               <div style={{ fontWeight: 700, color: "#bf360c", fontSize: "0.875rem" }}>ALARP: {redCount} hendelse(r) med kritisk restrisiko</div>
               <div style={{ fontSize: "0.8125rem", color: "#bf360c", marginTop: "0.25rem" }}>Ytterligere tiltak må vurderes. Begrunnelse kreves i kommentarfeltet for røde rader.</div>
+            </div>
+          </div>
+        )}
+
+        {/* Delta-oversikt */}
+        {sigmaRFor > 0 && (
+          <div style={{ background: "#f0fdf4", border: "1.5px solid #86efac", borderRadius: "0.75rem", padding: "1rem 1.25rem", marginBottom: "1.5rem" }}>
+            <div style={{ fontWeight: 700, color: "#166534", fontSize: "0.875rem", marginBottom: "0.625rem" }}>
+              ΔR – Risikoreduksjon (totalt)
+            </div>
+            <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.8125rem" }}>
+              <span><strong>ΣR (før):</strong> {sigmaRFor}</span>
+              <span><strong>ΣR&apos; (etter):</strong> {sigmaREtter > 0 ? sigmaREtter : "–"}</span>
+              <span><strong>Reduksjon:</strong> {sigmaREtter > 0 ? `${pctTotalRed.toFixed(0)}%` : "–"}</span>
+              <span style={{ color: kritiskEtterCount > 0 ? "#c62828" : "#166534", fontWeight: 700 }}>
+                <strong>R&apos; ≥ 15 (kritisk):</strong> {kritiskEtterCount}
+              </span>
             </div>
           </div>
         )}
@@ -2265,8 +2367,8 @@ export default function SkaderisikoKalkulator() {
           <table style={{ ...tableStyle, borderCollapse: "separate", borderSpacing: 0, minWidth: "1200px" }}>
             <thead>
               <tr>
-                <th style={{ ...thStyle, width: 50, textAlign: "center" }}>Nr</th>
-                <th style={{ ...thStyle, width: 140 }}>Prosjektprosess</th>
+                <th style={{ ...thStyle, width: 50, textAlign: "center", position: "sticky", left: 0, zIndex: 3 }}>Nr</th>
+                <th style={{ ...thStyle, width: 140, position: "sticky", left: 50, zIndex: 3, boxShadow: "2px 0 4px rgba(0,0,0,0.07)" }}>Prosjektprosess</th>
                 <th style={{ ...thStyle, width: 200 }}>Hendelse / Årsak</th>
                 <th style={{ ...thStyle, width: 55, textAlign: "center" }}>S&apos;</th>
                 {gyldigeKTyper.map(kt => (
@@ -2298,19 +2400,18 @@ export default function SkaderisikoKalkulator() {
                 const rEtter = (f4?.sEtter || 0) * kMaxEtter;
                 const deltaR = f4?.sEtter ? rFor - rEtter : null;
                 const pctRed = deltaR !== null && rFor > 0 ? (deltaR / rFor) * 100 : null;
-                const sumEtter = (f4?.sEtter || 0) + kMaxEtter;
-                const statusLabel = f4?.sEtter ? riskSumLabel(sumEtter) : "–";
-                const statusColor = f4?.sEtter ? riskSumColor(sumEtter) : "#eee";
-                const isKritisk = f4?.sEtter && sumEtter >= 9;
+                const statusLabel = f4?.sEtter ? riskSumLabel(rEtter) : "–";
+                const statusColor = f4?.sEtter ? riskSumColor(rEtter) : "#eee";
+                const isKritisk = f4?.sEtter && rEtter >= 15;
                 const openUtregning = !!fase4OpenUtregning[h.id];
 
                 return (
                   <React.Fragment key={h.id}>
                     <tr>
-                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700 }}>
+                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700, position: "sticky", left: 0, zIndex: 1 }}>
                         {h.prosessNr}:{h.hendelseNr}
                       </td>
-                      <td style={{ ...tdStyle, maxWidth: 140 }}>{h.prosessNavn}</td>
+                      <td style={{ ...tdStyle, maxWidth: 140, position: "sticky", left: 50, zIndex: 1, boxShadow: "2px 0 4px rgba(0,0,0,0.05)" }}>{h.prosessNavn}</td>
                       <td style={{ ...tdStyle, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.arsak}>
                         {visOriginalRisiko && (
                           <div style={{ fontSize: "0.7rem", color: "#999", marginBottom: "2px" }}>
@@ -2364,7 +2465,7 @@ export default function SkaderisikoKalkulator() {
                       {/* R' */}
                       <td style={{ ...tdStyle, textAlign: "center" }}>
                         {f4?.sEtter && kMaxEtter > 0 ? (
-                          <span style={{ display: "inline-block", background: riskSumColor(sumEtter), color: sumEtter >= 7 ? "#fff" : "#333", borderRadius: "4px", padding: "1px 6px", fontWeight: 700 }}>
+                          <span style={{ display: "inline-block", background: riskSumColor(rEtter), color: riskTextColor(rEtter), borderRadius: "4px", padding: "1px 6px", fontWeight: 700 }}>
                             {rEtter}
                           </span>
                         ) : "–"}
@@ -2380,7 +2481,7 @@ export default function SkaderisikoKalkulator() {
                       {/* Status */}
                       <td style={{ ...tdStyle, textAlign: "center" }}>
                         {f4?.sEtter ? (
-                          <span style={{ display: "inline-block", background: statusColor, color: sumEtter >= 7 ? "#fff" : "#333", borderRadius: "6px", padding: "2px 6px", fontWeight: 700, fontSize: "0.75rem" }}>
+                          <span style={{ display: "inline-block", background: statusColor, color: riskTextColor(rEtter), borderRadius: "6px", padding: "2px 6px", fontWeight: 700, fontSize: "0.75rem" }}>
                             {statusLabel}
                           </span>
                         ) : "–"}
@@ -2409,20 +2510,20 @@ export default function SkaderisikoKalkulator() {
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.75rem", padding: "0.5rem 0", fontSize: "0.82rem" }}>
                             <div>
                               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>K&apos; = max(K&apos;-verdier)</div>
-                              <BlockMath math={`K' = \\max(${gyldigeKTyper.map(kt => f4.kEtterVerdier[kt.kode] ?? 0).join(",\\,")}) = ${kMaxEtter}`} />
+                              <BlockMath settings={{ strict: false }} math={`K' = \\max(${gyldigeKTyper.map(kt => f4.kEtterVerdier[kt.kode] ?? 0).join(",\\,")}) = ${kMaxEtter}`} />
                             </div>
                             <div>
                               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>R&apos; = S&apos; × K&apos;</div>
-                              <BlockMath math={`R' = ${f4.sEtter} \\times ${kMaxEtter} = ${rEtter}`} />
+                              <BlockMath settings={{ strict: false }} math={`R' = ${f4.sEtter} \\times ${kMaxEtter} = ${rEtter}`} />
                             </div>
                             <div>
                               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>ΔR = R − R&apos;</div>
-                              <BlockMath math={`\\Delta R = ${rFor} - ${rEtter} = ${rFor - rEtter}`} />
+                              <BlockMath settings={{ strict: false }} math={`\\Delta R = ${rFor} - ${rEtter} = ${rFor - rEtter}`} />
                             </div>
                             {pctRed !== null && (
                               <div>
                                 <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.2rem" }}>Risikoreduksjon</div>
-                                <BlockMath math={`\\frac{\\Delta R}{R} = ${pctRed.toFixed(1)}\\%`} />
+                                <BlockMath settings={{ strict: false }} math={`\\frac{\\Delta R}{R} = ${pctRed.toFixed(1)}\\%`} />
                               </div>
                             )}
                           </div>
@@ -2462,7 +2563,7 @@ export default function SkaderisikoKalkulator() {
             fontFamily: "Manrope, sans-serif",
           }}
         >
-          Skaderisikokalkulator
+          Risikovurdering
         </h1>
         <p
           style={{

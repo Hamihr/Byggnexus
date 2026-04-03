@@ -1,6 +1,12 @@
 "use client";
-import { useState, useMemo } from "react";
-import VisBeregning from "../VisBeregning";
+import { useState, useMemo, useEffect } from "react";
+import { BlockMath } from "react-katex";
+import EngineeringLayout, {
+  GuideSection,
+  GuideFormula,
+  GuideExampleButton,
+} from "@/components/layout/EngineeringLayout";
+import { generateStandardPDF } from "@/lib/pdfUtils";
 
 // ── Typer ─────────────────────────────────────────────────────────────────────
 
@@ -16,20 +22,20 @@ interface BeregnetAktivitet extends Aktivitet {
   EF: number;
   LS: number;
   LF: number;
-  TF: number; // Total Float
+  TF: number;
   erKritisk: boolean;
 }
 
 // ── Demo-prosjekt: Nybygg ─────────────────────────────────────────────────────
 
 const DEMO_AKTIVITETER: Aktivitet[] = [
-  { id: "A", navn: "Grunnarbeid",    varighet: 5, forutsetninger: [] },
-  { id: "B", navn: "Betong/mur",     varighet: 8, forutsetninger: ["A"] },
-  { id: "C", navn: "Stålmontasje",   varighet: 4, forutsetninger: ["A"] },
-  { id: "D", navn: "Isolasjon",      varighet: 3, forutsetninger: ["B"] },
-  { id: "E", navn: "Taktekking",     varighet: 6, forutsetninger: ["C"] },
-  { id: "F", navn: "Fasadearbeid",   varighet: 5, forutsetninger: ["D", "E"] },
-  { id: "G", navn: "Innredning",     varighet: 4, forutsetninger: ["F"] },
+  { id: "A", navn: "Grunnarbeid",    varighet: 5,  forutsetninger: [] },
+  { id: "B", navn: "Betong/mur",     varighet: 8,  forutsetninger: ["A"] },
+  { id: "C", navn: "Stålmontasje",   varighet: 4,  forutsetninger: ["A"] },
+  { id: "D", navn: "Isolasjon",      varighet: 3,  forutsetninger: ["B"] },
+  { id: "E", navn: "Taktekking",     varighet: 6,  forutsetninger: ["C"] },
+  { id: "F", navn: "Fasadearbeid",   varighet: 5,  forutsetninger: ["D", "E"] },
+  { id: "G", navn: "Innredning",     varighet: 4,  forutsetninger: ["F"] },
 ];
 
 // ── CPM-algoritme ─────────────────────────────────────────────────────────────
@@ -38,8 +44,6 @@ function beregnCPM(aktiviteter: Aktivitet[]): BeregnetAktivitet[] {
   if (aktiviteter.length === 0) return [];
 
   const map = new Map(aktiviteter.map((a) => [a.id, a]));
-
-  // Topologisk sortering (Kahn's algorithm)
   const inDegree: Record<string, number> = {};
   const etterfolgere: Record<string, string[]> = {};
   for (const a of aktiviteter) { inDegree[a.id] = 0; etterfolgere[a.id] = []; }
@@ -59,22 +63,16 @@ function beregnCPM(aktiviteter: Aktivitet[]): BeregnetAktivitet[] {
       if (inDegree[neste] === 0) kø.push(neste);
     }
   }
-  // Aktiviteter uten gyldig id i kartet ignoreres
   const gyldig = sortering.filter((id) => map.has(id));
-
-  // Fremoverpassering (ES og EF)
   const ES: Record<string, number> = {};
   const EF: Record<string, number> = {};
   for (const id of gyldig) {
     const a = map.get(id)!;
-    const gyldigeForeldre = a.forutsetninger.filter((p) => EF[p] !== undefined);
-    ES[id] = gyldigeForeldre.length === 0 ? 0 : Math.max(...gyldigeForeldre.map((p) => EF[p]));
+    const foreldre = a.forutsetninger.filter((p) => EF[p] !== undefined);
+    ES[id] = foreldre.length === 0 ? 0 : Math.max(...foreldre.map((p) => EF[p]));
     EF[id] = ES[id] + a.varighet;
   }
-
   const maxEF = Math.max(0, ...Object.values(EF));
-
-  // Bakoverpassering (LF og LS)
   const LF: Record<string, number> = {};
   const LS: Record<string, number> = {};
   for (const id of [...gyldig].reverse()) {
@@ -82,7 +80,6 @@ function beregnCPM(aktiviteter: Aktivitet[]): BeregnetAktivitet[] {
     LF[id] = succs.length === 0 ? maxEF : Math.min(...succs.map((s) => LS[s]));
     LS[id] = LF[id] - map.get(id)!.varighet;
   }
-
   return gyldig.map((id) => {
     const a = map.get(id)!;
     const tf = (LF[id] ?? 0) - (EF[id] ?? 0);
@@ -90,121 +87,261 @@ function beregnCPM(aktiviteter: Aktivitet[]): BeregnetAktivitet[] {
   });
 }
 
-// ── UI-komponenter ────────────────────────────────────────────────────────────
+// ── SVG Gantt-diagram ─────────────────────────────────────────────────────────
 
-function KritiskBadge({ erKritisk }: { erKritisk: boolean }) {
+const GANTT_ROW_H = 36;
+const GANTT_LABEL_W = 130;
+const GANTT_ARROW_OFFSET = 6; // px arrow bend offset
+
+function SvgGantt({ beregnet }: { beregnet: BeregnetAktivitet[] }) {
+  if (beregnet.length === 0) return null;
+
+  const maxDag = Math.max(0, ...beregnet.map((a) => a.LF));
+  if (maxDag === 0) return null;
+
+  const dayW = Math.max(14, Math.min(28, 600 / maxDag));
+  const svgW = GANTT_LABEL_W + maxDag * dayW + 20;
+  const svgH = beregnet.length * GANTT_ROW_H + 28;
+
+  // Index map for Y positions
+  const rowY = (id: string) => {
+    const idx = beregnet.findIndex((a) => a.id === id);
+    return idx * GANTT_ROW_H + 28 + GANTT_ROW_H / 2;
+  };
+
+  const barY   = (a: BeregnetAktivitet) => rowY(a.id) - 11;
+  const barX   = (es: number) => GANTT_LABEL_W + es * dayW;
+  const barW   = (dur: number) => Math.max(2, dur * dayW);
+
+  // Grid lines (per 5 days)
+  const gridLines: React.ReactElement[] = [];
+  for (let d = 0; d <= maxDag; d++) {
+    if (d % 5 !== 0) continue;
+    const x = GANTT_LABEL_W + d * dayW;
+    gridLines.push(
+      <line key={`g-${d}`} x1={x} y1={24} x2={x} y2={svgH}
+        stroke="#f1f5f9" strokeWidth={d === 0 ? 1.5 : 1} />
+    );
+    gridLines.push(
+      <text key={`t-${d}`} x={x} y={14} textAnchor="middle"
+        style={{ fontSize: "8px", fill: "#94a3b8", fontFamily: "Manrope, sans-serif" }}>
+        {d}
+      </text>
+    );
+  }
+
+  // Float bars
+  const floatBars = beregnet
+    .filter((a) => a.TF > 0)
+    .map((a) => (
+      <rect key={`float-${a.id}`}
+        x={barX(a.ES)} y={barY(a) + 3}
+        width={GANTT_LABEL_W + a.LF * dayW - barX(a.ES)}
+        height={16} rx={3}
+        fill="rgba(0,81,71,0.07)" />
+    ));
+
+  // Activity bars
+  const bars = beregnet.map((a) => (
+    <g key={`bar-${a.id}`}>
+      <rect
+        x={barX(a.ES)} y={barY(a)}
+        width={barW(a.varighet)} height={22} rx={4}
+        fill={a.erKritisk ? "#b71c1c" : "#005147"}
+        opacity={a.erKritisk ? 1 : 0.75}
+      />
+      {barW(a.varighet) > 28 && (
+        <text x={barX(a.ES) + barW(a.varighet) / 2} y={barY(a) + 14}
+          textAnchor="middle"
+          style={{ fontSize: "8px", fontWeight: 700, fill: "#fff", fontFamily: "Manrope, sans-serif", pointerEvents: "none" }}>
+          {a.varighet}d
+        </text>
+      )}
+    </g>
+  ));
+
+  // Activity labels
+  const labels = beregnet.map((a) => (
+    <text key={`lbl-${a.id}`} x={GANTT_LABEL_W - 6} y={rowY(a.id) + 4}
+      textAnchor="end"
+      style={{
+        fontSize: "9px", fontWeight: a.erKritisk ? 800 : 600,
+        fill: a.erKritisk ? "#b71c1c" : "#334155",
+        fontFamily: "Manrope, sans-serif",
+      }}>
+      {a.id}: {a.navn.length > 13 ? a.navn.slice(0, 12) + "…" : a.navn}
+    </text>
+  ));
+
+  // Dependency arrows: Finish-To-Start
+  const arrows: React.ReactElement[] = [];
+  for (const a of beregnet) {
+    for (const predId of a.forutsetninger) {
+      const pred = beregnet.find((x) => x.id === predId);
+      if (!pred) continue;
+      const x1 = barX(pred.EF);
+      const y1 = rowY(predId);
+      const x2 = barX(a.ES);
+      const y2 = rowY(a.id);
+      const midX = x1 + GANTT_ARROW_OFFSET;
+      const arrowColor = pred.erKritisk && a.erKritisk ? "#b71c1c" : "#94a3b8";
+
+      if (Math.abs(y1 - y2) < 4) {
+        // Same row - straight line
+        arrows.push(
+          <path key={`arr-${predId}-${a.id}`}
+            d={`M${x1},${y1} L${x2},${y2}`}
+            fill="none" stroke={arrowColor} strokeWidth={1.5}
+            markerEnd="url(#arrowhead)" />
+        );
+      } else {
+        // Orthogonal routing
+        arrows.push(
+          <path key={`arr-${predId}-${a.id}`}
+            d={`M${x1},${y1} L${midX},${y1} L${midX},${y2} L${x2},${y2}`}
+            fill="none" stroke={arrowColor} strokeWidth={1.2}
+            markerEnd="url(#arrowhead)" />
+        );
+      }
+    }
+  }
+
   return (
-    <span style={{
-      fontSize: "0.6rem", fontWeight: 700, padding: "0.15rem 0.45rem", borderRadius: "9999px",
-      backgroundColor: erKritisk ? "#ffebee" : "var(--color-surface-container)",
-      color: erKritisk ? "#b71c1c" : "var(--color-outline)",
-      textTransform: "uppercase", letterSpacing: "0.04em",
-    }}>
-      {erKritisk ? "Kritisk" : "Float"}
-    </span>
-  );
-}
+    <div style={{ overflowX: "auto", marginTop: "0.5rem" }}>
+      <svg width={svgW} height={svgH} style={{ display: "block", minWidth: "400px" }}>
+        <defs>
+          <marker id="arrowhead" markerWidth="6" markerHeight="4" refX="3" refY="2" orient="auto">
+            <polygon points="0 0, 6 2, 0 4" fill="#94a3b8" />
+          </marker>
+        </defs>
 
-// ── Gantt-diagram ─────────────────────────────────────────────────────────────
+        {/* Background */}
+        {beregnet.map((a, i) => (
+          <rect key={`row-bg-${a.id}`}
+            x={0} y={24 + i * GANTT_ROW_H}
+            width={svgW} height={GANTT_ROW_H}
+            fill={i % 2 === 0 ? "#fafafa" : "#ffffff"} />
+        ))}
 
-function GanttDiagram({ beregnet }: { beregnet: BeregnetAktivitet[] }) {
-  const maxDager = Math.max(0, ...beregnet.map((a) => a.LF));
-  if (maxDager === 0) return null;
+        {gridLines}
+        {floatBars}
+        {arrows}
+        {bars}
+        {labels}
 
-  return (
-    <div style={{ marginTop: "1.5rem" }}>
-      <p className="section-label" style={{ marginBottom: "0.875rem" }}>Nettverksdiagram (Gantt)</p>
-      <div style={{ overflowX: "auto" }}>
-        <div style={{ minWidth: "500px" }}>
-          {/* Dag-header */}
-          <div style={{ display: "flex", marginBottom: "0.375rem", paddingLeft: "9rem" }}>
-            {Array.from({ length: maxDager + 1 }, (_, i) => (
-              <div key={i} style={{ flex: `0 0 ${100 / maxDager}%`, fontSize: "0.625rem", color: "var(--color-outline)", textAlign: "center", fontWeight: i % 5 === 0 ? 700 : 400 }}>
-                {i > 0 && i % 5 === 0 ? i : i === 0 ? "0" : ""}
-              </div>
-            ))}
+        {/* Separator line */}
+        <line x1={GANTT_LABEL_W} y1={24} x2={GANTT_LABEL_W} y2={svgH} stroke="#e2e8f0" strokeWidth={1.5} />
+        <line x1={0} y1={24} x2={svgW} y2={24} stroke="#e2e8f0" strokeWidth={1} />
+      </svg>
+
+      <div style={{ display: "flex", gap: "1.25rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
+        {[
+          { color: "#b71c1c", label: "Kritisk sti" },
+          { color: "rgba(0,81,71,0.75)", label: "Ikke-kritisk" },
+          { color: "rgba(0,81,71,0.07)", label: "Float-rom", border: "1px solid #e2e8f0" },
+        ].map(({ color, label, border }) => (
+          <div key={label} style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
+            <div style={{ width: "14px", height: "14px", borderRadius: "3px", backgroundColor: color, border }} />
+            <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{label}</span>
           </div>
-
-          {/* Aktivitetsrader */}
-          {beregnet.map((a) => (
-            <div key={a.id} style={{ display: "flex", alignItems: "center", marginBottom: "0.375rem", height: "2rem" }}>
-              {/* Aktivitetsnavn */}
-              <div style={{ width: "9rem", flexShrink: 0, fontSize: "0.75rem", fontWeight: 600, color: a.erKritisk ? "#b71c1c" : "var(--color-on-surface-variant)", paddingRight: "0.5rem", textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {a.id}: {a.navn}
-              </div>
-
-              {/* Gantt-linje */}
-              <div style={{ flex: 1, position: "relative", height: "100%" }}>
-                {/* Float-bar (grå, fra ES til LF) */}
-                {a.TF > 0 && (
-                  <div style={{
-                    position: "absolute",
-                    left: `${(a.ES / maxDager) * 100}%`,
-                    width: `${((a.LF - a.ES) / maxDager) * 100}%`,
-                    height: "0.625rem",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    backgroundColor: "var(--color-surface-container)",
-                    borderRadius: "9999px",
-                  }} />
-                )}
-                {/* Aktivitetsbar (farget, fra ES til EF) */}
-                <div
-                  title={`${a.navn}: Dag ${a.ES}–${a.EF} · Float = ${a.TF} d`}
-                  style={{
-                    position: "absolute",
-                    left: `${(a.ES / maxDager) * 100}%`,
-                    width: `${(a.varighet / maxDager) * 100}%`,
-                    height: "1.375rem",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    backgroundColor: a.erKritisk ? "#005147" : "var(--color-secondary-container)",
-                    borderRadius: "0.25rem",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "0.6rem",
-                    fontWeight: 700,
-                    color: a.erKritisk ? "white" : "var(--color-primary)",
-                    overflow: "hidden",
-                    whiteSpace: "nowrap",
-                    cursor: "default",
-                    boxShadow: a.erKritisk ? "0 2px 6px rgba(0,81,71,0.25)" : "none",
-                  }}
-                >
-                  {a.varighet}d
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* Dag-footer */}
-          <div style={{ paddingLeft: "9rem", marginTop: "0.25rem", fontSize: "0.7rem", color: "var(--color-outline)", display: "flex", justifyContent: "space-between" }}>
-            <span>Dag 0</span>
-            <span>Dag {maxDager} (prosjektlengde)</span>
-          </div>
-        </div>
+        ))}
+        <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>Avhengighetspiler: Finish-To-Start</span>
       </div>
-      <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.5rem" }}>
-        <span style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", backgroundColor: "#005147", borderRadius: "2px", marginRight: "0.25rem", verticalAlign: "middle" }} />Kritisk sti &nbsp;&nbsp;
-        <span style={{ display: "inline-block", width: "0.75rem", height: "0.75rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "2px", marginRight: "0.25rem", verticalAlign: "middle" }} />Ikke-kritisk &nbsp;&nbsp;
-        <span style={{ display: "inline-block", width: "0.75rem", height: "0.375rem", backgroundColor: "var(--color-surface-container)", borderRadius: "9999px", marginRight: "0.25rem", verticalAlign: "middle" }} />Float-rom
-      </p>
     </div>
   );
 }
 
-// ── Hoveddashboard ─────────────────────────────────────────────────────────────
+// ── Shared styles ─────────────────────────────────────────────────────────────
+const S = {
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: "0.875rem",
+    boxShadow: "0 1px 6px rgba(0,81,71,0.07)",
+    padding: "1.25rem 1.375rem",
+    marginBottom: "1.25rem",
+  } as React.CSSProperties,
+  label: {
+    fontSize: "0.6875rem",
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase" as const,
+    color: "#64748b",
+    marginBottom: "0.25rem",
+    display: "block",
+  },
+  input: {
+    width: "100%",
+    padding: "0.4375rem 0.625rem",
+    border: "1.5px solid #e2e8f0",
+    borderRadius: "0.5rem",
+    fontSize: "0.875rem",
+    fontFamily: "Manrope, sans-serif",
+    color: "#1e293b",
+    backgroundColor: "#fff",
+    outline: "none",
+    boxSizing: "border-box" as const,
+  } as React.CSSProperties,
+  btn: {
+    padding: "0.4375rem 0.875rem",
+    borderRadius: "0.5rem",
+    border: "none",
+    cursor: "pointer",
+    fontFamily: "Manrope, sans-serif",
+    fontWeight: 600,
+    fontSize: "0.8125rem",
+  } as React.CSSProperties,
+};
+
+// ── Hoveddkomponent ───────────────────────────────────────────────────────────
 
 export default function CPMKalkulator() {
   const [aktiviteter, setAktiviteter] = useState<Aktivitet[]>(DEMO_AKTIVITETER);
+  const [prosjektNavn, setProsjektNavn] = useState("");
   const [nyNavn, setNyNavn] = useState("");
   const [nyVarighet, setNyVarighet] = useState("");
   const [nyForutsetninger, setNyForutsetninger] = useState("");
   const [valgtId, setValgtId] = useState<string | null>("A");
+  const [wbsImportMsg, setWbsImportMsg] = useState("");
+  const [showCalc, setShowCalc] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
+  // ── localStorage ─────────────────────────────────────────────────────────────
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("cpm-data");
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.prosjektNavn) setProsjektNavn(d.prosjektNavn);
+        if (Array.isArray(d.aktiviteter) && d.aktiviteter.length > 0) setAktiviteter(d.aktiviteter);
+      }
+    } catch { /* ignore */ }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem("cpm-data", JSON.stringify({ prosjektNavn, aktiviteter }));
+    } catch { /* ignore */ }
+  }, [prosjektNavn, aktiviteter, hydrated]);
+
+  // ── WBS-import ────────────────────────────────────────────────────────────────
+  function importFraWBS() {
+    try {
+      const raw = localStorage.getItem("cpm-import-wbs");
+      if (!raw) { setWbsImportMsg("Ingen WBS-data funnet. Eksporter fra WBS-siden først."); return; }
+      const parsed: Aktivitet[] = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0) { setWbsImportMsg("WBS-data er tom."); return; }
+      setAktiviteter(parsed);
+      setWbsImportMsg(`✓ Importerte ${parsed.length} aktiviteter fra WBS`);
+      setTimeout(() => setWbsImportMsg(""), 4000);
+    } catch {
+      setWbsImportMsg("Klarte ikke å lese WBS-data.");
+    }
+  }
+
+  // ── CPM ───────────────────────────────────────────────────────────────────────
   const beregnet = useMemo(() => beregnCPM(aktiviteter), [aktiviteter]);
-
   const kritiskSti = beregnet.filter((a) => a.erKritisk).map((a) => a.id).join(" → ");
   const prosjektLengde = beregnet.length > 0 ? Math.max(...beregnet.map((a) => a.EF)) : 0;
 
@@ -223,256 +360,341 @@ export default function CPMKalkulator() {
 
   function fjernAktivitet(id: string) {
     setAktiviteter((prev) =>
-      prev
-        .filter((a) => a.id !== id)
-        .map((a) => ({ ...a, forutsetninger: a.forutsetninger.filter((p) => p !== id) }))
+      prev.filter((a) => a.id !== id)
+          .map((a) => ({ ...a, forutsetninger: a.forutsetninger.filter((p) => p !== id) }))
     );
   }
 
-  return (
-    <div style={{ maxWidth: "72rem", margin: "0 auto", padding: "2.5rem 2rem 4rem" }}>
+  // ── PDF ───────────────────────────────────────────────────────────────────────
+  function eksporterPDF() {
+    generateStandardPDF({
+      title: "CPM-Analyse",
+      standard: "NS-EN ISO 21500",
+      prosjekt: prosjektNavn || "Nybygg",
+      keyResults: [
+        { label: "Prosjektlengde", value: `${prosjektLengde} dager` },
+        { label: "Kritiske aktiviteter", value: String(beregnet.filter((a) => a.erKritisk).length) },
+        { label: "Kritisk sti", value: kritiskSti || "—" },
+        { label: "Totalt aktiviteter", value: String(aktiviteter.length) },
+      ],
+      tables: [
+        {
+          title: "CPM Beregningsresultater",
+          columns: ["ID", "Aktivitet", "Var. (d)", "ES", "EF", "LS", "LF", "TF", "Kritisk"],
+          rows: beregnet.map((a) => [
+            a.id, a.navn, a.varighet, a.ES, a.EF, a.LS, a.LF, a.TF, a.erKritisk ? "Ja ★" : "Nei",
+          ]),
+          columnStyles: {
+            0: { fontStyle: "bold" },
+            8: { textColor: [183, 28, 28] },
+          },
+        },
+      ],
+    });
+  }
 
-      {/* Hero */}
-      <div style={{ marginBottom: "2rem" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.875rem", marginBottom: "0.625rem" }}>
-          <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.875rem", background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <span className="material-symbols-outlined" style={{ color: "white", fontSize: "1.375rem" }}>account_tree</span>
-          </div>
+  // ── Guide ─────────────────────────────────────────────────────────────────────
+  const guide = (
+    <>
+      <GuideSection title="Critical Path Method">
+        <p style={{ marginBottom: "0.5rem" }}>
+          CPM beregner hvilke aktiviteter som ikke har slakktid (Total Float = 0). Disse
+          aktivitetene utgjør den <strong>kritiske stien</strong> — forsinkelse her forsinker
+          hele prosjektet.
+        </p>
+      </GuideSection>
+      <GuideFormula>
+        <div style={{ fontSize: "0.8125rem", color: "#005147", fontFamily: "monospace" }}>
+          ES = max(EF forgjengere) · EF = ES + Var.
+        </div>
+        <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.25rem" }}>
+          LF = min(LS etterfølgere) · LS = LF − Var. · TF = LF − EF
+        </div>
+      </GuideFormula>
+      <GuideSection title="Referanse">
+        NS-EN ISO 21500 · PMI PMBOK 7
+      </GuideSection>
+      <GuideExampleButton
+        label="Last inn Nybygg-demo"
+        onClick={() => { setAktiviteter(DEMO_AKTIVITETER); setProsjektNavn("Nybygg Demo"); }}
+      />
+    </>
+  );
+
+  return (
+    <EngineeringLayout
+      title="CPM-Kalkulator"
+      subtitle="Critical Path Method · Kritisk sti og slakktid"
+      standard="NS-EN ISO 21500"
+      category="Prosjektstyring"
+      categoryHref="/kalkulatorer"
+      guide={guide}
+    >
+      {/* ── Prosjektinfo ── */}
+      <div style={S.card}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "0.75rem", alignItems: "flex-end" }}>
           <div>
-            <h1 style={{ fontSize: "2.25rem", fontWeight: 800, letterSpacing: "-0.025em", color: "var(--color-on-surface)" }}>CPM-kalkulator</h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-outline)" }}>Critical Path Method · NS-EN ISO 21500</p>
+            <label style={S.label}>Prosjektnavn</label>
+            <input
+              type="text" value={prosjektNavn}
+              onChange={(e) => setProsjektNavn(e.target.value)}
+              placeholder="f.eks. Nybygg Sentrum"
+              style={S.input}
+            />
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <button
+              onClick={importFraWBS}
+              style={{ ...S.btn, backgroundColor: "rgba(0,81,71,0.08)", color: "#005147" }}
+              title="Importer aktiviteter fra WBS-siden"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "14px", verticalAlign: "middle", marginRight: "4px" }}>account_tree</span>
+              Importer fra WBS
+            </button>
+            <button
+              onClick={eksporterPDF}
+              style={{ ...S.btn, backgroundColor: "#723521", color: "#fff" }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "14px", verticalAlign: "middle", marginRight: "4px" }}>picture_as_pdf</span>
+              PDF
+            </button>
           </div>
         </div>
-        <p style={{ fontSize: "1rem", color: "var(--color-on-surface-variant)", maxWidth: "44rem", lineHeight: 1.6, marginTop: "0.5rem" }}>
-          Legg inn prosjektaktiviteter med varighet og avhengigheter. CPM beregner <strong>kritisk sti</strong> — aktivitetene som ikke kan forsinkes uten å forlenge hele prosjektet.
-        </p>
-
-        {/* KPI-rad */}
-        {beregnet.length > 0 && (
-          <div style={{ display: "flex", gap: "1.5rem", marginTop: "1.25rem", padding: "1rem 1.5rem", backgroundColor: "var(--color-surface-lowest)", borderRadius: "1rem", boxShadow: "var(--shadow-card)", flexWrap: "wrap" }}>
-            <div>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-primary)", lineHeight: 1 }}>{prosjektLengde}</p>
-              <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Dager totalt</p>
-            </div>
-            <div>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#b71c1c", lineHeight: 1 }}>{beregnet.filter((a) => a.erKritisk).length}</p>
-              <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Kritiske aktiviteter</p>
-            </div>
-            <div style={{ flex: 1, minWidth: "200px" }}>
-              <p style={{ fontSize: "0.875rem", fontWeight: 700, color: "#b71c1c", lineHeight: 1, fontFamily: "monospace" }}>{kritiskSti || "—"}</p>
-              <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>Kritisk sti</p>
-            </div>
-          </div>
+        {wbsImportMsg && (
+          <p style={{ fontSize: "0.8125rem", color: wbsImportMsg.startsWith("✓") ? "#16a34a" : "#dc2626", marginTop: "0.5rem" }}>
+            {wbsImportMsg}
+          </p>
         )}
       </div>
 
-      {/* Grid: Aktivitetstabeller + Beregningsresultater */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: "1.5rem", alignItems: "start" }}>
+      {/* ── KPI-rad ── */}
+      {beregnet.length > 0 && (
+        <div style={{ ...S.card, display: "flex", gap: "1.5rem", flexWrap: "wrap", borderLeft: "4px solid #005147" }}>
+          <div>
+            <p style={{ fontSize: "2rem", fontWeight: 800, color: "#005147", margin: 0 }}>{prosjektLengde}</p>
+            <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Dager totalt</p>
+          </div>
+          <div>
+            <p style={{ fontSize: "2rem", fontWeight: 800, color: "#b71c1c", margin: 0 }}>{beregnet.filter((a) => a.erKritisk).length}</p>
+            <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Kritiske aktiviteter</p>
+          </div>
+          <div style={{ flex: 1, minWidth: "180px" }}>
+            <p style={{ fontSize: "0.875rem", fontWeight: 800, color: "#b71c1c", fontFamily: "monospace" }}>{kritiskSti || "—"}</p>
+            <p style={{ fontSize: "0.75rem", color: "#64748b" }}>Kritisk sti</p>
+          </div>
+        </div>
+      )}
 
-        {/* Aktivitetsliste + legg til */}
-        <div className="bento-col-5" style={{ backgroundColor: "var(--color-surface-lowest)", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
-          <h2 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-on-surface)", marginBottom: "1.25rem", letterSpacing: "-0.01em" }}>Aktiviteter</h2>
+      {/* ── Legg til aktivitet ── */}
+      <div style={S.card}>
+        <p style={{ ...S.label, marginBottom: "0.875rem" }}>Legg til aktivitet</p>
+        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 2fr auto", gap: "0.75rem", alignItems: "flex-end" }}>
+          <div>
+            <label style={S.label}>Navn</label>
+            <input type="text" value={nyNavn} onChange={(e) => setNyNavn(e.target.value)}
+              placeholder="Aktivitetsnavn" style={S.input}
+              onKeyDown={(e) => e.key === "Enter" && leggTilAktivitet()} />
+          </div>
+          <div>
+            <label style={S.label}>Varighet (dager)</label>
+            <input type="number" value={nyVarighet} onChange={(e) => setNyVarighet(e.target.value)}
+              placeholder="dager" style={S.input} min="1"
+              onKeyDown={(e) => e.key === "Enter" && leggTilAktivitet()} />
+          </div>
+          <div>
+            <label style={S.label}>Forutsetninger (ID, kommasep.)</label>
+            <input type="text" value={nyForutsetninger} onChange={(e) => setNyForutsetninger(e.target.value)}
+              placeholder="f.eks. A, B" style={S.input}
+              onKeyDown={(e) => e.key === "Enter" && leggTilAktivitet()} />
+          </div>
+          <button onClick={leggTilAktivitet}
+            style={{ ...S.btn, backgroundColor: "#005147", color: "#fff", height: "36px", alignSelf: "flex-end" }}>
+            + Legg til
+          </button>
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+          <button
+            onClick={() => { setAktiviteter(DEMO_AKTIVITETER); setProsjektNavn("Nybygg Demo"); }}
+            style={{ ...S.btn, backgroundColor: "transparent", color: "#64748b", fontSize: "0.75rem" }}
+          >
+            ↺ Last inn demo-prosjekt
+          </button>
+        </div>
+      </div>
 
-          {/* Liste */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginBottom: "1.25rem" }}>
-            {aktiviteter.map((a) => (
-              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: "0.625rem", padding: "0.5rem 0.75rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.5rem" }}>
-                <span style={{ minWidth: "1.75rem", height: "1.75rem", borderRadius: "0.375rem", backgroundColor: "var(--color-secondary-container)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 800, color: "var(--color-primary)", flexShrink: 0 }}>
+      {/* ── Aktivitetsliste ── */}
+      <div style={S.card}>
+        <p style={{ ...S.label, marginBottom: "0.875rem" }}>Aktiviteter ({aktiviteter.length})</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+          {aktiviteter.map((a) => {
+            const b = beregnet.find((x) => x.id === a.id);
+            return (
+              <div key={a.id} style={{
+                display: "flex", alignItems: "center", gap: "0.625rem",
+                padding: "0.5rem 0.75rem",
+                backgroundColor: b?.erKritisk ? "rgba(183,28,28,0.04)" : "#f8fafc",
+                borderRadius: "0.5rem",
+                border: b?.erKritisk ? "1px solid rgba(183,28,28,0.12)" : "1px solid #f1f5f9",
+              }}>
+                <span style={{
+                  minWidth: "2rem", height: "2rem", borderRadius: "0.375rem", flexShrink: 0,
+                  backgroundColor: b?.erKritisk ? "#ffebee" : "rgba(0,81,71,0.08)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: "0.75rem", fontWeight: 800,
+                  color: b?.erKritisk ? "#b71c1c" : "#005147",
+                }}>
                   {a.id}
                 </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-on-surface)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.navn}</p>
-                  <p style={{ fontSize: "0.7rem", color: "var(--color-outline)" }}>
-                    {a.varighet} dager{a.forutsetninger.length > 0 ? ` · Etter: ${a.forutsetninger.join(", ")}` : " · Startaktivitet"}
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "#1e293b" }}>{a.navn}</p>
+                  <p style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                    {a.varighet} dager
+                    {a.forutsetninger.length > 0 ? ` · Etter: ${a.forutsetninger.join(", ")}` : " · Startaktivitet"}
+                    {b && <> · TF={b.TF}d</>}
                   </p>
                 </div>
-                <button onClick={() => fjernAktivitet(a.id)} style={{ background: "none", border: "none", cursor: "pointer", padding: "0.25rem", color: "var(--color-outline)", display: "flex" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "1rem" }}>delete</span>
+                {b?.erKritisk && (
+                  <span style={{ fontSize: "0.625rem", fontWeight: 700, color: "#b71c1c", backgroundColor: "#ffebee", padding: "2px 6px", borderRadius: "9999px" }}>KRITISK</span>
+                )}
+                <button onClick={() => fjernAktivitet(a.id)}
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8", padding: "0.25rem" }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>delete</span>
                 </button>
               </div>
-            ))}
-          </div>
-
-          {/* Legg til form */}
-          <div style={{ borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "1rem" }}>
-            <p className="section-label" style={{ marginBottom: "0.625rem" }}>Legg til aktivitet</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-              <input type="text" value={nyNavn} onChange={(e) => setNyNavn(e.target.value)} placeholder="Aktivitetsnavn" className="input-field" style={{ fontSize: "0.8125rem" }} />
-              <input type="number" value={nyVarighet} onChange={(e) => setNyVarighet(e.target.value)} placeholder="Varighet (dager)" className="input-field" style={{ fontSize: "0.8125rem" }} min="1" />
-              <input type="text" value={nyForutsetninger} onChange={(e) => setNyForutsetninger(e.target.value)} placeholder="Forutsetninger (f.eks. A, B)" className="input-field" style={{ fontSize: "0.8125rem" }} />
-              <button onClick={leggTilAktivitet} style={{ padding: "0.625rem 1rem", borderRadius: "0.625rem", border: "none", backgroundColor: "var(--color-primary)", color: "white", fontSize: "0.8125rem", fontWeight: 700, fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>
-                + Legg til
-              </button>
-              <button onClick={() => setAktiviteter(DEMO_AKTIVITETER)} style={{ padding: "0.5rem", borderRadius: "0.5rem", border: "none", backgroundColor: "transparent", color: "var(--color-outline)", fontSize: "0.75rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>
-                ↺ Last inn demo-prosjekt
-              </button>
-            </div>
-          </div>
+            );
+          })}
         </div>
+      </div>
 
-        {/* Beregningsresultater */}
-        <div className="bento-col-7" style={{ backgroundColor: "var(--color-surface-lowest)", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
-          <h2 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-on-surface)", marginBottom: "1.25rem", letterSpacing: "-0.01em" }}>Beregningsresultater</h2>
-
-          {beregnet.length === 0 ? (
-            <p style={{ fontSize: "0.875rem", color: "var(--color-outline)", textAlign: "center", padding: "2rem" }}>Ingen aktiviteter å beregne</p>
-          ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem" }}>
-                <thead>
-                  <tr>
-                    {["ID", "Aktivitet", "Var.", "ES", "EF", "LS", "LF", "TF", ""].map((h) => (
-                      <th key={h} style={{ padding: "0.5rem 0.5rem", textAlign: h === "Aktivitet" ? "left" : "center", fontWeight: 700, color: "var(--color-outline)", fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid rgba(188,201,198,0.2)", whiteSpace: "nowrap" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {beregnet.map((a) => (
-                    <tr
-                      key={a.id}
-                      onClick={() => setValgtId(a.id === valgtId ? null : a.id)}
-                      style={{
-                        backgroundColor: a.id === valgtId ? "rgba(0,81,71,0.06)" : a.erKritisk ? "rgba(183,28,28,0.04)" : "transparent",
-                        cursor: "pointer",
-                        outline: a.id === valgtId ? "2px solid var(--color-primary)" : "none",
-                        outlineOffset: "-1px",
-                      }}
-                    >
-                      <td style={{ padding: "0.5rem", textAlign: "center" }}>
-                        <span style={{ fontWeight: 800, fontSize: "0.875rem", color: a.erKritisk ? "#b71c1c" : "var(--color-primary)" }}>{a.id}</span>
-                      </td>
-                      <td style={{ padding: "0.5rem", fontWeight: 600, color: "var(--color-on-surface)", maxWidth: "120px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.navn}</td>
-                      <td style={{ padding: "0.5rem", textAlign: "center", color: "var(--color-on-surface-variant)" }}>{a.varighet}d</td>
-                      <td style={{ padding: "0.5rem", textAlign: "center", color: "var(--color-on-surface-variant)", fontVariantNumeric: "tabular-nums" }}>{a.ES}</td>
-                      <td style={{ padding: "0.5rem", textAlign: "center", color: "var(--color-on-surface-variant)", fontVariantNumeric: "tabular-nums" }}>{a.EF}</td>
-                      <td style={{ padding: "0.5rem", textAlign: "center", color: "var(--color-on-surface-variant)", fontVariantNumeric: "tabular-nums" }}>{a.LS}</td>
-                      <td style={{ padding: "0.5rem", textAlign: "center", color: "var(--color-on-surface-variant)", fontVariantNumeric: "tabular-nums" }}>{a.LF}</td>
-                      <td style={{ padding: "0.5rem", textAlign: "center" }}>
-                        <span style={{ fontWeight: 700, color: a.TF === 0 ? "#b71c1c" : "#1b5e20" }}>{a.TF}d</span>
-                      </td>
-                      <td style={{ padding: "0.5rem" }}><KritiskBadge erKritisk={a.erKritisk} /></td>
-                    </tr>
+      {/* ── Beregningsresultater ── */}
+      {beregnet.length > 0 && (
+        <div style={S.card}>
+          <p style={{ ...S.label, marginBottom: "0.875rem" }}>Beregningsresultater</p>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem", minWidth: "520px" }}>
+              <thead>
+                <tr>
+                  {["ID", "Aktivitet", "Var.", "ES", "EF", "LS", "LF", "TF", ""].map((h) => (
+                    <th key={h} style={{
+                      padding: "0.5rem",
+                      textAlign: h === "Aktivitet" ? "left" : "center",
+                      fontWeight: 700,
+                      color: "#64748b",
+                      fontSize: "0.65rem",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.04em",
+                      borderBottom: "2px solid #e2e8f0",
+                      whiteSpace: "nowrap",
+                    }}>{h}</th>
                   ))}
-                </tbody>
-              </table>
-
-              {/* Forklaring av kolonner */}
-              <div style={{ marginTop: "1rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.625rem", fontSize: "0.7rem", color: "var(--color-outline)", lineHeight: 1.7 }}>
-                <strong style={{ color: "var(--color-on-surface-variant)" }}>Kolonneforklaring:</strong>{" "}
-                ES = Earliest Start · EF = Earliest Finish · LS = Latest Start · LF = Latest Finish · TF = Total Float (slakktid i dager)
-              </div>
-
-              {/* Steg-for-steg for valgt aktivitet */}
-              {valgtId && (() => {
-                const a = beregnet.find((b) => b.id === valgtId);
-                if (!a) return null;
-                return (
-                  <div style={{ marginTop: "1rem" }}>
-                    <p style={{ fontSize: "0.75rem", color: "var(--color-outline)", marginBottom: "0.5rem" }}>
-                      Klikk en rad for å se trinnvis beregning · Valgt:{" "}
-                      <strong style={{ color: "var(--color-primary)" }}>{a.id} – {a.navn}</strong>
-                    </p>
-                    <VisBeregning
-                      label={`Vis trinnvis beregning for ${a.id}`}
-                      steps={[
-                        <div key="1">
-                          <p><strong>Trinn 1 — Fremoverpassering (ES og EF)</strong></p>
-                          <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.375rem", lineHeight: 1.6 }}>
-                            ES (Earliest Start) = maks EF blant alle forgjengere. Hvis ingen forgjengere: ES = 0.
-                          </p>
-                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontFamily: "monospace", fontSize: "0.8125rem" }}>
-                            <p>ES<sub>{a.id}</sub> = {a.forutsetninger.length === 0 ? "0 (startaktivitet)" : `max(EF_forgjengere) = ${a.ES}`}</p>
-                            <p style={{ marginTop: "0.25rem", fontWeight: 700, color: "var(--color-primary)" }}>
-                              EF<sub>{a.id}</sub> = ES + varighet = {a.ES} + {a.varighet} = <strong>{a.EF}</strong>
-                            </p>
-                          </div>
-                        </div>,
-                        <div key="2">
-                          <p><strong>Trinn 2 — Bakoverpassering (LS og LF)</strong></p>
-                          <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.375rem", lineHeight: 1.6 }}>
-                            LF (Latest Finish) = minimum LS blant alle etterfølgere. Hvis siste aktivitet: LF = prosjektlengde = {prosjektLengde}.
-                          </p>
-                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontFamily: "monospace", fontSize: "0.8125rem" }}>
-                            <p>LF<sub>{a.id}</sub> = {a.LF}</p>
-                            <p style={{ marginTop: "0.25rem", fontWeight: 700, color: "var(--color-primary)" }}>
-                              LS<sub>{a.id}</sub> = LF − varighet = {a.LF} − {a.varighet} = <strong>{a.LS}</strong>
-                            </p>
-                          </div>
-                        </div>,
-                        <div key="3">
-                          <p><strong>Trinn 3 — Total Float (TF = slakktid)</strong></p>
-                          <p style={{ fontSize: "0.8125rem", color: "var(--color-on-surface-variant)", marginTop: "0.375rem", lineHeight: 1.6 }}>
-                            TF viser hvor mange dager aktiviteten kan utsettes uten å forsinke prosjektet.
-                          </p>
-                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-secondary-container)", borderRadius: "0.5rem", fontFamily: "monospace", fontSize: "0.8125rem" }}>
-                            <p>TF = LF − EF = LS − ES</p>
-                            <p>TF = {a.LF} − {a.EF} = {a.LS} − {a.ES}</p>
-                            <p style={{ marginTop: "0.25rem", fontWeight: 700, color: a.TF === 0 ? "#b71c1c" : "#1b5e20" }}>
-                              TF<sub>{a.id}</sub> = <strong>{a.TF} dager</strong>
-                            </p>
-                          </div>
-                        </div>,
-                        <div key="4">
-                          <p><strong>Trinn 4 — Konklusjon</strong></p>
-                          <div style={{ marginTop: "0.5rem", padding: "0.75rem 1rem", borderRadius: "0.5rem", backgroundColor: a.erKritisk ? "#ffebee" : "#e8f5e9", borderLeft: `3px solid ${a.erKritisk ? "#b71c1c" : "#1b5e20"}` }}>
-                            {a.erKritisk ? (
-                              <>
-                                <p style={{ fontWeight: 700, color: "#b71c1c" }}>⚠ Kritisk aktivitet — TF = 0</p>
-                                <p style={{ fontSize: "0.8125rem", color: "#b71c1c", marginTop: "0.25rem", lineHeight: 1.6 }}>
-                                  {a.id} ({a.navn}) ligger på kritisk sti. Enhver forsinkelse her forsinker hele prosjektet med tilsvarende antall dager. Prioriter ressurser og overvåk nøye.
-                                </p>
-                              </>
-                            ) : (
-                              <>
-                                <p style={{ fontWeight: 700, color: "#1b5e20" }}>✓ Ikke-kritisk — TF = {a.TF} dager</p>
-                                <p style={{ fontSize: "0.8125rem", color: "#1b5e20", marginTop: "0.25rem", lineHeight: 1.6 }}>
-                                  {a.id} ({a.navn}) har {a.TF} dagers slakk. Aktiviteten kan utsettes opptil {a.TF} dager uten å påvirke prosjektlengden.
-                                </p>
-                              </>
-                            )}
-                          </div>
-                        </div>,
-                      ]}
-                    />
-                  </div>
-                );
-              })()}
-
-              {/* Gantt */}
-              <GanttDiagram beregnet={beregnet} />
-            </div>
-          )}
-        </div>
-
-        {/* Teori-kort */}
-        <div className="bento-col-12" style={{ backgroundColor: "var(--color-surface-lowest)", borderRadius: "1.5rem", padding: "1.5rem", boxShadow: "var(--shadow-card)" }}>
-          <h2 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-on-surface)", marginBottom: "1rem", letterSpacing: "-0.01em" }}>Teori: CPM-metoden</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
-            {[
-              { tittel: "Fremoverpassering", formel: "ES = max(EF_forgjengere)\nEF = ES + Varighet", farge: "var(--color-primary)" },
-              { tittel: "Bakoverpassering", formel: "LF = min(LS_etterfølgere)\nLS = LF − Varighet", farge: "var(--color-tertiary)" },
-              { tittel: "Total Float (TF)", formel: "TF = LF − EF = LS − ES\nTF = 0 → Kritisk aktivitet", farge: "#b71c1c" },
-              { tittel: "Kritisk sti", formel: "Lengste vei gjennom nettet\n= minimum prosjektlengde", farge: "#1b5e20" },
-            ].map(({ tittel, formel, farge }) => (
-              <div key={tittel} style={{ padding: "1rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.75rem", borderLeft: `3px solid ${farge}` }}>
-                <p style={{ fontSize: "0.75rem", fontWeight: 700, color: farge, marginBottom: "0.375rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>{tittel}</p>
-                <pre style={{ fontSize: "0.8125rem", fontFamily: "monospace", color: "var(--color-on-surface)", lineHeight: 1.6, margin: 0, whiteSpace: "pre-wrap" }}>{formel}</pre>
-              </div>
-            ))}
+                </tr>
+              </thead>
+              <tbody>
+                {beregnet.map((a) => (
+                  <tr
+                    key={a.id}
+                    onClick={() => setValgtId(a.id === valgtId ? null : a.id)}
+                    style={{
+                      backgroundColor: a.id === valgtId ? "rgba(0,81,71,0.06)" : a.erKritisk ? "rgba(183,28,28,0.04)" : "transparent",
+                      cursor: "pointer",
+                      outline: a.id === valgtId ? "2px solid #005147" : "none",
+                      outlineOffset: "-1px",
+                    }}
+                  >
+                    <td style={{ padding: "0.5rem", textAlign: "center" }}>
+                      <span style={{ fontWeight: 800, fontSize: "0.875rem", color: a.erKritisk ? "#b71c1c" : "#005147" }}>{a.id}</span>
+                    </td>
+                    <td style={{ padding: "0.5rem", fontWeight: 600, color: "#1e293b", maxWidth: "120px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.navn}</td>
+                    <td style={{ padding: "0.5rem", textAlign: "center", color: "#64748b" }}>{a.varighet}d</td>
+                    <td style={{ padding: "0.5rem", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{a.ES}</td>
+                    <td style={{ padding: "0.5rem", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{a.EF}</td>
+                    <td style={{ padding: "0.5rem", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{a.LS}</td>
+                    <td style={{ padding: "0.5rem", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{a.LF}</td>
+                    <td style={{ padding: "0.5rem", textAlign: "center" }}>
+                      <span style={{ fontWeight: 700, color: a.TF === 0 ? "#b71c1c" : "#1b5e20" }}>{a.TF}d</span>
+                    </td>
+                    <td style={{ padding: "0.5rem" }}>
+                      {a.erKritisk && (
+                        <span style={{ fontSize: "0.6rem", fontWeight: 700, padding: "2px 6px", borderRadius: "9999px", backgroundColor: "#ffebee", color: "#b71c1c" }}>KRITISK</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", marginTop: "1rem", borderTop: "1px solid rgba(188,201,198,0.15)", paddingTop: "0.625rem" }}>
-            Critical Path Method · NS-EN ISO 21500:2021 · PMI PMBOK Guide 7th ed.
+          <p style={{ fontSize: "0.7rem", color: "#94a3b8", marginTop: "0.5rem" }}>
+            ES=Earliest Start · EF=Earliest Finish · LS=Latest Start · LF=Latest Finish · TF=Total Float (slakktid)
+            · Klikk en rad for trinnvis beregning
           </p>
-        </div>
-      </div>
 
-      {/* Ansvarsfraskrivelse */}
-      <div style={{ marginTop: "2rem", padding: "1rem 1.25rem", backgroundColor: "var(--color-surface-low)", borderRadius: "0.875rem", borderLeft: "3px solid var(--color-outline-variant)" }}>
-        <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", lineHeight: 1.6 }}>
-          <strong style={{ color: "var(--color-on-surface-variant)" }}>Merk:</strong>{" "}
-          Dette er et pedagogisk verktøy for studenter. Alle kritiske beregninger i reelle prosjekter må kontrolleres mot gjeldende standarder og utføres av ansvarlig prosjekterende.
-        </p>
+          {/* Trinnvis for valgt aktivitet */}
+          {valgtId && (() => {
+            const a = beregnet.find((b) => b.id === valgtId);
+            if (!a) return null;
+            return (
+              <div style={{ marginTop: "1rem", padding: "0.875rem 1rem", backgroundColor: "#f8fafc", borderRadius: "0.625rem", borderLeft: "3px solid #005147" }}>
+                <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#005147", marginBottom: "0.5rem" }}>
+                  Aktivitet {a.id}: {a.navn}
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.5rem", fontSize: "0.75rem" }}>
+                  <div style={{ background: "#fff", padding: "0.5rem 0.625rem", borderRadius: "0.375rem" }}>
+                    <p style={{ color: "#64748b", fontSize: "0.625rem", fontWeight: 700, textTransform: "uppercase" }}>Fremoverpassering</p>
+                    <p style={{ marginTop: "4px", fontFamily: "monospace" }}>ES = {a.ES}</p>
+                    <p style={{ fontFamily: "monospace", fontWeight: 700, color: "#005147" }}>EF = {a.ES} + {a.varighet} = {a.EF}</p>
+                  </div>
+                  <div style={{ background: "#fff", padding: "0.5rem 0.625rem", borderRadius: "0.375rem" }}>
+                    <p style={{ color: "#64748b", fontSize: "0.625rem", fontWeight: 700, textTransform: "uppercase" }}>Bakoverpassering</p>
+                    <p style={{ marginTop: "4px", fontFamily: "monospace" }}>LF = {a.LF}</p>
+                    <p style={{ fontFamily: "monospace", fontWeight: 700, color: "#005147" }}>LS = {a.LF} − {a.varighet} = {a.LS}</p>
+                  </div>
+                  <div style={{ background: "#fff", padding: "0.5rem 0.625rem", borderRadius: "0.375rem" }}>
+                    <p style={{ color: "#64748b", fontSize: "0.625rem", fontWeight: 700, textTransform: "uppercase" }}>Total Float</p>
+                    <p style={{ marginTop: "4px", fontFamily: "monospace" }}>TF = LF − EF = LS − ES</p>
+                    <p style={{ fontFamily: "monospace", fontWeight: 700, color: a.TF === 0 ? "#b71c1c" : "#1b5e20" }}>
+                      TF = {a.LF} − {a.EF} = {a.TF} dager {a.TF === 0 ? "★ Kritisk" : ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* ── SVG Gantt ── */}
+      {beregnet.length > 0 && (
+        <div style={S.card}>
+          <p style={{ ...S.label, marginBottom: "0.5rem" }}>Gantt-diagram (SVG)</p>
+          <SvgGantt beregnet={beregnet} />
+        </div>
+      )}
+
+      {/* ── Vis beregning ── */}
+      <div style={S.card}>
+        <button
+          onClick={() => setShowCalc((v) => !v)}
+          style={{ width: "100%", background: "none", border: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", padding: 0, fontFamily: "Manrope, sans-serif" }}
+        >
+          <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "#005147" }}>Vis beregning</span>
+          <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#005147" }}>
+            {showCalc ? "expand_less" : "expand_more"}
+          </span>
+        </button>
+        {showCalc && (
+          <div style={{ marginTop: "1rem" }}>
+            <p style={{ ...S.label, marginBottom: "0.5rem" }}>Fremoverpassering (Forward Pass)</p>
+            <BlockMath math="ES_i = \max_{j \in \text{pred}(i)} EF_j, \quad EF_i = ES_i + d_i" />
+            <p style={{ ...S.label, marginTop: "1rem", marginBottom: "0.5rem" }}>Bakoverpassering (Backward Pass)</p>
+            <BlockMath math="LF_i = \min_{j \in \text{succ}(i)} LS_j, \quad LS_i = LF_i - d_i" />
+            <p style={{ ...S.label, marginTop: "1rem", marginBottom: "0.5rem" }}>Total Float</p>
+            <BlockMath math="TF_i = LF_i - EF_i = LS_i - ES_i" />
+            <p style={{ fontSize: "0.8125rem", color: "#64748b", marginTop: "0.5rem" }}>
+              Kritisk sti: TF = 0. Prosjektlengde = {prosjektLengde} dager.
+            </p>
+          </div>
+        )}
       </div>
-    </div>
+    </EngineeringLayout>
   );
 }

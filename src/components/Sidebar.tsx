@@ -20,8 +20,8 @@ const GRUPPER = [
     verktøy: [
       { href: "/wbs",           ikon: "device_hub",      label: "WBS – Struktur" },
       { href: "/cpm",           ikon: "timeline",        label: "CPM – Kritisk linje" },
-      { href: "/pert-standard", ikon: "bar_chart",       label: "PERT – Standard" },
-      { href: "/pert-avansert", ikon: "analytics",       label: "PERT – Avansert P1/P99" },
+      { href: "/pert-standard", ikon: "bar_chart",       label: "Trippelanslag Standard" },
+      { href: "/pert-avansert", ikon: "analytics",       label: "Trippelanslag Avansert P1/P99" },
     ],
   },
   {
@@ -38,8 +38,10 @@ const GRUPPER = [
     tittel: "Sikkerhet & Tilstand",
     ikon: "health_and_safety",
     verktøy: [
+      { href: "/ros",           ikon: "analytics",       label: "ROS – Risikoanalyse" },
+      { href: "/bowtie",        ikon: "hub",             label: "Bow Tie – Sløyfemodell" },
       { href: "/sja",           ikon: "shield_check",    label: "SJA – Sikker Jobb Analyse" },
-      { href: "/skaderisiko",   ikon: "warning",         label: "Skaderisiko – NS 5814" },
+      { href: "/skaderisiko",   ikon: "warning",         label: "Risikovurdering – NS 5814" },
       { href: "/eta",           ikon: "lan",             label: "ETA – Hendelsestre" },
       { href: "/tg",            ikon: "assignment",      label: "TG – SINTEF Tilstand" },
     ],
@@ -71,6 +73,9 @@ export default function Sidebar({
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [emnerOpen, setEmnerOpen] = useState(true);
+  const [hmsOpen, setHmsOpen] = useState(() =>
+    typeof window !== "undefined" && (window.location.pathname === "/hms" || window.location.pathname.startsWith("/laer-"))
+  );
 
   // Finn hvilken gruppe er aktiv basert på pathname
   const aktiveGruppe = useMemo(() => {
@@ -211,11 +216,50 @@ export default function Sidebar({
             )}
           </div>
 
-          {/* HMS */}
-          <Link href="/hms" className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield</span>
-            <span style={{ fontSize: "0.8125rem" }}>HMS & Sikkerhet</span>
-          </Link>
+          {/* HMS — ekspanderbar gruppe */}
+          <div>
+            <button
+              onClick={() => setHmsOpen((v) => !v)}
+              style={{
+                width: "100%", display: "flex", alignItems: "center", gap: "0.625rem",
+                padding: "0.5rem 0.75rem", borderRadius: "0.75rem", border: "none",
+                background: (pathname === "/hms" || pathname.startsWith("/laer-")) && !hmsOpen
+                  ? "rgba(0,81,71,0.07)" : "none",
+                cursor: "pointer", fontFamily: "Manrope, sans-serif",
+                color: (pathname === "/hms" || pathname.startsWith("/laer-"))
+                  ? "var(--color-primary)" : "var(--color-on-surface-variant)",
+                transition: "background 120ms",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor =
+                (pathname === "/hms" || pathname.startsWith("/laer-")) && !hmsOpen ? "rgba(0,81,71,0.07)" : "transparent"
+              )}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield</span>
+              <span style={{ fontSize: "0.8125rem", fontWeight: (pathname === "/hms" || pathname.startsWith("/laer-")) ? 700 : 500, flex: 1, textAlign: "left" }}>
+                HMS & Sikkerhet
+              </span>
+              <span className="material-symbols-outlined" style={{ fontSize: "14px", transition: "transform 200ms", transform: hmsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
+                expand_more
+              </span>
+            </button>
+            {hmsOpen && (
+              <div style={{ paddingLeft: "0.875rem", display: "flex", flexDirection: "column", gap: "0.125rem", marginTop: "0.125rem" }}>
+                <Link href="/hms" className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`} style={{ fontSize: "0.8rem" }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>home_health</span>
+                  <span>Teori & Oversikt</span>
+                </Link>
+                <Link href="/laer-ros" className={`nav-link${pathname === "/laer-ros" ? " nav-link-active" : ""}`} style={{ fontSize: "0.8rem" }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>analytics</span>
+                  <span>ROS – Metode</span>
+                </Link>
+                <Link href="/laer-bowtie" className={`nav-link${pathname === "/laer-bowtie" ? " nav-link-active" : ""}`} style={{ fontSize: "0.8rem" }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>hub</span>
+                  <span>Bow Tie – Metode</span>
+                </Link>
+              </div>
+            )}
+          </div>
 
           {/* Oppgavebank */}
           <Link href="/oppgavebank" className={`nav-link${pathname === "/oppgavebank" ? " nav-link-active" : ""}`}>
@@ -305,6 +349,23 @@ export default function Sidebar({
         <p style={{ fontSize: "0.65rem", color: "var(--color-outline)", lineHeight: 1.5 }}>
           ByggNexus v3 &nbsp;·&nbsp; Hamim Ihrari
         </p>
+        <Link
+          href="/om"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "0.3rem",
+            marginTop: "0.4rem",
+            fontSize: "0.65rem",
+            fontWeight: 600,
+            color: pathname === "/om" ? "var(--color-primary)" : "var(--color-outline)",
+            textDecoration: "none",
+            letterSpacing: "0.01em",
+          }}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "12px" }}>info</span>
+          Om ByggNexus
+        </Link>
       </div>
     </aside>
   );

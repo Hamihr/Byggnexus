@@ -1,0 +1,280 @@
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+const TEAL_RGB: [number, number, number] = [0, 81, 71];
+
+export interface PDFTable {
+  title?: string;
+  columns: string[];
+  rows: (string | number)[][];
+  /** jspdf-autotable column styles by index */
+  columnStyles?: Record<number, object>;
+}
+
+export interface PDFKeyResult {
+  label: string;
+  value: string;
+  sub?: string;
+}
+
+export interface PDFConfig {
+  title: string;
+  subtitle?: string;
+  standard?: string;
+  prosjekt?: string;
+  prosjektNr?: string;
+  revisjon?: string;
+  dato?: string;
+  utfortAv?: string;
+  keyResults?: PDFKeyResult[];
+  tables: PDFTable[];
+  orientation?: "portrait" | "landscape";
+}
+
+export function generateStandardPDF(config: PDFConfig): void {
+  const doc = new jsPDF({
+    orientation: config.orientation ?? "landscape",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const HEADER_H = 18;
+
+  const dato = config.dato ?? new Date().toLocaleDateString("nb-NO");
+
+  // ── Teal header ──────────────────────────────────────────────────────────────
+  doc.setFillColor(...TEAL_RGB);
+  doc.rect(0, 0, pageW, HEADER_H, "F");
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.text("ByggNexus", margin, 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text(config.title, margin + 30, 12);
+
+  doc.setFontSize(9);
+  doc.text(dato, pageW - margin, 12, { align: "right" });
+
+  // ── Metadata row ─────────────────────────────────────────────────────────────
+  let y = HEADER_H + 7;
+  doc.setTextColor(50, 50, 50);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+
+  const parts: string[] = [];
+  if (config.prosjekt) parts.push(`Prosjekt: ${config.prosjekt}`);
+  if (config.prosjektNr) parts.push(`Nr: ${config.prosjektNr}`);
+  if (config.revisjon) parts.push(`Rev: ${config.revisjon}`);
+  if (config.utfortAv) parts.push(`Utført av: ${config.utfortAv}`);
+  if (config.standard) parts.push(`Standard: ${config.standard}`);
+  if (parts.length > 0) {
+    doc.text(parts.join("  |  "), margin, y);
+    y += 7;
+  }
+
+  // ── Key results ──────────────────────────────────────────────────────────────
+  if (config.keyResults && config.keyResults.length > 0) {
+    const boxH = 14;
+    const boxW = Math.min(50, (pageW - 2 * margin) / config.keyResults.length);
+    config.keyResults.forEach((kr, i) => {
+      const bx = margin + i * (boxW + 2);
+      doc.setFillColor(240, 248, 246);
+      doc.roundedRect(bx, y, boxW, boxH, 2, 2, "F");
+      doc.setTextColor(...TEAL_RGB);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text(kr.value, bx + 3, y + 9);
+      doc.setTextColor(100, 100, 100);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.5);
+      doc.text(kr.label, bx + 3, y + 13);
+    });
+    y += boxH + 5;
+  }
+
+  // ── Tables ───────────────────────────────────────────────────────────────────
+  for (const table of config.tables) {
+    if (table.title) {
+      doc.setTextColor(...TEAL_RGB);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.text(table.title, margin, y);
+      y += 4;
+    }
+
+    autoTable(doc, {
+      startY: y,
+      head: [table.columns],
+      body: table.rows.map((row) => row.map(String)),
+      margin: { left: margin, right: margin },
+      headStyles: { fillColor: TEAL_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
+      bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: table.columnStyles,
+      didDrawPage: () => {
+        // Footer
+        const pg = (doc as unknown as { internal: { getCurrentPageInfo: () => { pageNumber: number } } })
+          .internal.getCurrentPageInfo().pageNumber;
+        doc.setFontSize(7);
+        doc.setTextColor(160, 160, 160);
+        const footerLeft = [
+          `Side ${pg}`,
+          config.standard,
+          config.prosjektNr ? `Nr: ${config.prosjektNr}` : undefined,
+          config.revisjon ? `Rev: ${config.revisjon}` : undefined,
+        ]
+          .filter(Boolean)
+          .join("  |  ");
+        doc.text(footerLeft, margin, pageH - 5);
+        doc.text("byggnexus.com", pageW - margin, pageH - 5, { align: "right" });
+      },
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    y = (doc as any).lastAutoTable.finalY + 9;
+  }
+
+  const safeName = config.title.replace(/[^a-zA-Z0-9æøåÆØÅ]/g, "_");
+  doc.save(`${safeName}_${dato.replace(/\./g, "-")}.pdf`);
+}
+
+/* ─── Hybrid PDF (diagram + tabell) ────────────────────────────────────────── */
+
+export interface HybridPDFConfig {
+  title: string;
+  prosjekt?: string;
+  dato?: string;
+  standard?: string;
+  orientation?: "portrait" | "landscape";
+  /** Side 1: visuelt element via html2canvas */
+  visualElement?: HTMLElement | SVGSVGElement | null;
+  /** Tabelldata (side 2 hvis visualElement finnes, ellers side 1) */
+  table?: PDFTable & { kritiskeRader?: number[] };
+  keyResults?: PDFKeyResult[];
+  filename: string;
+}
+
+export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<void> {
+  const html2canvas = (await import("html2canvas")).default;
+
+  const orientation = config.orientation ?? "landscape";
+  const doc = new jsPDF({ orientation, unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const HEADER_H = 18;
+
+  const datoDisplay = config.dato
+    ? config.dato.split("-").reverse().join(".")
+    : new Date().toLocaleDateString("nb-NO");
+
+  function drawHeader(title: string) {
+    doc.setFillColor(...TEAL_RGB);
+    doc.rect(0, 0, pageW, HEADER_H, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("ByggNexus", margin, 12);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(title, margin + 30, 12);
+    doc.setFontSize(9);
+    doc.text(datoDisplay, pageW - margin, 12, { align: "right" });
+    if (config.prosjekt) {
+      doc.setTextColor(50, 50, 50);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.text(`Prosjekt: ${config.prosjekt}`, margin, 25);
+    }
+  }
+
+  function drawFooter(pageNum: number) {
+    doc.setFontSize(7);
+    doc.setTextColor(160, 160, 160);
+    doc.text(`Side ${pageNum}`, margin, pageH - 5);
+    if (config.standard) doc.text(config.standard, pageW / 2, pageH - 5, { align: "center" });
+    doc.text("byggnexus.com", pageW - margin, pageH - 5, { align: "right" });
+  }
+
+  // ── Side 1: Visuelt diagram ──────────────────────────────────────────────
+  if (config.visualElement) {
+    drawHeader(config.title);
+    const canvas = await html2canvas(config.visualElement as HTMLElement, {
+      scale: 2,
+      backgroundColor: "#fdfcfb",
+      useCORS: true,
+    });
+    const imgData = canvas.toDataURL("image/png");
+    const contentStartY = config.prosjekt ? 29 : HEADER_H + 4;
+    const availW = pageW - 2 * margin;
+    const availH = pageH - contentStartY - 12;
+    const ratio = canvas.width / canvas.height;
+    let imgW = availW;
+    let imgH = imgW / ratio;
+    if (imgH > availH) { imgH = availH; imgW = imgH * ratio; }
+    doc.addImage(imgData, "PNG", margin, contentStartY, imgW, imgH);
+    drawFooter(1);
+  }
+
+  // ── Side 2 (eller side 1 hvis ingen visuell): Tabell ────────────────────
+  if (config.table) {
+    if (config.visualElement) doc.addPage();
+    drawHeader(config.title + " — Oversikt");
+    const tableStartY = config.prosjekt ? 30 : HEADER_H + 5;
+    let y = tableStartY;
+
+    if (config.keyResults?.length) {
+      const boxH = 14;
+      const boxW = Math.min(50, (pageW - 2 * margin) / config.keyResults.length);
+      config.keyResults.forEach((kr, i) => {
+        const bx = margin + i * (boxW + 2);
+        doc.setFillColor(240, 248, 246);
+        doc.roundedRect(bx, y, boxW, boxH, 2, 2, "F");
+        doc.setTextColor(...TEAL_RGB);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.text(kr.value, bx + 3, y + 9);
+        doc.setTextColor(100, 100, 100);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        doc.text(kr.label, bx + 3, y + 13);
+      });
+      y += boxH + 5;
+    }
+
+    const kritiske = new Set(config.table.kritiskeRader ?? []);
+    const pageOffset = config.visualElement ? 1 : 0;
+
+    autoTable(doc, {
+      startY: y,
+      head: [config.table.columns],
+      body: config.table.rows.map((r) => r.map(String)),
+      margin: { left: margin, right: margin },
+      headStyles: { fillColor: TEAL_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
+      bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: config.table.columnStyles,
+      didDrawCell: (data) => {
+        if (data.section === "body" && kritiske.has(data.row.index)) {
+          doc.setFillColor(254, 226, 226);
+          doc.rect(data.cell.x, data.cell.y, data.cell.width, data.cell.height, "F");
+          doc.setTextColor(185, 28, 28);
+          doc.setFontSize(7.5);
+          const text = String(data.cell.raw ?? "");
+          doc.text(text, data.cell.x + 1.5, data.cell.y + data.cell.height / 2 + 2.5);
+        }
+      },
+      didDrawPage: (data) => {
+        drawFooter(data.pageNumber + pageOffset);
+      },
+    });
+  }
+
+  doc.save(config.filename);
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { BlockMath } from "react-katex";
 import {
   AreaChart,
@@ -46,9 +46,6 @@ function fmtKr(n: number): string {
   return n.toLocaleString("nb-NO", { maximumFractionDigits: 0 });
 }
 
-function fmtKr2(n: number): string {
-  return n.toLocaleString("nb-NO", { maximumFractionDigits: 0 });
-}
 
 function normalPDF(x: number, mu: number, sigma: number): number {
   if (sigma <= 0) return 0;
@@ -206,7 +203,7 @@ function TornadoDiagram({ posts }: { posts: Post[] }) {
           />
           <Bar dataKey="varianse" radius={[0, 4, 4, 0]} isAnimationActive={false}>
             {data.map((_, i) => (
-              <Cell key={i} fill={i === 0 ? "#723521" : "#005147"} fillOpacity={0.8 - i * 0.1} />
+              <Cell key={i} fill={i === 0 ? "#723521" : "#005147"} fillOpacity={Math.max(0.25, 0.8 - i * 0.07)} />
             ))}
             <LabelList
               dataKey="varianse"
@@ -224,16 +221,18 @@ function TornadoDiagram({ posts }: { posts: Post[] }) {
 
 function VisBeregningAccordion({ posts }: { posts: Post[] }) {
   const [open, setOpen] = useState(false);
-  const first = posts[0];
-  if (!first) return null;
 
-  const a = safeNum(first.a);
-  const m = safeNum(first.m);
-  const b = safeNum(first.b);
-  if (a === null || m === null || b === null) return null;
+  const validPosts = posts
+    .map((p, idx) => {
+      const a = safeNum(p.a);
+      const m = safeNum(p.m);
+      const b = safeNum(p.b);
+      if (a === null || m === null || b === null) return null;
+      return { p, idx, a, m, b, E: (a + 4 * m + b) / 6, sigma: (b - a) / 6 };
+    })
+    .filter(Boolean) as { p: Post; idx: number; a: number; m: number; b: number; E: number; sigma: number }[];
 
-  const E = (a + 4 * m + b) / 6;
-  const sigma = (b - a) / 6;
+  if (validPosts.length === 0) return null;
 
   return (
     <div style={{ marginTop: "0.75rem", border: "1px solid rgba(0,81,71,0.15)", borderRadius: "0.625rem", overflow: "hidden" }}>
@@ -246,16 +245,20 @@ function VisBeregningAccordion({ posts }: { posts: Post[] }) {
           fontFamily: "Manrope, sans-serif", fontSize: "0.8125rem", fontWeight: 600, color: "#005147",
         }}
       >
-        Vis beregning (første post)
+        Vis beregning ({validPosts.length} {validPosts.length === 1 ? "post" : "poster"})
         <span style={{ fontWeight: 400, fontSize: "1rem" }}>{open ? "▲" : "▼"}</span>
       </button>
       {open && (
-        <div style={{ padding: "0.875rem 1rem", backgroundColor: "#fdfcfb" }}>
-          <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "#1e293b", marginBottom: "0.5rem" }}>
-            Post: {first.beskrivelse || "Post 1"}
-          </p>
-          <BlockMath math={`E = \\frac{${fmtKr(a)} + 4 \\times ${fmtKr(m)} + ${fmtKr(b)}}{6} = ${fmtKr2(E)} \\text{ kr}`} />
-          <BlockMath math={`\\sigma = \\frac{${fmtKr(b)} - ${fmtKr(a)}}{6} = ${fmtKr2(sigma)} \\text{ kr}`} />
+        <div style={{ padding: "0.875rem 1rem", backgroundColor: "#fdfcfb", display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {validPosts.map(({ p, idx, a, m, b, E, sigma }) => (
+            <div key={p.id} style={{ borderBottom: "1px solid rgba(0,81,71,0.08)", paddingBottom: "0.75rem" }}>
+              <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "#1e293b", marginBottom: "0.4rem" }}>
+                Post {idx + 1}: {p.beskrivelse || `Post ${idx + 1}`}
+              </p>
+              <BlockMath math={`E = \\frac{${fmtKr(a)} + 4 \\times ${fmtKr(m)} + ${fmtKr(b)}}{6} = ${fmtKr(E)} \\text{ kr}`} />
+              <BlockMath math={`\\sigma = \\frac{${fmtKr(b)} - ${fmtKr(a)}}{6} = ${fmtKr(sigma)} \\text{ kr}`} />
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -268,11 +271,36 @@ export default function KalkyleRisiko() {
     if (typeof window !== "undefined") {
       try {
         const saved = localStorage.getItem("kalkyle-risiko-data");
-        if (saved) return JSON.parse(saved) as Post[];
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (
+            Array.isArray(parsed) &&
+            parsed.length > 0 &&
+            parsed.every(
+              (p) =>
+                p && typeof p === "object" &&
+                typeof p.id === "string" &&
+                typeof p.beskrivelse === "string" &&
+                "a" in p && "m" in p && "b" in p
+            )
+          ) {
+            return parsed as Post[];
+          }
+        }
       } catch { /* ignore */ }
     }
     return DEFAULT_POSTS;
   });
+
+  // Mounted guard — prevents Recharts SSR size warnings during static generation
+  const mountedRef = useRef(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      setMounted(true);
+    }
+  }, []);
 
   // Persist to localStorage on change
   useEffect(() => {
@@ -313,6 +341,21 @@ export default function KalkyleRisiko() {
       const E = (a + 4 * m + b) / 6;
       const sigma = (b - a) / 6;
       return { E, sigma };
+    });
+  }, [posts]);
+
+  // Per-rad validering: a ≤ m ≤ b
+  const pertErrors = useMemo(() => {
+    return posts.map((p) => {
+      const a = safeNum(p.a);
+      const m = safeNum(p.m);
+      const b = safeNum(p.b);
+      if (a === null || m === null || b === null) return { aErr: false, mErr: false, bErr: false };
+      return {
+        aErr: a > m,
+        mErr: a > m || m > b,
+        bErr: m > b,
+      };
     });
   }, [posts]);
 
@@ -390,6 +433,9 @@ export default function KalkyleRisiko() {
         {/* Rows */}
         {posts.map((post, idx) => {
           const c = computed[idx];
+          const err = pertErrors[idx];
+          const errStyle = (hasErr: boolean): React.CSSProperties =>
+            hasErr ? { ...inputStyle, border: "1.5px solid #ef4444" } : inputStyle;
           return (
             <div
               key={post.id}
@@ -413,25 +459,25 @@ export default function KalkyleRisiko() {
                 type="number"
                 value={post.a}
                 placeholder="0"
-                min="0"
                 onChange={(e) => updatePost(post.id, "a", e.target.value)}
-                style={inputStyle}
+                style={errStyle(err.aErr)}
+                title={err.aErr ? "Lavt estimat (a) må være ≤ mest sannsynlig (m)" : undefined}
               />
               <input
                 type="number"
                 value={post.m}
                 placeholder="0"
-                min="0"
                 onChange={(e) => updatePost(post.id, "m", e.target.value)}
-                style={inputStyle}
+                style={errStyle(err.mErr)}
+                title={err.mErr ? "Mest sannsynlig (m) må ligge mellom a og b" : undefined}
               />
               <input
                 type="number"
                 value={post.b}
                 placeholder="0"
-                min="0"
                 onChange={(e) => updatePost(post.id, "b", e.target.value)}
-                style={inputStyle}
+                style={errStyle(err.bErr)}
+                title={err.bErr ? "Høyt estimat (b) må være ≥ mest sannsynlig (m)" : undefined}
               />
               <span style={{ fontSize: "0.8125rem", color: "#005147", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
                 {c ? fmtKr(c.E) : "—"}
@@ -511,7 +557,7 @@ export default function KalkyleRisiko() {
       )}
 
       {/* ── Gauss curve ── */}
-      {p50 > 0 && sigTot > 0 && (
+      {mounted && p50 > 0 && sigTot > 0 && (
         <div style={{
           backgroundColor: "white", borderRadius: "0.875rem",
           border: "1px solid rgba(0,81,71,0.1)", padding: "0.875rem 1rem",
@@ -523,7 +569,7 @@ export default function KalkyleRisiko() {
       )}
 
       {/* ── Tornado diagram ── */}
-      {posts.length > 0 && (
+      {mounted && posts.length > 0 && (
         <div style={{
           backgroundColor: "white", borderRadius: "0.875rem",
           border: "1px solid rgba(0,81,71,0.1)", padding: "0.875rem 1rem",

@@ -53,8 +53,8 @@ export default function PERTStandardSide() {
 
   return (
     <EngineeringLayout
-      title="PERT – Standard"
-      subtitle="Tidsestimering med Beta-distribusjon"
+      title="Trippelanslag Standard"
+      subtitle=""
       standard="NS-ISO 21500"
       category="Prosjektstyring"
       categoryHref="/kalkulatorer"

@@ -6,6 +6,7 @@ import EngineeringLayout, {
   GuideFormula,
   GuideExampleButton,
 } from "@/components/layout/EngineeringLayout";
+import { generateStandardPDF } from "@/lib/pdfUtils";
 
 /* ── Types ── */
 interface Layer {
@@ -61,6 +62,18 @@ const TEK17_WALL_EXAMPLE: Omit<Layer, "id">[] = [
   { material: "OSB-plate",  lambda: 0.13,  lambdaOverride: false, thickness: 12  },
   { material: "Annet",      lambda: 0.35,  lambdaOverride: true,  thickness: 3   },
   { material: "Treverk",    lambda: 0.13,  lambdaOverride: false, thickness: 23  },
+];
+
+const TEK17_TAK_EXAMPLE: Omit<Layer, "id">[] = [
+  { material: "Gipsplate",  lambda: 0.25,  lambdaOverride: false, thickness: 13  },
+  { material: "Mineralull", lambda: 0.035, lambdaOverride: false, thickness: 350 },
+  { material: "OSB-plate",  lambda: 0.13,  lambdaOverride: false, thickness: 18  },
+];
+
+const TEK17_GULV_EXAMPLE: Omit<Layer, "id">[] = [
+  { material: "Betong",     lambda: 1.70,  lambdaOverride: false, thickness: 100 },
+  { material: "EPS",        lambda: 0.038, lambdaOverride: false, thickness: 250 },
+  { material: "Betong",     lambda: 1.70,  lambdaOverride: false, thickness: 60  },
 ];
 
 let idCounter = 100;
@@ -143,6 +156,8 @@ export default function UVerdiKalkulator() {
   const [tek17Type, setTek17Type] = useState<"yttervegg" | "tak" | "gulv">("yttervegg");
   const [showCalc, setShowCalc] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  /* Kuldebroer */
+  const [deltaUTb, setDeltaUTb] = useState(0.05); // W/m²K iht. NS-EN ISO 14683 tabell D.5
 
   /* localStorage hydration */
   useEffect(() => {
@@ -175,10 +190,12 @@ export default function UVerdiKalkulator() {
     [rsi, rse, layerR]
   );
   const uValue = useMemo(() => (rTot > 0 ? 1 / rTot : 0), [rTot]);
+  // U_korr = U + ΔU_tb (kuldebroer, NS-EN ISO 14683)
+  const uKorr  = uValue + deltaUTb;
 
   const tek17Limits: Record<string, number> = { yttervegg: 0.18, tak: 0.13, gulv: 0.10 };
   const tek17Limit = tek17Limits[tek17Type];
-  const meetsTek17 = uValue <= tek17Limit;
+  const meetsTek17 = uKorr <= tek17Limit;
 
   /* Layer mutations */
   const updateLayer = useCallback(
@@ -218,23 +235,78 @@ export default function UVerdiKalkulator() {
     setRse(0.04);
     setLayers(TEK17_WALL_EXAMPLE.map(makeLayer));
     setTek17Type("yttervegg");
+    setDeltaUTb(0.05);
   }, []);
 
-  /* SVG cross-section */
+  const loadTak = useCallback(() => {
+    setRsi(0.10);
+    setRse(0.04);
+    setLayers(TEK17_TAK_EXAMPLE.map(makeLayer));
+    setTek17Type("tak");
+    setDeltaUTb(0.05);
+  }, []);
+
+  const loadGulv = useCallback(() => {
+    setRsi(0.17);
+    setRse(0.00);
+    setLayers(TEK17_GULV_EXAMPLE.map(makeLayer));
+    setTek17Type("gulv");
+    setDeltaUTb(0.03);
+  }, []);
+
+  /* PDF */
+  function eksporterPDF() {
+    generateStandardPDF({
+      title: "U-verdi Kalkulator",
+      standard: "NS-EN ISO 6946 / TEK17",
+      keyResults: [
+        { label: "U-verdi", value: `${uValue.toFixed(3)} W/m²K` },
+        { label: "ΔU_tb", value: `${deltaUTb.toFixed(3)} W/m²K` },
+        { label: "U_korrigert", value: `${uKorr.toFixed(3)} W/m²K` },
+        { label: `TEK17 (${tek17Type})`, value: meetsTek17 ? "✓ OK" : `✗ Krav: ≤${tek17Limit}` },
+      ],
+      tables: [
+        {
+          title: "Konstruksjonslag",
+          columns: ["Materiale", "Tykkelse (mm)", "λ (W/mK)", "R (m²K/W)"],
+          rows: layers.map((l, i) => [l.material, l.thickness, l.lambda, layerR[i].toFixed(4)]),
+        },
+        {
+          title: "Sammendrag",
+          columns: ["Parameter", "Verdi"],
+          rows: [
+            ["Rsi (m²K/W)", rsi.toString()],
+            ["Rse (m²K/W)", rse.toString()],
+            ["ΣR lag (m²K/W)", layerR.reduce((a, b) => a + b, 0).toFixed(4)],
+            ["R_tot (m²K/W)", rTot.toFixed(4)],
+            ["U-verdi (W/m²K)", uValue.toFixed(3)],
+            ["ΔU_tb kuldebroer (W/m²K)", deltaUTb.toFixed(3)],
+            ["U_korrigert (W/m²K)", uKorr.toFixed(3)],
+            [`TEK17-krav ${tek17Type} (W/m²K)`, `≤ ${tek17Limit}`],
+            ["TEK17-status", meetsTek17 ? "OK" : "Ikke oppfylt"],
+          ],
+        },
+      ],
+    });
+  }
+
+  /* SVG cross-section — HORISONTAL (venstre=innside → høyre=utside) */
   const totalThickness = layers.reduce((s, l) => s + l.thickness, 0);
-  const svgHeight = 200;
-  const svgWidth = 280;
-  const barWidth = 100;
-  const barX = 20;
+  const SVG_BAR_H  = 80;   // height of bar
+  const SVG_BAR_Y  = 30;   // top of bar
+  const SVG_LABEL_H = 30;  // height for labels below
+  const SVG_H = SVG_BAR_Y + SVG_BAR_H + SVG_LABEL_H + 10;
+  const SVG_W = 500;
 
   const svgLayers = useMemo(() => {
-    let y = 0;
+    let x = 0;
     return layers.map((l, i) => {
-      const h = totalThickness > 0 ? (l.thickness / totalThickness) * svgHeight : 0;
-      const rect = { y, h, color: LAYER_COLORS[i % LAYER_COLORS.length] };
-      y += h;
+      const w = totalThickness > 0 ? (l.thickness / totalThickness) * SVG_W : 0;
+      const rect = { x, w, color: LAYER_COLORS[i % LAYER_COLORS.length] };
+      x += w;
       return { ...l, ...rect };
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers, totalThickness]);
 
   /* Guide panel */
@@ -286,7 +358,9 @@ export default function UVerdiKalkulator() {
         </table>
       </GuideSection>
 
-      <GuideExampleButton onClick={loadExample} label="Last inn TEK17 Yttervegg (0.18)" />
+      <GuideExampleButton onClick={loadExample} label="Last inn TEK17 Yttervegg (≤0.18)" />
+      <GuideExampleButton onClick={loadTak} label="Last inn TEK17 Tak (≤0.13)" />
+      <GuideExampleButton onClick={loadGulv} label="Last inn TEK17 Gulv (≤0.10)" />
     </>
   );
 
@@ -428,19 +502,53 @@ export default function UVerdiKalkulator() {
 
       {/* ── Result box ── */}
       <div style={{ ...S.card, borderLeft: `4px solid ${meetsTek17 ? "#16a34a" : "#dc2626"}` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.875rem", flexWrap: "wrap", gap: "0.5rem" }}>
+          <span style={{ fontSize: "0.6875rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#64748b" }}>Resultater</span>
+          <button
+            onClick={eksporterPDF}
+            style={{
+              padding: "0.3125rem 0.75rem", backgroundColor: "#723521", color: "#fff", border: "none",
+              borderRadius: "0.5rem", fontSize: "0.8125rem", fontWeight: 700, fontFamily: "Manrope, sans-serif",
+              cursor: "pointer", display: "flex", alignItems: "center", gap: "0.375rem",
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>
+            PDF
+          </button>
+        </div>
         <div style={{ display: "flex", gap: "1.5rem", alignItems: "flex-start", flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: "160px" }}>
+          <div style={{ flex: 1, minWidth: "130px" }}>
             <p style={S.label}>R_tot</p>
-            <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#005147", margin: 0 }}>
+            <p style={{ fontSize: "1.25rem", fontWeight: 800, color: "#005147", margin: 0 }}>
               {rTot.toFixed(3)}{" "}
-              <span style={{ fontSize: "0.875rem", fontWeight: 500, color: "#64748b" }}>m²K/W</span>
+              <span style={{ fontSize: "0.8rem", fontWeight: 500, color: "#64748b" }}>m²K/W</span>
             </p>
           </div>
-          <div style={{ flex: 1, minWidth: "160px" }}>
-            <p style={S.label}>U-verdi</p>
-            <p style={{ fontSize: "2rem", fontWeight: 800, color: meetsTek17 ? "#16a34a" : "#dc2626", margin: 0 }}>
+          <div style={{ flex: 1, minWidth: "130px" }}>
+            <p style={S.label}>U-verdi (uten kuldebroer)</p>
+            <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#005147", margin: 0 }}>
               {uValue.toFixed(3)}{" "}
-              <span style={{ fontSize: "0.875rem", fontWeight: 500, color: "#64748b" }}>W/m²K</span>
+              <span style={{ fontSize: "0.8rem", fontWeight: 500, color: "#64748b" }}>W/m²K</span>
+            </p>
+          </div>
+          {/* Kuldebroer */}
+          <div style={{ flex: 1, minWidth: "160px" }}>
+            <p style={S.label}>ΔU_tb kuldebroer (W/m²K)</p>
+            <input
+              type="number" step="0.01" min={0} max={0.5}
+              value={deltaUTb}
+              onChange={(e) => setDeltaUTb(Math.max(0, parseFloat(e.target.value) || 0))}
+              style={{ ...S.input, maxWidth: "120px" }}
+            />
+            <p style={{ fontSize: "0.625rem", color: "#94a3b8", marginTop: "2px" }}>
+              NS-EN ISO 14683: 0.05 (yttervegg), 0.03 (gulv)
+            </p>
+          </div>
+          <div style={{ flex: 1, minWidth: "130px" }}>
+            <p style={S.label}>U_korrigert</p>
+            <p style={{ fontSize: "2rem", fontWeight: 800, color: meetsTek17 ? "#16a34a" : "#dc2626", margin: 0 }}>
+              {uKorr.toFixed(3)}{" "}
+              <span style={{ fontSize: "0.8rem", fontWeight: 500, color: "#64748b" }}>W/m²K</span>
             </p>
           </div>
           <div style={{ flex: 1, minWidth: "200px" }}>
@@ -478,56 +586,88 @@ export default function UVerdiKalkulator() {
         </div>
       </div>
 
-      {/* ── SVG cross-section ── */}
+      {/* ── SVG cross-section (horisontal) ── */}
       <div style={S.card}>
-        <p style={{ ...S.label, marginBottom: "0.875rem" }}>Tverrsnitt (proporsjonal)</p>
+        <p style={{ ...S.label, marginBottom: "0.875rem" }}>Tverrsnitt (innside → utside, proporsjonal)</p>
         {layers.length === 0 || totalThickness === 0 ? (
           <p style={{ color: "#94a3b8", fontSize: "0.8125rem" }}>Legg til lag for å se tverrsnitt.</p>
         ) : (
-          <svg
-            width="100%"
-            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            style={{ display: "block", maxWidth: "320px" }}
-          >
-            {svgLayers.map((l, i) => (
-              <g key={l.id}>
-                <rect
-                  x={barX}
-                  y={l.y}
-                  width={barWidth}
-                  height={Math.max(l.h, 1)}
-                  fill={l.color}
-                  stroke="#e2e8f0"
-                  strokeWidth={0.5}
-                />
-                {l.h > 10 && (
+          <div style={{ overflowX: "auto" }}>
+            <svg
+              width="100%"
+              viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+              style={{ display: "block", minWidth: "320px", maxWidth: "560px" }}
+            >
+              {/* Labels: Innside / Utside */}
+              <text x={4} y={SVG_BAR_Y - 6} fontSize="8" fill="#64748b" fontFamily="Manrope, sans-serif" fontWeight="700">INNSIDE</text>
+              <text x={SVG_W - 4} y={SVG_BAR_Y - 6} fontSize="8" fill="#64748b" fontFamily="Manrope, sans-serif" fontWeight="700" textAnchor="end">UTSIDE</text>
+
+              {/* Layer bars */}
+              {svgLayers.map((l, i) => (
+                <g key={l.id}>
+                  <rect
+                    x={l.x}
+                    y={SVG_BAR_Y}
+                    width={Math.max(l.w, 1)}
+                    height={SVG_BAR_H}
+                    fill={l.color}
+                    stroke="#e2e8f0"
+                    strokeWidth={0.75}
+                  />
+                  {/* Layer label inside bar if wide enough */}
+                  {l.w > 28 && (
+                    <text
+                      x={l.x + l.w / 2}
+                      y={SVG_BAR_Y + SVG_BAR_H / 2 - 5}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize="7.5"
+                      fill="#1e293b"
+                      fontFamily="Manrope, sans-serif"
+                      fontWeight="700"
+                    >
+                      {l.material.length > 10 ? l.material.slice(0, 9) + "…" : l.material}
+                    </text>
+                  )}
+                  {l.w > 22 && (
+                    <text
+                      x={l.x + l.w / 2}
+                      y={SVG_BAR_Y + SVG_BAR_H / 2 + 9}
+                      textAnchor="middle"
+                      fontSize="7"
+                      fill="#64748b"
+                      fontFamily="Manrope, sans-serif"
+                    >
+                      {l.thickness}mm
+                    </text>
+                  )}
+                  {/* Layer number below bar */}
                   <text
-                    x={barX + barWidth + 8}
-                    y={l.y + l.h / 2}
-                    dominantBaseline="middle"
-                    fontSize="9"
-                    fill="#334155"
+                    x={l.x + l.w / 2}
+                    y={SVG_BAR_Y + SVG_BAR_H + 14}
+                    textAnchor="middle"
+                    fontSize="7"
+                    fill="#94a3b8"
                     fontFamily="Manrope, sans-serif"
                   >
-                    {l.material} {l.thickness}mm
+                    {i + 1}
                   </text>
-                )}
-              </g>
-            ))}
-            {svgLayers
-              .filter((l) => l.h <= 10 && l.h > 0)
-              .map((l) => (
-                <line
-                  key={`tick-${l.id}`}
-                  x1={barX + barWidth}
-                  y1={l.y + l.h / 2}
-                  x2={barX + barWidth + 6}
-                  y2={l.y + l.h / 2}
-                  stroke="#94a3b8"
-                  strokeWidth={0.75}
-                />
+                  {/* Vertical divider line */}
+                  {i > 0 && (
+                    <line x1={l.x} y1={SVG_BAR_Y - 4} x2={l.x} y2={SVG_BAR_Y + SVG_BAR_H + 4}
+                      stroke="#b0bec5" strokeWidth={0.75} />
+                  )}
+                </g>
               ))}
-          </svg>
+
+              {/* Outer frame */}
+              <rect x={0} y={SVG_BAR_Y} width={SVG_W} height={SVG_BAR_H}
+                fill="none" stroke="#64748b" strokeWidth={1.5} />
+            </svg>
+            <p style={{ fontSize: "0.7rem", color: "#94a3b8", marginTop: "0.375rem" }}>
+              Tallene under svarer til lagnummer i tabellen over.
+            </p>
+          </div>
         )}
       </div>
 
@@ -575,6 +715,15 @@ export default function UVerdiKalkulator() {
             <BlockMath
               math={`U = \\frac{1}{R_{tot}} = \\frac{1}{${rTot.toFixed(4)}} = ${uValue.toFixed(3)}\\,\\text{W/m}^2\\text{K}`}
             />
+
+            <p style={{ ...S.label, marginTop: "1rem", marginBottom: "0.5rem" }}>Steg 4 — Kuldebrokorreksjon (NS-EN ISO 14683)</p>
+            <BlockMath
+              math={`U_{korr} = U + \\Delta U_{tb} = ${uValue.toFixed(3)} + ${deltaUTb.toFixed(3)} = ${uKorr.toFixed(3)}\\,\\text{W/m}^2\\text{K}`}
+            />
+            <p style={{ fontSize: "0.8125rem", color: "#64748b", marginTop: "0.375rem" }}>
+              ΔU_tb = 0,05 W/m²K er standardverdi for yttervegg med normalt utførelse (tabell D.5).
+              Krav: U_korr ≤ {tek17Limit} W/m²K ({tek17Type}) → {meetsTek17 ? "✓ Oppfylt" : "✗ Ikke oppfylt"}
+            </p>
           </div>
         )}
       </div>

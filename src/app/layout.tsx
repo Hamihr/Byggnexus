@@ -4,8 +4,12 @@ import { CATEGORIES, getAllArticles } from "@/lib/content";
 import AppShell from "@/components/AppShell";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.byggnexus.com"),
   title: "ByggNexus · Læringsportal for Byggfag",
   description: "Interaktiv læringsportal for ENØK, overvannshåndtering, HMS og kostnadsestimering",
+  alternates: {
+    canonical: "/",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

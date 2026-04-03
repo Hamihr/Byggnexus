@@ -14,6 +14,7 @@ import EngineeringLayout, {
   GuideFormula,
   GuideExampleButton,
 } from "@/components/layout/EngineeringLayout";
+import { generateStandardPDF } from "@/lib/pdfUtils";
 
 /* ── Types ── */
 interface Surface {
@@ -167,6 +168,14 @@ function roundUpDiameter(d_mm: number): number {
 }
 
 /* ── Main Component ── */
+/* ── Kirpich Tc ── */
+function kirpichTc(L_m: number, H_m: number): number {
+  // Tc [min] = 0.0195 * L^0.77 * S^-0.385 where S = H/L (dimensionless)
+  if (L_m <= 0 || H_m <= 0) return 0;
+  const S = H_m / L_m;
+  return 0.0195 * Math.pow(L_m, 0.77) * Math.pow(S, -0.385);
+}
+
 export default function OvervannKalkulator() {
   const [prosjekt, setProsjekt] = useState("");
   const [gjentaks, setGjentaks] = useState<number>(10);
@@ -176,6 +185,10 @@ export default function OvervannKalkulator() {
   const [pipeType, setPipeType] = useState("PVC");
   const [showCalc, setShowCalc] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  /* Tc inputs */
+  const [tcL, setTcL] = useState(200);   // lengde nedbørfelt [m]
+  const [tcH, setTcH] = useState(10);    // høydeforskjell [m]
+  const [showTc, setShowTc] = useState(false);
 
   /* localStorage */
   useEffect(() => {
@@ -272,7 +285,44 @@ export default function OvervannKalkulator() {
     setGjentaks(20);
     setKlimafaktor(1.25);
     setSurfaces(PARKING_EXAMPLE.map(makeSurface));
+    setTcL(300); setTcH(8);
   }, []);
+
+  /* Tc */
+  const tcMin  = kirpichTc(tcL, tcH);
+  const tcS    = tcH / tcL;
+
+  /* PDF */
+  function eksporterPDF() {
+    generateStandardPDF({
+      title: "Overvann — Dimensjonering",
+      standard: "SVV V110 / TEK17",
+      prosjekt,
+      keyResults: [
+        { label: "Q total", value: `${qTotal.toFixed(2)} l/s` },
+        { label: "Anbefalt rørdim.", value: `DN ${dStd} mm` },
+        { label: `I (${gjentaks}-år × kf)`, value: `${I_design.toFixed(1)} l/(s·ha)` },
+        { label: "Tc (Kirpich)", value: tcMin > 0 ? `${tcMin.toFixed(1)} min` : "—" },
+      ],
+      tables: [
+        {
+          title: "Nedbørsfelt",
+          columns: ["Flatetype", "C [-]", "Areal (m²)", "Q (l/s)"],
+          rows: surfaceContribs.map((s) => [s.type, s.c.toFixed(3), s.areal, s.q.toFixed(2)]),
+        },
+        {
+          title: "Rørdimensjonering",
+          columns: ["Parameter", "Verdi"],
+          rows: [
+            ["Rørtype", pipeType],
+            ["Ledningsfall S", `${ledningsfall} ‰`],
+            ["Beregnet diameter", `${dCalc.toFixed(1)} mm`],
+            ["Anbefalt DN", `DN ${dStd} mm`],
+          ],
+        },
+      ],
+    });
+  }
 
   /* Pie chart data */
   const pieData = useMemo(
@@ -338,7 +388,23 @@ export default function OvervannKalkulator() {
     >
       {/* ── Project fields ── */}
       <div style={S.card}>
-        <p style={{ ...S.label, marginBottom: "0.75rem" }}>Prosjektinformasjon</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+          <p style={{ ...S.label, margin: 0 }}>Prosjektinformasjon</p>
+          <button
+            onClick={eksporterPDF}
+            style={{
+              ...S.btn,
+              backgroundColor: "#723521",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.375rem",
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>
+            PDF
+          </button>
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
           <div style={{ gridColumn: "1 / -1" }}>
             <label style={S.label}>Prosjektnavn</label>
@@ -569,6 +635,58 @@ export default function OvervannKalkulator() {
       </div>
 
       {/* ── Pie chart ── */}
+      {/* ── Tc Kirpich ── */}
+      <div style={S.card}>
+        <button
+          onClick={() => setShowTc((v) => !v)}
+          style={{ width: "100%", background: "none", border: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", padding: 0, fontFamily: "Manrope, sans-serif" }}
+        >
+          <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "#005147" }}>
+            Konsentrasjonstid T_c (Kirpich)
+          </span>
+          <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#005147" }}>
+            {showTc ? "expand_less" : "expand_more"}
+          </span>
+        </button>
+        {showTc && (
+          <div style={{ marginTop: "1rem" }}>
+            <p style={{ fontSize: "0.8125rem", color: "#64748b", marginBottom: "0.875rem" }}>
+              Kirpich-formelen gir tid [min] fra nedbørens startpunkt til det hydrauliske målepunktet. Brukes til å velge riktig nedbørintensitet i rationell metode.
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
+              <div>
+                <label style={S.label}>Lengde L (m) — nedbørfeltets lengde</label>
+                <input type="number" step={10} min={1} value={tcL}
+                  onChange={(e) => setTcL(parseFloat(e.target.value) || 1)}
+                  style={S.input} />
+              </div>
+              <div>
+                <label style={S.label}>Høydeforskjell H (m)</label>
+                <input type="number" step={0.5} min={0.1} value={tcH}
+                  onChange={(e) => setTcH(parseFloat(e.target.value) || 0.1)}
+                  style={S.input} />
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: "1.5rem", alignItems: "center", flexWrap: "wrap", marginBottom: "1rem" }}>
+              <div>
+                <p style={S.label}>Helning S = H/L</p>
+                <p style={{ fontSize: "1rem", fontWeight: 700, color: "#005147", margin: 0 }}>{tcS.toFixed(4)}</p>
+              </div>
+              <div>
+                <p style={S.label}>T_c (Kirpich)</p>
+                <p style={{ fontSize: "1.75rem", fontWeight: 800, color: "#005147", margin: 0 }}>
+                  {tcMin.toFixed(1)} <span style={{ fontSize: "0.875rem", fontWeight: 500, color: "#64748b" }}>min</span>
+                </p>
+              </div>
+            </div>
+            <BlockMath math={`T_c = 0{,}0195 \\cdot L^{0.77} \\cdot S^{-0.385} = 0{,}0195 \\cdot ${tcL}^{0.77} \\cdot ${tcS.toFixed(4)}^{-0.385} = ${tcMin.toFixed(2)}\\,\\text{min}`} />
+            <p style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "0.5rem" }}>
+              Kilde: Kirpich (1940) · SVV V110 · Enhet: minutter · S = gjennomsnittshelling [-]
+            </p>
+          </div>
+        )}
+      </div>
+
       {pieData.length > 0 && (
         <div style={S.card}>
           <p style={{ ...S.label, marginBottom: "0.875rem" }}>Arealfordeling etter flatetype</p>
