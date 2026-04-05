@@ -644,7 +644,7 @@ export default function LandingPage() {
             >
               {[
                 { icon: "person",  label: "Utviklet av", value: "Hamim Ihrari" },
-                { icon: "build",   label: "Verktøy",     value: "14 moduler" },
+                { icon: "build",   label: "Verktøy",     value: "15 moduler" },
                 { icon: "gavel",   label: "Standard",    value: "NS 5814:2021" },
               ].map(({ icon, label, value }) => (
                 <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
