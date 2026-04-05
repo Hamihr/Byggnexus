@@ -3,34 +3,32 @@ import Link from "next/link";
 import { useState, useMemo } from "react";
 
 const ALLE_VERKTØY = [
+  // HMS & Risikostyring
+  { href: "/ros",           tittel: "ROS-Analyse",        besk: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 — fargekodede risikotall og PDF",  ikon: "analytics",     kategori: "HMS" },
+  { href: "/sja",           tittel: "SJA-Generator",      besk: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport",                ikon: "verified_user", kategori: "HMS" },
+  { href: "/bowtie",        tittel: "Bow Tie-Analyse",    besk: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse", ikon: "hub",          kategori: "HMS" },
+  { href: "/eta",           tittel: "ETA Hendelsestre",   besk: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre",             ikon: "lan",           kategori: "HMS" },
+  { href: "/skaderisiko",   tittel: "Risikovurdering",    besk: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814",                         ikon: "warning",       kategori: "HMS" },
+  { href: "/tg",            tittel: "TG-Bibliotek",       besk: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424",        ikon: "assignment",    kategori: "HMS" },
   // Prosjektstyring
-  { href: "/wbs",            tittel: "WBS",              besk: "Interaktiv Work Breakdown Structure med budsjett-roll-up",    ikon: "device_hub",    kategori: "Prosjekt" },
-  { href: "/cpm",            tittel: "CPM",              besk: "Kritisk linjeanalyse med Total Float og nettverksdiagram",    ikon: "timeline",      kategori: "Prosjekt" },
-  { href: "/pert-standard",  tittel: "Trippelanslag Standard",    besk: "Forventet varighet te = (a + 4m + b) / 6",                 ikon: "bar_chart",     kategori: "Prosjekt" },
-  { href: "/pert-avansert",  tittel: "Trippelanslag Avansert",   besk: "P1/P99 og standardavvik for usikkerhetsstyring i tidsplan",  ikon: "analytics",     kategori: "Prosjekt" },
-  // Økonomi
-  { href: "/evm",            tittel: "EVM Dashboard",    besk: "S-kurve med SPI og CPI — fremdrifts- og kostnadsindeks",      ikon: "area_chart",    kategori: "Økonomi" },
-  { href: "/kalkyle-risiko", tittel: "Kalkyle & Risiko", besk: "Suksessiv kalkulasjon — P50/P85 og Tornado-diagram",          ikon: "calculate",     kategori: "Økonomi" },
-  // Sikkerhet
-  { href: "/ros",            tittel: "ROS-analyse",      besk: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 og ISO 31000 — fargekodede risikotall og PDF",  ikon: "analytics",     kategori: "HMS" },
-  { href: "/bowtie",         tittel: "Bow Tie-analyse",  besk: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse",           ikon: "hub",           kategori: "HMS" },
-  { href: "/sja",            tittel: "SJA-Generator",    besk: "Sikker Jobb Analyse iht. NS 5814 med PDF-eksport",            ikon: "shield_check",  kategori: "HMS" },
-  { href: "/skaderisiko",    tittel: "Risikovurdering",  besk: "Risikoanalyse 5x5-matrise med for/etter-tiltak iht. NS 5814",  ikon: "warning",       kategori: "HMS" },
-  { href: "/eta",            tittel: "ETA Hendelsestre", besk: "Barriere-analyse og kumulativ sviktsannsynlighet",             ikon: "lan",           kategori: "HMS" },
-  { href: "/tg",             tittel: "TG-Bibliotek",     besk: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi",       ikon: "assignment",    kategori: "HMS" },
-  // Teknisk
-  { href: "/u-verdi",        tittel: "U-verdi",          besk: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946", ikon: "layers",        kategori: "Teknisk" },
-  { href: "/lcc",            tittel: "LCC-Kalkulator",   besk: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459", ikon: "savings",       kategori: "Teknisk" },
-  { href: "/overvann",       tittel: "Overvann",         besk: "Rasjonell metode Q = C·I·A·kf + rørdimensjonering",           ikon: "water_drop",    kategori: "Teknisk" },
+  { href: "/wbs",           tittel: "WBS-Kalkulator",         besk: "Interaktiv Work Breakdown Structure med budsjett-roll-up og PDF-eksport",         ikon: "device_hub",    kategori: "Prosjekt" },
+  { href: "/evm",           tittel: "S-kurve: Kum. kostnad",  besk: "EVM Dashboard — S-kurve med SPI og CPI i sanntid (bygger på WBS)",               ikon: "area_chart",    kategori: "Prosjekt" },
+  { href: "/cpm",           tittel: "CPM: Kritisk vei",       besk: "Kritisk linjeanalyse med Total Float og nettverksdiagram",                        ikon: "timeline",      kategori: "Prosjekt" },
+  { href: "/pert-standard", tittel: "PERT: Trippelanslag",    besk: "Forventet varighet te = (a + 4m + b) / 6 etter PERT-metoden",                    ikon: "bar_chart",     kategori: "Prosjekt" },
+  { href: "/pert-avansert", tittel: "PERT Avansert P1/P99",   besk: "P1/P99 og standardavvik for usikkerhetsstyring og Monte Carlo-simulering",        ikon: "analytics",     kategori: "Prosjekt" },
+  { href: "/kalkyle-risiko",tittel: "Kalkyle & Risiko",       besk: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453", ikon: "calculate",     kategori: "Prosjekt" },
+  // Tekniske beregninger (tilgjengelig i hub, ikke i LandingPage-grid)
+  { href: "/u-verdi",       tittel: "U-verdi",            besk: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946",                         ikon: "layers",        kategori: "Teknisk" },
+  { href: "/lcc",           tittel: "LCC-Kalkulator",     besk: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459",          ikon: "savings",       kategori: "Teknisk" },
+  { href: "/overvann",      tittel: "Overvann",           besk: "Rasjonell metode Q = C·I·A·kf + rørdimensjonering og fordrøyningsvolum",               ikon: "water_drop",    kategori: "Teknisk" },
 ] as const;
 
-const KATEGORIER = ["Alle", "Prosjekt", "Økonomi", "HMS", "Teknisk"] as const;
+const KATEGORIER = ["Alle", "HMS", "Prosjekt", "Teknisk"] as const;
 
 const KATEGORI_FARGE: Record<string, { bg: string; text: string }> = {
-  Prosjekt: { bg: "#dbeafe", text: "#1d4ed8" },
-  Økonomi:  { bg: "#fef3c7", text: "#92400e" },
-  HMS:      { bg: "#fee2e2", text: "#991b1b" },
-  Teknisk:  { bg: "#d1fae5", text: "#065f46" },
+  HMS:      { bg: "#ccfbf1", text: "#065f46" },
+  Prosjekt: { bg: "#f1f5f9", text: "#334155" },
+  Teknisk:  { bg: "#fef3c7", text: "#92400e" },
 };
 
 export default function KalkulatorHub() {

@@ -12,53 +12,68 @@ interface Category {
 }
 
 /* ─── Ingeniørverktøy grupper ────────────────────────────────────────── */
-const GRUPPER = [
+
+interface Verktøy {
+  href: string;
+  ikon: string;
+  label: string;
+  subItem?: true;      // vises med ↳ innrykk (S-kurve under WBS)
+  comingSoon?: true;   // ikke-klikkbar, grå
+}
+
+interface Gruppe {
+  id: string;
+  tittel: string;
+  ikon: string;
+  verktøy: Verktøy[];
+}
+
+const GRUPPER: Gruppe[] = [
+  {
+    id: "hms",
+    tittel: "HMS & Risikostyring",
+    ikon: "shield",
+    verktøy: [
+      { href: "/ros",        ikon: "analytics",     label: "ROS – Risikoanalyse" },
+      { href: "/sja",        ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
+      { href: "/bowtie",     ikon: "hub",           label: "Bow Tie – Sløyfemodell" },
+      { href: "/eta",        ikon: "lan",           label: "ETA – Hendelsestre" },
+      { href: "/skaderisiko",ikon: "warning",       label: "Risikovurdering – NS 5814" },
+      { href: "/tg",         ikon: "assignment",    label: "TG – SINTEF Tilstand" },
+      { href: "/sha",        ikon: "gavel",         label: "SHA-Plan",    comingSoon: true },
+      { href: "/ruh",        ikon: "report",        label: "RUH-Skjema",  comingSoon: true },
+    ],
+  },
   {
     id: "prosjekt",
     tittel: "Prosjektstyring",
     ikon: "account_tree",
     verktøy: [
-      { href: "/wbs",           ikon: "device_hub",      label: "WBS – Struktur" },
-      { href: "/cpm",           ikon: "timeline",        label: "CPM – Kritisk linje" },
-      { href: "/pert-standard", ikon: "bar_chart",       label: "Trippelanslag Standard" },
-      { href: "/pert-avansert", ikon: "analytics",       label: "Trippelanslag Avansert P1/P99" },
+      { href: "/wbs",           ikon: "device_hub",     label: "WBS – Struktur" },
+      { href: "/evm",           ikon: "area_chart",     label: "S-kurve: Kumulativ kostnad", subItem: true },
+      { href: "/cpm",           ikon: "timeline",       label: "CPM – Kritisk vei" },
+      { href: "/pert-standard", ikon: "bar_chart",      label: "PERT – Trippelanslag" },
+      { href: "/pert-avansert", ikon: "analytics",      label: "PERT Avansert P1/P99" },
+      { href: "/kalkyle-risiko",ikon: "calculate",      label: "Kalkyle & Risiko" },
+      { href: "/fremdrift",     ikon: "gantt_chart",    label: "Fremdriftsplan", comingSoon: true },
+      { href: "/logistikk",     ikon: "local_shipping", label: "Logistikkanalyse", comingSoon: true },
     ],
   },
   {
-    id: "okonomi",
-    tittel: "Økonomi & Kontroll",
-    ikon: "monitoring",
+    id: "ressurser",
+    tittel: "Ressurser & Dokumentasjon",
+    ikon: "folder_open",
     verktøy: [
-      { href: "/evm",           ikon: "area_chart",      label: "EVM – Dashboard" },
-      { href: "/kalkyle-risiko",ikon: "calculate",       label: "Kalkyle & Risikoavsetn." },
+      { href: "/hms-handbok",   ikon: "menu_book",      label: "HMS-Håndbok",   comingSoon: true },
+      { href: "/kvalitet",      ikon: "fact_check",     label: "Kvalitetsplan", comingSoon: true },
+      { href: "/avvik",         ikon: "report_problem", label: "Avviksmelding", comingSoon: true },
+      { href: "/maler",         ikon: "inventory_2",    label: "Mal-Arkiv",     comingSoon: true },
     ],
   },
-  {
-    id: "sikkerhet",
-    tittel: "Sikkerhet & Tilstand",
-    ikon: "health_and_safety",
-    verktøy: [
-      { href: "/ros",           ikon: "analytics",       label: "ROS – Risikoanalyse" },
-      { href: "/bowtie",        ikon: "hub",             label: "Bow Tie – Sløyfemodell" },
-      { href: "/sja",           ikon: "shield_check",    label: "SJA – Sikker Jobb Analyse" },
-      { href: "/skaderisiko",   ikon: "warning",         label: "Risikovurdering – NS 5814" },
-      { href: "/eta",           ikon: "lan",             label: "ETA – Hendelsestre" },
-      { href: "/tg",            ikon: "assignment",      label: "TG – SINTEF Tilstand" },
-    ],
-  },
-  {
-    id: "teknisk",
-    tittel: "Tekniske Beregninger",
-    ikon: "engineering",
-    verktøy: [
-      { href: "/u-verdi",       ikon: "layers",          label: "U-verdi – Varmetap" },
-      { href: "/overvann",      ikon: "water_drop",      label: "Overvann – Q\u2093\u1d35\u1d39" },
-    ],
-  },
-] as const;
+];
 
 function alleVerktøyHrefs() {
-  return GRUPPER.flatMap((g) => g.verktøy.map((v) => v.href));
+  return GRUPPER.flatMap((g) => g.verktøy.filter((v) => !v.comingSoon).map((v) => v.href));
 }
 
 export default function Sidebar({
@@ -83,7 +98,7 @@ export default function Sidebar({
   }, [pathname]);
 
   const [åpneGrupper, setÅpneGrupper] = useState<Set<string>>(() => {
-    return aktiveGruppe ? new Set([aktiveGruppe]) : new Set(["prosjekt"]);
+    return aktiveGruppe ? new Set([aktiveGruppe]) : new Set(["hms"]);
   });
 
   // Åpne gruppen som inneholder aktiv rute automatisk
@@ -326,6 +341,38 @@ export default function Sidebar({
                   }}>
                     {gruppe.verktøy.map((v) => {
                       const aktiv = pathname === v.href;
+
+                      if (v.comingSoon) {
+                        return (
+                          <div key={v.href} style={{
+                            display: "flex", alignItems: "center", gap: "0.5rem",
+                            padding: "0.35rem 0.75rem", borderRadius: "0.625rem",
+                            opacity: 0.45, cursor: "not-allowed",
+                            ...(v.subItem ? { paddingLeft: "1.625rem" } : {}),
+                          }}>
+                            {v.subItem && (
+                              <span style={{ fontSize: "0.65rem", color: "#94a3b8", lineHeight: 1, flexShrink: 0 }}>↳</span>
+                            )}
+                            <span className="material-symbols-outlined" style={{ fontSize: "13px", color: "#94a3b8" }}>{v.ikon}</span>
+                            <span style={{ fontSize: "0.75rem", color: "#94a3b8", lineHeight: 1.3 }}>{v.label}</span>
+                            <span style={{ marginLeft: "auto", fontSize: "0.55rem", fontWeight: 700, color: "#94a3b8", letterSpacing: "0.04em", textTransform: "uppercase" as const }}>Snart</span>
+                          </div>
+                        );
+                      }
+
+                      if (v.subItem) {
+                        return (
+                          <Link key={v.href} href={v.href}
+                            className={`nav-link${aktiv ? " nav-link-active" : ""}`}
+                            style={{ fontSize: "0.75rem", paddingTop: "0.3rem", paddingBottom: "0.3rem", paddingLeft: "1.625rem" }}
+                          >
+                            <span style={{ fontSize: "0.65rem", color: "#94a3b8", lineHeight: 1, flexShrink: 0 }}>↳</span>
+                            <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>{v.ikon}</span>
+                            <span style={{ fontSize: "0.75rem", lineHeight: 1.3 }}>{v.label}</span>
+                          </Link>
+                        );
+                      }
+
                       return (
                         <Link key={v.href} href={v.href}
                           className={`nav-link${aktiv ? " nav-link-active" : ""}`}

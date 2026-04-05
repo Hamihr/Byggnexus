@@ -34,70 +34,70 @@ interface ToolEntry {
   desc: string;
   href?: string;
   comingSoon?: true;
+  wbsLinked?: true;   // visuell kobling: "Knyttet til WBS"-tag
 }
 
 const TOOL_CATEGORIES = [
   {
-    id: "risiko",
-    label: "Risiko & Sikkerhet",
+    id: "hms",
+    label: "HMS & Risikostyring",
     icon: "shield",
-    // Fargekoding: Teal
     topBorderColor: "#0d9488",
     chipBg: "#ccfbf1",
     chipText: "#065f46",
-    chipLabel: "Risiko",
+    chipLabel: "HMS",
     color: "#d1fae5",
     iconColor: "#005147",
-    desc: "Analyser og dokumenter risiko etter gjeldende standarder.",
+    desc: "Analyser, dokumenter og styr risiko etter NS 5814:2021 og byggherreforskriften.",
     tools: [
-      { icon: "shield",              title: "ROS-Analyse",      desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
-      { icon: "account_tree",        title: "Bow Tie-Analyse",  desc: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse.", href: "/bowtie" },
-      { icon: "share",               title: "ETA Hendelsestre", desc: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre.", href: "/eta" },
-      { icon: "verified_user",       title: "SJA-Generator",   desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
-      { icon: "warning",             title: "Skaderisiko",      desc: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814.", href: "/skaderisiko" },
-      { icon: "home_repair_service", title: "TG-Bibliotek",    desc: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424.", href: "/tg" },
+      { icon: "analytics",       title: "ROS-Analyse",      desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
+      { icon: "verified_user",   title: "SJA-Generator",    desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
+      { icon: "hub",             title: "Bow Tie-Analyse",  desc: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse.", href: "/bowtie" },
+      { icon: "lan",             title: "ETA Hendelsestre", desc: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre.", href: "/eta" },
+      { icon: "warning",         title: "Skaderisiko",      desc: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814.", href: "/skaderisiko" },
+      { icon: "assignment",      title: "TG-Bibliotek",     desc: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424.", href: "/tg" },
+      { icon: "gavel",           title: "SHA-Plan",         desc: "Sikkerhet-, Helse- og Arbeidsmiljøplan iht. byggherreforskriften §7 med dokumentasjon.", comingSoon: true },
+      { icon: "report",          title: "RUH-Skjema",       desc: "Registrering av Uønskede Hendelser — digital rapportering med statistikk og oppfølging.", comingSoon: true },
     ] as ToolEntry[],
   },
   {
-    id: "planlegging",
-    label: "Økonomi & Planlegging",
-    icon: "timeline",
-    // Fargekoding: Slate
+    id: "prosjekt",
+    label: "Prosjektstyring",
+    icon: "account_tree",
     topBorderColor: "#64748b",
     chipBg: "#f1f5f9",
     chipText: "#334155",
-    chipLabel: "Planlegging",
-    color: "#e0f2fe",
-    iconColor: "#0369a1",
-    desc: "Strukturer prosjekter og styr fremdrift med presise metoder.",
+    chipLabel: "Prosjekt",
+    color: "#e2e8f0",
+    iconColor: "#475569",
+    desc: "Strukturer, planlegg og kontroller prosjekter fra WBS til S-kurve.",
     tools: [
-      { icon: "table_chart",  title: "WBS-Modul",             desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
-      { icon: "route",        title: "CPM-Analyse",           desc: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan.", href: "/cpm" },
-      { icon: "bar_chart",    title: "Trippelanslag Standard", desc: "Forventet varighet te = (a + 4m + b) / 6 etter PERT-metoden.", href: "/pert-standard" },
-      { icon: "analytics",    title: "Trippelanslag Avansert", desc: "P1/P99 og standardavvik for usikkerhetsstyring og Monte Carlo-simulering.", href: "/pert-avansert" },
-      { icon: "show_chart",   title: "EVM Dashboard",         desc: "S-kurve med SPI og CPI — fremdrifts- og kostnadsindeks i sanntid.", href: "/evm" },
-      { icon: "gantt_chart",  title: "Fremdriftsplan",        desc: "Visuell Gantt-basert fremdriftsplan med milepæler og kritisk linje.", comingSoon: true },
-      { icon: "account_balance_wallet", title: "Budsjett-modul", desc: "Komplett budsjettmall med automatisk avviksberegning og prognoser.", comingSoon: true },
+      { icon: "device_hub",     title: "WBS-Kalkulator",          desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
+      { icon: "area_chart",     title: "S-kurve: Kumulativ kostnad", desc: "EVM Dashboard — S-kurve med SPI og CPI for fremdrifts- og kostnadsindeks i sanntid.", href: "/evm", wbsLinked: true },
+      { icon: "timeline",       title: "CPM: Kritisk vei",         desc: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan.", href: "/cpm" },
+      { icon: "bar_chart",      title: "PERT: Trippelanslag",       desc: "Forventet varighet te = (a + 4m + b) / 6 med P1/P99 og Monte Carlo-simulering.", href: "/pert-standard" },
+      { icon: "analytics",      title: "PERT Avansert P1/P99",     desc: "Avansert usikkerhetsstyring med standardavvik, skjevhet og Monte Carlo-analyse.", href: "/pert-avansert" },
+      { icon: "calculate",      title: "Kalkyle & Risiko",          desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
+      { icon: "gantt_chart",    title: "Fremdriftsplan",            desc: "Visuell Gantt-basert fremdriftsplan med milepæler og kritisk linje.", comingSoon: true },
+      { icon: "local_shipping", title: "Logistikkanalyse",          desc: "Analyse av flyt og logistikk på byggeplass med kapasitetsberegning.", comingSoon: true },
     ] as ToolEntry[],
   },
   {
-    id: "teknisk",
-    label: "Teknisk & HMS",
-    icon: "calculate",
-    // Fargekoding: Amber
+    id: "ressurser",
+    label: "Ressurser & Dokumentasjon",
+    icon: "folder_open",
     topBorderColor: "#d97706",
     chipBg: "#fef3c7",
     chipText: "#92400e",
-    chipLabel: "Teknisk",
+    chipLabel: "Ressurser",
     color: "#fef3c7",
     iconColor: "#b45309",
-    desc: "Faglige beregningsmodeller for tekniske og HMS-faglige disipliner.",
+    desc: "Ferdige maler, håndbøker og dokumentasjonssystemer for prosjektet.",
     tools: [
-      { icon: "calculate",    title: "Kalkyle & Risiko",   desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
-      { icon: "thermostat",   title: "U-verdi Kalkulator", desc: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946 med TEK17-sjekk.", href: "/u-verdi" },
-      { icon: "savings",      title: "LCC-Kalkulator",     desc: "Livssykluskostnad — nåverdi, annuitetsfaktor og netto lønnsomhet iht. NS-EN 15459.", href: "/lcc" },
-      { icon: "water_drop",   title: "Overvann & LOH",     desc: "Rasjonell metode Q = C·I·A·kf med rørdimensjonering og fordrøyningsvolum.", href: "/overvann" },
-      { icon: "folder_open",  title: "HMS-håndbok",        desc: "Automatisk generering av komplett HMS-håndbok etter byggherreforskriften.", comingSoon: true },
+      { icon: "menu_book",       title: "HMS-Håndbok",     desc: "Automatisk generering av komplett HMS-håndbok etter byggherreforskriften.", comingSoon: true },
+      { icon: "fact_check",      title: "Kvalitetsplan",   desc: "Prosjektspesifikk kvalitetsplan med sjekklister og avvikslogg iht. ISO 9001.", comingSoon: true },
+      { icon: "report_problem",  title: "Avviksmelding",   desc: "Digital avvikshåndtering med klassifisering, tiltak og lukking.", comingSoon: true },
+      { icon: "inventory_2",     title: "Mal-Arkiv",       desc: "Samling av norske standardmaler for kontrakter, møtereferat og rapporter.", comingSoon: true },
     ] as ToolEntry[],
   },
 ];
@@ -450,9 +450,9 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.13, delayChildren: 0.05 } } }}
           >
             {[
-              { label: "Risiko & Sikkerhet",    icon: "shield",    bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "6 verktøy" },
-              { label: "Økonomi & Planlegging", icon: "timeline",  bg: "#f1f5f9", color: "#334155", border: "#94a3b8", count: "7 verktøy" },
-              { label: "Teknisk & HMS",          icon: "calculate", bg: "#fef3c7", color: "#92400e", border: "#fcd34d", count: "4 verktøy" },
+              { label: "HMS & Risikostyring",       icon: "shield",       bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "8 verktøy" },
+              { label: "Prosjektstyring",            icon: "account_tree", bg: "#f1f5f9", color: "#334155", border: "#94a3b8", count: "8 verktøy" },
+              { label: "Ressurser & Dokumentasjon", icon: "folder_open",  bg: "#fef3c7", color: "#92400e", border: "#fcd34d", count: "4 maler" },
             ].map(({ label, icon, bg, color, border, count }) => (
               <motion.div
                 key={label}
@@ -539,10 +539,10 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
-              14 verktøy. 3 disipliner.
+              Spesialisert innen HMS, Prosjektstyring og Dokumentasjon.
             </motion.h2>
             <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
-              Alle verktøy er bygget på gjeldende standarder og beregner korrekt — ingen innlogging, ingen ventetid.
+              Alle verktøy er bygget på gjeldende standarder — ingen innlogging, ingen ventetid.
             </motion.p>
           </motion.div>
 
@@ -587,9 +587,22 @@ export default function LandingPage() {
                           whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,81,71,0.09), 0 4px 16px rgba(0,81,71,0.05)" }}
                           transition={{ duration: 0.18 }}
                         >
-                          {/* Kategori-chip */}
-                          <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem", background: cat.chipBg, color: cat.chipText, fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", letterSpacing: "0.05em", textTransform: "uppercase" as const }}>
-                            {cat.chipLabel}
+                          {/* Kategori-chip + evt. WBS-tag */}
+                          <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.3rem" }}>
+                            <span style={{ background: cat.chipBg, color: cat.chipText, fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", letterSpacing: "0.05em", textTransform: "uppercase" as const }}>
+                              {cat.chipLabel}
+                            </span>
+                            {tool.wbsLinked && (
+                              <motion.span
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ delay: 0.2, duration: 0.35 }}
+                                style={{ display: "inline-flex", alignItems: "center", gap: "0.2rem", background: "#f1f5f9", border: "1px solid #cbd5e1", color: "#475569", fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.45rem", borderRadius: "0.375rem", letterSpacing: "0.04em", textTransform: "uppercase" as const, whiteSpace: "nowrap" as const }}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: "10px" }}>link</span>
+                                Knyttet til WBS
+                              </motion.span>
+                            )}
                           </div>
                           <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem" }}>
                             <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
