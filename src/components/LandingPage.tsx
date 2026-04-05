@@ -39,8 +39,8 @@ interface ToolEntry {
 
 const TOOL_CATEGORIES = [
   {
-    id: "hms",
-    label: "HMS & Risikostyring",
+    id: "hms-risiko-kost",
+    label: "HMS, Risiko & Kostnadsstyring",
     icon: "shield",
     topBorderColor: "#0d9488",
     chipBg: "#ccfbf1",
@@ -48,56 +48,22 @@ const TOOL_CATEGORIES = [
     chipLabel: "HMS",
     color: "#d1fae5",
     iconColor: "#005147",
-    desc: "Analyser, dokumenter og styr risiko etter NS 5814:2021 og byggherreforskriften.",
+    desc: "Fullstendig verktøysett for risikostyring, HMS-analyse og kostnadsstyring etter NS 5814:2021.",
     tools: [
-      { icon: "analytics",       title: "ROS-Analyse",      desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
-      { icon: "verified_user",   title: "SJA-Generator",    desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
-      { icon: "hub",             title: "Bow Tie-Analyse",  desc: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse.", href: "/bowtie" },
-      { icon: "lan",             title: "ETA Hendelsestre", desc: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre.", href: "/eta" },
-      { icon: "warning",         title: "Skaderisiko",      desc: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814.", href: "/skaderisiko" },
-      { icon: "assignment",      title: "TG-Bibliotek",     desc: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424.", href: "/tg" },
-      { icon: "gavel",           title: "SHA-Plan",         desc: "Sikkerhet-, Helse- og Arbeidsmiljøplan iht. byggherreforskriften §7 med dokumentasjon.", comingSoon: true },
-      { icon: "report",          title: "RUH-Skjema",       desc: "Registrering av Uønskede Hendelser — digital rapportering med statistikk og oppfølging.", comingSoon: true },
-    ] as ToolEntry[],
-  },
-  {
-    id: "prosjekt",
-    label: "Prosjektstyring",
-    icon: "account_tree",
-    topBorderColor: "#64748b",
-    chipBg: "#f1f5f9",
-    chipText: "#334155",
-    chipLabel: "Prosjekt",
-    color: "#e2e8f0",
-    iconColor: "#475569",
-    desc: "Strukturer, planlegg og kontroller prosjekter fra WBS til S-kurve.",
-    tools: [
-      { icon: "device_hub",     title: "WBS-Kalkulator",          desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
-      { icon: "area_chart",     title: "S-kurve: Kumulativ kostnad", desc: "EVM Dashboard — S-kurve med SPI og CPI for fremdrifts- og kostnadsindeks i sanntid.", href: "/evm", wbsLinked: true },
-      { icon: "timeline",       title: "CPM: Kritisk vei",         desc: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan.", href: "/cpm" },
-      { icon: "bar_chart",      title: "PERT: Trippelanslag",       desc: "Forventet varighet te = (a + 4m + b) / 6 med P1/P99 og Monte Carlo-simulering.", href: "/pert-standard" },
-      { icon: "analytics",      title: "PERT Avansert P1/P99",     desc: "Avansert usikkerhetsstyring med standardavvik, skjevhet og Monte Carlo-analyse.", href: "/pert-avansert" },
-      { icon: "calculate",      title: "Kalkyle & Risiko",          desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
-      { icon: "gantt_chart",    title: "Fremdriftsplan",            desc: "Visuell Gantt-basert fremdriftsplan med milepæler og kritisk linje.", comingSoon: true },
-      { icon: "local_shipping", title: "Logistikkanalyse",          desc: "Analyse av flyt og logistikk på byggeplass med kapasitetsberegning.", comingSoon: true },
-    ] as ToolEntry[],
-  },
-  {
-    id: "ressurser",
-    label: "Ressurser & Dokumentasjon",
-    icon: "folder_open",
-    topBorderColor: "#d97706",
-    chipBg: "#fef3c7",
-    chipText: "#92400e",
-    chipLabel: "Ressurser",
-    color: "#fef3c7",
-    iconColor: "#b45309",
-    desc: "Ferdige maler, håndbøker og dokumentasjonssystemer for prosjektet.",
-    tools: [
-      { icon: "menu_book",       title: "HMS-Håndbok",     desc: "Automatisk generering av komplett HMS-håndbok etter byggherreforskriften.", comingSoon: true },
-      { icon: "fact_check",      title: "Kvalitetsplan",   desc: "Prosjektspesifikk kvalitetsplan med sjekklister og avvikslogg iht. ISO 9001.", comingSoon: true },
-      { icon: "report_problem",  title: "Avviksmelding",   desc: "Digital avvikshåndtering med klassifisering, tiltak og lukking.", comingSoon: true },
-      { icon: "inventory_2",     title: "Mal-Arkiv",       desc: "Samling av norske standardmaler for kontrakter, møtereferat og rapporter.", comingSoon: true },
+      // ── HMS & Sikkerhet ──────────────────────────────────────────────────
+      { icon: "analytics",     title: "ROS-Analyse",                desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
+      { icon: "verified_user", title: "SJA-Generator",             desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
+      { icon: "hub",           title: "Bow Tie-Analyse",           desc: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse.", href: "/bowtie" },
+      { icon: "lan",           title: "ETA Hendelsestre",          desc: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre.", href: "/eta" },
+      { icon: "warning",       title: "Skaderisiko",               desc: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814.", href: "/skaderisiko" },
+      { icon: "assignment",    title: "TG-Bibliotek",              desc: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424.", href: "/tg" },
+      // ── Styring & Kostnad ────────────────────────────────────────────────
+      { icon: "device_hub",   title: "WBS-Kalkulator",             desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
+      { icon: "area_chart",   title: "S-kurve: Kumulativ kostnad", desc: "EVM Dashboard — S-kurve med SPI og CPI for fremdrifts- og kostnadsindeks i sanntid.", href: "/evm", wbsLinked: true },
+      { icon: "bar_chart",    title: "Trippelanslag Standard",     desc: "Forventet varighet te = (a + 4m + b) / 6 — PERT-metoden for usikkerhetsstyring.", href: "/pert-standard" },
+      { icon: "query_stats",  title: "Trippelanslag Avansert",     desc: "P1/P99, standardavvik og Monte Carlo-simulering for avansert usikkerhetsanalyse.", href: "/pert-avansert" },
+      { icon: "timeline",     title: "CPM: Kritisk vei",           desc: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan.", href: "/cpm" },
+      { icon: "calculate",    title: "Kalkyle & Risiko",           desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
     ] as ToolEntry[],
   },
 ];
@@ -446,9 +412,8 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.13, delayChildren: 0.05 } } }}
           >
             {[
-              { label: "HMS & Risikostyring",       icon: "shield",       bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "8 verktøy" },
-              { label: "Prosjektstyring",            icon: "account_tree", bg: "#f1f5f9", color: "#334155", border: "#94a3b8", count: "8 verktøy" },
-              { label: "Ressurser & Dokumentasjon", icon: "folder_open",  bg: "#fef3c7", color: "#92400e", border: "#fcd34d", count: "4 maler" },
+              { label: "HMS & Sikkerhet",   icon: "shield",       bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "6 verktøy" },
+              { label: "Styring & Kostnad", icon: "account_tree", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "6 verktøy" },
             ].map(({ label, icon, bg, color, border, count }) => (
               <motion.div
                 key={label}
@@ -535,7 +500,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
-              Spesialisert innen HMS, Prosjektstyring og Dokumentasjon.
+              12 verktøy. HMS, Risiko & Kostnadsstyring.
             </motion.h2>
             <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
               Alle verktøy er bygget på gjeldende standarder — ingen innlogging, ingen ventetid.
