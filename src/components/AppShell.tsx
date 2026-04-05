@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import type { Article } from "@/lib/content";
 
@@ -18,6 +19,8 @@ interface Props {
 }
 
 export default function AppShell({ children, categories, articles }: Props) {
+  const pathname = usePathname();
+  const isLanding = pathname === "/";
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Lås body-scroll mens mobilmenyen er åpen
@@ -33,6 +36,11 @@ export default function AppShell({ children, categories, articles }: Props) {
   }, [sidebarOpen]);
 
   const close = () => setSidebarOpen(false);
+
+  // Landing page: render uten sidebar og navigasjon
+  if (isLanding) {
+    return <>{children}</>;
+  }
 
   return (
     <>

@@ -410,6 +410,31 @@
   }
 }
 
+/* ── Landing page layout ── */
+.landing-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: 3rem;
+}
+
+.landing-hero-right {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .landing-hero-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .landing-hero-right {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 5rem;
+    padding-left: 2rem;
+  }
+}
+
 @media print {
   /* Hide sidebar, nav, and print button itself */
   aside,
