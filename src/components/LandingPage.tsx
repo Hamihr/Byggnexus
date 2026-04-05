@@ -95,6 +95,7 @@ const TOOL_CATEGORIES = [
     tools: [
       { icon: "calculate",    title: "Kalkyle & Risiko",   desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
       { icon: "thermostat",   title: "U-verdi Kalkulator", desc: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946 med TEK17-sjekk.", href: "/u-verdi" },
+      { icon: "savings",      title: "LCC-Kalkulator",     desc: "Livssykluskostnad — nåverdi, annuitetsfaktor og netto lønnsomhet iht. NS-EN 15459.", href: "/lcc" },
       { icon: "water_drop",   title: "Overvann & LOH",     desc: "Rasjonell metode Q = C·I·A·kf med rørdimensjonering og fordrøyningsvolum.", href: "/overvann" },
       { icon: "folder_open",  title: "HMS-håndbok",        desc: "Automatisk generering av komplett HMS-håndbok etter byggherreforskriften.", comingSoon: true },
     ] as ToolEntry[],

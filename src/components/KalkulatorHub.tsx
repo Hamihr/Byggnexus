@@ -20,6 +20,7 @@ const ALLE_VERKTØY = [
   { href: "/tg",             tittel: "TG-Bibliotek",     besk: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi",       ikon: "assignment",    kategori: "HMS" },
   // Teknisk
   { href: "/u-verdi",        tittel: "U-verdi",          besk: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946", ikon: "layers",        kategori: "Teknisk" },
+  { href: "/lcc",            tittel: "LCC-Kalkulator",   besk: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459", ikon: "savings",       kategori: "Teknisk" },
   { href: "/overvann",       tittel: "Overvann",         besk: "Rasjonell metode Q = C·I·A·kf + rørdimensjonering",           ikon: "water_drop",    kategori: "Teknisk" },
 ] as const;
 
