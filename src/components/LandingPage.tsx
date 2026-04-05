@@ -4,10 +4,12 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, type Variants } from "framer-motion";
 
-// ── Typer ─────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// KONSTANTER
+// ─────────────────────────────────────────────────────────────────────────────
+
 type RiskLevel = "green" | "yellow" | "red";
 
-// ── NS 5814 risikomatrise (K5 øverst, S1 til venstre) ────────────────────────
 const MATRIX_ROWS: RiskLevel[][] = [
   ["yellow", "yellow", "red",    "red",    "red"   ], // K5
   ["green",  "yellow", "yellow", "red",    "red"   ], // K4
@@ -22,77 +24,113 @@ const RISK_STYLE: Record<RiskLevel, { bg: string; border: string }> = {
   red:    { bg: "#fee2e2", border: "#f87171" },
 };
 
-// ── Verktøy-data ──────────────────────────────────────────────────────────────
-const TOOLS = [
+// ── Verktøy-kategorier ────────────────────────────────────────────────────────
+
+const TOOL_CATEGORIES = [
   {
+    id: "risiko",
+    label: "Risiko & Sikkerhet",
     icon: "shield",
-    title: "ROS-Analyse",
-    desc: "Risikovurdering etter NS 5814 med visuelle varmekart.",
-    href: "/ros",
     color: "#d1fae5",
+    iconColor: "#005147",
+    desc: "Analyser og dokumenter risiko etter gjeldende standarder.",
+    tools: [
+      { icon: "shield",          title: "ROS-Analyse",      desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
+      { icon: "account_tree",    title: "Bow Tie-Analyse",  desc: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse.", href: "/bowtie" },
+      { icon: "share",           title: "ETA Hendelsestre", desc: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre.", href: "/eta" },
+      { icon: "verified_user",   title: "SJA-Generator",   desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
+      { icon: "warning",         title: "Skaderisiko",      desc: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814.", href: "/skaderisiko" },
+      { icon: "home_repair_service", title: "TG-Bibliotek", desc: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424.", href: "/tg" },
+    ],
   },
   {
-    icon: "account_tree",
-    title: "Bow Tie",
-    desc: "Barriereanalyse og visualisering av kritiske hendelsesforløp.",
-    href: "/bowtie",
+    id: "planlegging",
+    label: "Planlegging & Prosjekt",
+    icon: "timeline",
     color: "#e0f2fe",
+    iconColor: "#0369a1",
+    desc: "Strukturer prosjekter og styr fremdrift med presise metoder.",
+    tools: [
+      { icon: "table_chart",  title: "WBS-Modul",             desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
+      { icon: "route",        title: "CPM-Analyse",           desc: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan.", href: "/cpm" },
+      { icon: "bar_chart",    title: "Trippelanslag Standard", desc: "Forventet varighet te = (a + 4m + b) / 6 etter PERT-metoden.", href: "/pert-standard" },
+      { icon: "analytics",    title: "Trippelanslag Avansert", desc: "P1/P99 og standardavvik for usikkerhetsstyring og Monte Carlo-simulering.", href: "/pert-avansert" },
+      { icon: "show_chart",   title: "EVM Dashboard",         desc: "S-kurve med SPI og CPI — fremdrifts- og kostnadsindeks i sanntid.", href: "/evm" },
+    ],
   },
   {
-    icon: "share",
-    title: "ETA-Kalkulator",
-    desc: "Hendelsestre for presis sannsynlighetsberegning.",
-    href: "/eta",
-    color: "#ede9fe",
-  },
-  {
-    icon: "table_chart",
-    title: "WBS-Modul",
-    desc: "Hierarkisk prosjektstyring med automatisk budsjett-rollup.",
-    href: "/wbs",
+    id: "teknisk",
+    label: "Tekniske Kalkulatorer",
+    icon: "calculate",
     color: "#fef3c7",
-  },
-  {
-    icon: "construction",
-    title: "SHA-plan",
-    desc: "Automatisk generering av lovpålagt sikkerhetsplan.",
-    href: "/hms",
-    color: "#fee2e2",
-  },
-  {
-    icon: "verified_user",
-    title: "SJA",
-    desc: "Praktisk verktøy for Sikker Jobb Analyse ute i felt.",
-    href: "/sja",
-    color: "#fce7f3",
+    iconColor: "#b45309",
+    desc: "Faglige beregningsmodeller for tekniske disipliner.",
+    tools: [
+      { icon: "calculate",    title: "Kalkyle & Risiko",  desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
+      { icon: "thermostat",   title: "U-verdi Kalkulator", desc: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946 med TEK17-sjekk.", href: "/u-verdi" },
+      { icon: "water_drop",   title: "Overvann & LOH",    desc: "Rasjonell metode Q = C·I·A·kf med rørdimensjonering og fordrøyningsvolum.", href: "/overvann" },
+    ],
   },
 ];
 
-const FEATURES = [
+// ── Læringsmoduler ────────────────────────────────────────────────────────────
+
+const LEARNING_MODULES = [
   {
-    icon: "picture_as_pdf",
-    title: "Profesjonell PDF-eksport",
-    desc: "Generer rapporter klare for dokumentasjon og innlevering.",
+    id: "enok",
+    label: "ENØK & Bygningsfysikk",
+    icon: "energy_savings_leaf",
+    color: "#dcfce7",
+    iconColor: "#15803d",
+    articles: 9,
+    topics: ["U-verdier og klimaskall", "NS3031 og TEK17", "Graddagstall og energiberegning", "Kuldebroer og LCC"],
+    href: "/kategori/enok",
   },
   {
-    icon: "lock",
-    title: "Lokal databehandling",
-    desc: "All informasjon lagres lokalt i din nettleser – ingen server.",
+    id: "loh",
+    label: "Lokal Overvannshåndtering",
+    icon: "water",
+    color: "#e0f2fe",
+    iconColor: "#0369a1",
+    articles: 7,
+    topics: ["Den rasjonelle formel", "Tre-trinns strategi", "Fordrøyning og magasinering", "IVF-kurver og NEVINA"],
+    href: "/kategori/loh",
   },
   {
-    icon: "school",
-    title: "Faglig fundament",
-    desc: "Utviklet i tråd med pensum og gjeldende bransjestandarder.",
+    id: "hms",
+    label: "HMS & Risikostyring",
+    icon: "health_and_safety",
+    color: "#fee2e2",
+    iconColor: "#b91c1c",
+    articles: 2,
+    topics: ["Risikobegrepet og matrisen", "NS 5814 og NS 5815", "Risikovurdering nivåer"],
+    href: "/kategori/hms",
+  },
+  {
+    id: "kost",
+    label: "Kostnadsestimering",
+    icon: "payments",
+    color: "#fef9c3",
+    iconColor: "#a16207",
+    articles: 3,
+    topics: ["Trippelanslag og forventningsverdi", "Risikoavsetning og budsjett", "WBS og dynamisk Excel"],
+    href: "/kategori/kost",
   },
 ];
+
+// ── Statistikk-banner ─────────────────────────────────────────────────────────
 
 const STATS = [
-  { num: "6",       label: "Fagverktøy" },
-  { num: "NS 5814", label: "Gjeldende standard" },
-  { num: "100%",    label: "Lokalt i nettleser" },
+  { num: "14", label: "Fagverktøy", icon: "build" },
+  { num: "22", label: "Læringsartikler", icon: "menu_book" },
+  { num: "4",  label: "Fagkategorier", icon: "category" },
+  { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
 ];
 
-// ── Framer Motion variants ────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// FRAMER MOTION VARIANTS
+// ─────────────────────────────────────────────────────────────────────────────
+
 const fadeUp: Variants = {
   hidden:  { opacity: 0, y: 28 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: "easeOut" as const } },
@@ -100,84 +138,57 @@ const fadeUp: Variants = {
 
 const stagger: Variants = {
   hidden:  {},
-  visible: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
+  visible: { transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
+};
+
+const staggerFast: Variants = {
+  hidden:  {},
+  visible: { transition: { staggerChildren: 0.055, delayChildren: 0.05 } },
 };
 
 const item: Variants = {
-  hidden:  { opacity: 0, y: 22 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: "easeOut" as const } },
+  hidden:  { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.42, ease: "easeOut" as const } },
 };
 
-// ── Animert risikomatrise ─────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// SUB-KOMPONENTER
+// ─────────────────────────────────────────────────────────────────────────────
+
 function AnimertRisikoMatrise() {
   return (
     <div
       style={{
         position: "relative",
-        padding: "1.75rem",
+        padding: "2rem",
         borderRadius: "1.5rem",
         background: "#ffffff",
         boxShadow: "0 24px 64px rgba(0,81,71,0.10), 0 4px 16px rgba(0,81,71,0.05)",
         border: "1px solid rgba(226,232,240,0.8)",
       }}
     >
-      {/* Y-akse label */}
-      <div
-        style={{
-          position: "absolute",
-          left: "-2.25rem",
-          top: "50%",
-          transform: "translateY(-50%) rotate(-90deg)",
-          fontSize: "0.65rem",
-          fontWeight: 700,
-          color: "#94a3b8",
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          whiteSpace: "nowrap",
-        }}
-      >
+      {/* Y-label */}
+      <div style={{ position: "absolute", left: "-2.5rem", top: "50%", transform: "translateY(-50%) rotate(-90deg)", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.1em", whiteSpace: "nowrap" }}>
         Konsekvens ↑
       </div>
 
-      {/* Grid med rad-labels */}
+      {/* Grid */}
       <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
         {MATRIX_ROWS.map((row, ri) => (
           <div key={ri} style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-            {/* Rad-label */}
-            <span
-              style={{
-                width: "1.5rem",
-                textAlign: "right",
-                fontSize: "0.6rem",
-                fontWeight: 700,
-                color: "#94a3b8",
-                flexShrink: 0,
-              }}
-            >
+            <span style={{ width: "1.5rem", textAlign: "right", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8", flexShrink: 0 }}>
               K{5 - ri}
             </span>
             {row.map((zone, ci) => {
-              const idx = ri * 5 + ci;
               const s = RISK_STYLE[zone];
               return (
                 <motion.div
                   key={ci}
-                  style={{
-                    width: "2.75rem",
-                    height: "2.75rem",
-                    borderRadius: "0.5rem",
-                    border: `2px solid ${s.border}`,
-                    backgroundColor: s.bg,
-                    flexShrink: 0,
-                  }}
-                  initial={{ opacity: 0, scale: 0.5 }}
+                  style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.5rem", border: `2px solid ${s.border}`, backgroundColor: s.bg, flexShrink: 0 }}
+                  initial={{ opacity: 0, scale: 0.4 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{
-                    delay: 0.5 + idx * 0.04,
-                    duration: 0.3,
-                    ease: "backOut",
-                  }}
-                  whileHover={{ scale: 1.18, zIndex: 10 }}
+                  transition={{ delay: 0.5 + (ri * 5 + ci) * 0.04, duration: 0.28, ease: "backOut" as const }}
+                  whileHover={{ scale: 1.2 }}
                 />
               );
             })}
@@ -185,74 +196,40 @@ function AnimertRisikoMatrise() {
         ))}
       </div>
 
-      {/* Kolonne-labels */}
+      {/* Kolonnelabels */}
       <div style={{ display: "flex", gap: "0.3rem", marginTop: "0.4rem", marginLeft: "1.8rem" }}>
-        {["S1", "S2", "S3", "S4", "S5"].map((s) => (
-          <span
-            key={s}
-            style={{
-              width: "2.75rem",
-              textAlign: "center",
-              fontSize: "0.6rem",
-              fontWeight: 700,
-              color: "#94a3b8",
-            }}
-          >
-            {s}
-          </span>
+        {["S1","S2","S3","S4","S5"].map((s) => (
+          <span key={s} style={{ width: "2.75rem", textAlign: "center", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8" }}>{s}</span>
         ))}
       </div>
 
-      {/* X-akse label */}
-      <div
-        style={{
-          textAlign: "center",
-          marginTop: "0.3rem",
-          fontSize: "0.65rem",
-          fontWeight: 700,
-          color: "#94a3b8",
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          marginLeft: "1.8rem",
-        }}
-      >
+      {/* X-label */}
+      <div style={{ textAlign: "center", marginTop: "0.3rem", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.1em", marginLeft: "1.8rem" }}>
         Sannsynlighet →
       </div>
 
       {/* Legend */}
-      <div
-        style={{
-          display: "flex",
-          gap: "1rem",
-          marginTop: "1rem",
-          justifyContent: "center",
-        }}
-      >
-        {(["green", "yellow", "red"] as RiskLevel[]).map((zone) => (
-          <div
-            key={zone}
-            style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}
-          >
-            <div
-              style={{
-                width: "0.625rem",
-                height: "0.625rem",
-                borderRadius: "0.2rem",
-                backgroundColor: RISK_STYLE[zone].bg,
-                border: `1.5px solid ${RISK_STYLE[zone].border}`,
-              }}
-            />
-            <span style={{ fontSize: "0.65rem", color: "#94a3b8", fontWeight: 600 }}>
-              {zone === "green" ? "Lav" : zone === "yellow" ? "Moderat" : "Høy"}
-            </span>
+      <div style={{ display: "flex", gap: "1rem", marginTop: "1rem", justifyContent: "center" }}>
+        {(["green","yellow","red"] as RiskLevel[]).map((z) => (
+          <div key={z} style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <div style={{ width: "0.6rem", height: "0.6rem", borderRadius: "0.2rem", backgroundColor: RISK_STYLE[z].bg, border: `1.5px solid ${RISK_STYLE[z].border}` }} />
+            <span style={{ fontSize: "0.6rem", color: "#94a3b8", fontWeight: 600 }}>{z === "green" ? "Lav" : z === "yellow" ? "Moderat" : "Høy"}</span>
           </div>
         ))}
+      </div>
+
+      {/* NS 5814 badge */}
+      <div style={{ position: "absolute", top: "1rem", right: "1rem", background: "#d1fae5", color: "#005147", fontSize: "0.6rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px", letterSpacing: "0.06em" }}>
+        NS 5814
       </div>
     </div>
   );
 }
 
-// ── LandingPage ───────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// HOVED-KOMPONENT
+// ─────────────────────────────────────────────────────────────────────────────
+
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
 
@@ -265,75 +242,34 @@ export default function LandingPage() {
   return (
     <div style={{ minHeight: "100vh", background: "#ffffff", fontFamily: "var(--font-sans)" }}>
 
-      {/* ── Sticky navbar ─────────────────────────────────────────────────── */}
+      {/* ════════════════════════════════════════════════════════════════════
+          NAVBAR
+      ════════════════════════════════════════════════════════════════════ */}
       <header
         style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 50,
+          position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
           transition: "all 300ms ease",
           background: scrolled ? "rgba(255,255,255,0.96)" : "transparent",
           borderBottom: scrolled ? "1px solid rgba(226,232,240,0.8)" : "1px solid transparent",
-          backdropFilter: scrolled ? "blur(12px)" : "none",
-          boxShadow: scrolled ? "0 1px 20px rgba(0,0,0,0.06)" : "none",
+          backdropFilter: scrolled ? "blur(14px)" : "none",
+          boxShadow: scrolled ? "0 1px 24px rgba(0,0,0,0.06)" : "none",
         }}
       >
-        <div
-          style={{
-            maxWidth: "72rem",
-            margin: "0 auto",
-            padding: "1rem 1.5rem",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
+        <div style={{ maxWidth: "75rem", margin: "0 auto", padding: "1rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           {/* Logo */}
           <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "0.625rem" }}>
-            <div
-              style={{
-                width: "2.25rem",
-                height: "2.25rem",
-                borderRadius: "0.625rem",
-                background: "linear-gradient(135deg, #005147, #0d9488)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <span style={{ color: "white", fontSize: "0.625rem", fontWeight: 900, letterSpacing: "0.04em" }}>BN</span>
+            <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: "linear-gradient(135deg, #005147, #0d9488)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <span style={{ color: "white", fontSize: "0.6rem", fontWeight: 900, letterSpacing: "0.04em" }}>BN</span>
             </div>
-            <span
-              style={{
-                fontWeight: 800,
-                fontSize: "1.125rem",
-                letterSpacing: "-0.03em",
-                color: "#1e293b",
-              }}
-            >
-              ByggNexus
-            </span>
+            <span style={{ fontWeight: 800, fontSize: "1.125rem", letterSpacing: "-0.03em", color: "#1e293b" }}>ByggNexus</span>
           </Link>
 
-          {/* Nav-lenker (kun desktop) */}
-          <nav style={{ display: "flex", alignItems: "center", gap: "2rem" }} className="hidden md:flex">
-            {[
-              ["#verktoy", "Verktøy"],
-              ["#om",      "Om prosjektet"],
-            ].map(([href, label]) => (
+          {/* Nav-lenker */}
+          <nav className="hidden md:flex" style={{ alignItems: "center", gap: "2rem" }}>
+            {[["#fagverktoy","Fagverktøy"],["#laer","Læremner"],["#om","Om prosjektet"]].map(([href, label]) => (
               <a
-                key={href}
-                href={href}
-                style={{
-                  fontSize: "0.875rem",
-                  fontWeight: 500,
-                  color: "#64748b",
-                  textDecoration: "none",
-                  transition: "color 150ms",
-                }}
+                key={href} href={href}
+                style={{ fontSize: "0.875rem", fontWeight: 500, color: "#64748b", textDecoration: "none", transition: "color 150ms" }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = "#005147")}
                 onMouseLeave={(e) => (e.currentTarget.style.color = "#64748b")}
               >
@@ -344,146 +280,293 @@ export default function LandingPage() {
 
           {/* CTA */}
           <Link
-            href="/kalkulatorer"
+            href="/dashboard"
             className="btn-primary"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.375rem",
-              fontSize: "0.875rem",
-              padding: "0.5rem 1.25rem",
-              textDecoration: "none",
-            }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", fontSize: "0.875rem", padding: "0.5rem 1.25rem", textDecoration: "none" }}
           >
-            Åpne verktøykassen
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-              arrow_forward
-            </span>
+            Åpne app
+            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
           </Link>
         </div>
       </header>
 
-      {/* ── Hero (split) ───────────────────────────────────────────────────── */}
+      {/* ════════════════════════════════════════════════════════════════════
+          HERO — Split layout
+      ════════════════════════════════════════════════════════════════════ */}
       <section
         className="landing-hero-grid"
-        style={{
-          maxWidth: "72rem",
-          margin: "0 auto",
-          padding: "0 1.5rem",
-          minHeight: "100vh",
-        }}
+        style={{ maxWidth: "75rem", margin: "0 auto", padding: "0 1.5rem", minHeight: "100vh" }}
       >
-        {/* ── Venstre: tekst ── */}
+        {/* Venstre: tekst */}
         <motion.div
-          style={{ paddingTop: "5rem", paddingBottom: "4rem" }}
+          style={{ paddingTop: "6rem", paddingBottom: "4rem" }}
           initial="hidden"
           animate="visible"
-          variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
+          variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.11 } } }}
         >
           <motion.div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              background: "#d1fae5",
-              color: "#005147",
-              padding: "0.375rem 0.875rem",
-              borderRadius: "9999px",
-              fontSize: "0.7rem",
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              marginBottom: "1.5rem",
-            }}
             variants={item}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.5rem" }}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
-              verified_user
-            </span>
-            Studentverktøy · HMS · Risikostyring
+            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>verified_user</span>
+            14 fagverktøy · 22 læringsartikler
           </motion.div>
 
           <motion.h1
-            style={{
-              fontSize: "clamp(2rem, 5vw, 3.25rem)",
-              fontWeight: 900,
-              letterSpacing: "-0.04em",
-              lineHeight: 1.08,
-              color: "#1e293b",
-              marginBottom: "1.5rem",
-            }}
             variants={item}
+            style={{ fontSize: "clamp(2rem, 5vw, 3.375rem)", fontWeight: 900, letterSpacing: "-0.04em", lineHeight: 1.08, color: "#1e293b", marginBottom: "1.5rem" }}
           >
-            ByggNexus: Digital risikostyring og prosjektplanlegging.
+            ByggNexus: Din komplette portal for byggfaglig digitalisering.
           </motion.h1>
 
           <motion.p
-            style={{
-              fontSize: "1.1rem",
-              lineHeight: 1.7,
-              color: "#64748b",
-              maxWidth: "30rem",
-              marginBottom: "2.25rem",
-            }}
             variants={item}
+            style={{ fontSize: "1.0625rem", lineHeight: 1.72, color: "#64748b", maxWidth: "30rem", marginBottom: "2.25rem" }}
           >
-            Som byggstudent har jeg sett behovet for verktøy som faktisk følger pensum,
-            regner riktig og ser profesjonelt ut. ByggNexus er mitt bidrag til en mer
-            digital hverdag for oss som studerer byggfag.
+            Fra avansert risikostyring til dypdykk i ingeniørfaglige metoder. Bygget av én student for å samle 14 kraftige verktøy og læringsmoduler på ett sted.
           </motion.p>
 
-          <motion.div
-            style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}
-            variants={item}
-          >
+          <motion.div variants={item} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
             <Link
-              href="/kalkulatorer"
+              href="/dashboard"
               className="btn-primary"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                fontSize: "0.9375rem",
-                padding: "0.8125rem 1.625rem",
-                textDecoration: "none",
-              }}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.8125rem 1.625rem", textDecoration: "none" }}
             >
-              Åpne verktøykassen
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                arrow_forward
-              </span>
+              Åpne app
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
             </Link>
             <a
-              href="#verktoy"
+              href="#fagverktoy"
               className="btn-secondary"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                fontSize: "0.9375rem",
-                padding: "0.8125rem 1.625rem",
-                textDecoration: "none",
-              }}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.8125rem 1.625rem", textDecoration: "none" }}
             >
-              Se alle verktøy
+              Se verktøyene
             </a>
           </motion.div>
         </motion.div>
 
-        {/* ── Høyre: animert risikomatrise (kun desktop) ── */}
+        {/* Høyre: risikomatrise */}
         <motion.div
           className="landing-hero-right"
           initial={{ opacity: 0, x: 48 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.85, delay: 0.3, ease: "easeOut" }}
+          transition={{ duration: 0.85, delay: 0.3, ease: "easeOut" as const }}
         >
           <AnimertRisikoMatrise />
         </motion.div>
       </section>
 
-      {/* ── Om prosjektet ──────────────────────────────────────────────────── */}
-      <section id="om" style={{ background: "#f8fafc", padding: "6rem 1.5rem" }}>
-        <div style={{ maxWidth: "48rem", margin: "0 auto", textAlign: "center" }}>
+      {/* ════════════════════════════════════════════════════════════════════
+          STATS-BANNER
+      ════════════════════════════════════════════════════════════════════ */}
+      <section style={{ background: "#f8fafc", borderTop: "1px solid #e2e8f0", borderBottom: "1px solid #e2e8f0", padding: "2rem 1.5rem" }}>
+        <motion.div
+          style={{ maxWidth: "75rem", margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(10rem, 1fr))", gap: "1.5rem" }}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-40px" }}
+          variants={stagger}
+        >
+          {STATS.map(({ num, label, icon }) => (
+            <motion.div
+              key={label}
+              variants={item}
+              style={{ display: "flex", alignItems: "center", gap: "0.875rem", padding: "0.5rem 0" }}
+            >
+              <div style={{ width: "2.5rem", height: "2.5rem", borderRadius: "0.75rem", background: "#d1fae5", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#005147" }}>{icon}</span>
+              </div>
+              <div>
+                <div style={{ fontWeight: 900, fontSize: "1.25rem", color: "#1e293b", letterSpacing: "-0.03em", lineHeight: 1 }}>{num}</div>
+                <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 500, marginTop: "0.125rem" }}>{label}</div>
+              </div>
+            </motion.div>
+          ))}
+        </motion.div>
+      </section>
+
+      {/* ════════════════════════════════════════════════════════════════════
+          FAGVERKTØY — Kategorisert grid
+      ════════════════════════════════════════════════════════════════════ */}
+      <section id="fagverktoy" style={{ padding: "6rem 1.5rem" }}>
+        <div style={{ maxWidth: "75rem", margin: "0 auto" }}>
+
+          {/* Seksjon-header */}
+          <motion.div
+            style={{ marginBottom: "4rem" }}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-80px" }}
+            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
+          >
+            <motion.div
+              variants={item}
+              style={{ display: "inline-block", background: "#e0f2fe", color: "#0369a1", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
+            >
+              Fagverktøy
+            </motion.div>
+            <motion.h2
+              variants={item}
+              style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
+            >
+              14 verktøy. 3 disipliner.
+            </motion.h2>
+            <motion.p variants={item} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
+              Alle verktøy er bygget på gjeldende standarder og beregner korrekt — ingen innlogging, ingen ventetid.
+            </motion.p>
+          </motion.div>
+
+          {/* Kategorier */}
+          {TOOL_CATEGORIES.map((cat, catIdx) => (
+            <motion.div
+              key={cat.id}
+              style={{ marginBottom: "4rem" }}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.06, delayChildren: 0.05 } } }}
+            >
+              {/* Kategori-header */}
+              <motion.div
+                variants={item}
+                style={{ display: "flex", alignItems: "center", gap: "0.875rem", marginBottom: "1.5rem", paddingBottom: "1rem", borderBottom: "2px solid #f1f5f9" }}
+              >
+                <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.75rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "22px", color: cat.iconColor }}>{cat.icon}</span>
+                </div>
+                <div>
+                  <h3 style={{ fontWeight: 800, fontSize: "1.125rem", color: "#1e293b", margin: 0, letterSpacing: "-0.025em" }}>{cat.label}</h3>
+                  <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, marginTop: "0.125rem" }}>{cat.desc}</p>
+                </div>
+                <span style={{ marginLeft: "auto", background: "#f1f5f9", color: "#64748b", fontSize: "0.7rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px" }}>
+                  {cat.tools.length} verktøy
+                </span>
+              </motion.div>
+
+              {/* Verktøy-grid */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))", gap: "1rem" }}>
+                {cat.tools.map((tool) => (
+                  <motion.div key={tool.title} variants={item}>
+                    <Link href={tool.href} style={{ textDecoration: "none", display: "block" }}>
+                      <motion.div
+                        className="card"
+                        style={{ cursor: "pointer", padding: "1.25rem" }}
+                        whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,81,71,0.09), 0 4px 16px rgba(0,81,71,0.05)" }}
+                        transition={{ duration: 0.18 }}
+                      >
+                        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem" }}>
+                          <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: cat.iconColor }}>{tool.icon}</span>
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <h4 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b", margin: "0 0 0.3rem", letterSpacing: "-0.015em" }}>{tool.title}</h4>
+                            <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, lineHeight: 1.55 }}>{tool.desc}</p>
+                          </div>
+                        </div>
+                        <div style={{ marginTop: "0.875rem", display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 700, color: "#005147" }}>
+                          Åpne verktøy
+                          <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_forward</span>
+                        </div>
+                      </motion.div>
+                    </Link>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* ════════════════════════════════════════════════════════════════════
+          LÆRINGSSENTER
+      ════════════════════════════════════════════════════════════════════ */}
+      <section id="laer" style={{ background: "#f1f5f9", padding: "6rem 1.5rem" }}>
+        <div style={{ maxWidth: "75rem", margin: "0 auto" }}>
+
+          {/* Seksjon-header */}
+          <motion.div
+            style={{ marginBottom: "3.5rem" }}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-80px" }}
+            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
+          >
+            <motion.div
+              variants={item}
+              style={{ display: "inline-block", background: "#fef9c3", color: "#a16207", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
+            >
+              Læringssenter
+            </motion.div>
+            <motion.h2
+              variants={item}
+              style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
+            >
+              Forstå teorien bak verktøyene.
+            </motion.h2>
+            <motion.p variants={item} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "38rem" }}>
+              Dypdykk i NS 5814, barrierestyring og byggherreforskriften. 22 fagartikler fordelt på 4 kategorier.
+            </motion.p>
+          </motion.div>
+
+          {/* Læringsmodul-grid */}
+          <motion.div
+            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(20rem, 1fr))", gap: "1.25rem" }}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-60px" }}
+            variants={stagger}
+          >
+            {LEARNING_MODULES.map((mod) => (
+              <motion.div key={mod.id} variants={item}>
+                <Link href={mod.href} style={{ textDecoration: "none", display: "block", height: "100%" }}>
+                  <motion.div
+                    className="card"
+                    style={{ height: "100%", cursor: "pointer", padding: "1.5rem" }}
+                    whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.04)" }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    {/* Header */}
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>
+                      <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.75rem", background: mod.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: "22px", color: mod.iconColor }}>{mod.icon}</span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", background: "#f1f5f9", padding: "0.25rem 0.625rem", borderRadius: "9999px" }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: "13px", color: "#64748b" }}>menu_book</span>
+                        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#64748b" }}>{mod.articles} artikler</span>
+                      </div>
+                    </div>
+
+                    <h3 style={{ fontWeight: 800, fontSize: "1rem", color: "#1e293b", margin: "0 0 0.75rem", letterSpacing: "-0.02em" }}>
+                      {mod.label}
+                    </h3>
+
+                    {/* Emne-liste */}
+                    <ul style={{ listStyle: "none", padding: 0, margin: "0 0 1.25rem", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+                      {mod.topics.map((topic) => (
+                        <li key={topic} style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8125rem", color: "#64748b" }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: "13px", color: "#94a3b8", flexShrink: 0 }}>check_circle</span>
+                          {topic}
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 700, color: "#005147" }}>
+                      Les artiklene
+                      <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_forward</span>
+                    </div>
+                  </motion.div>
+                </Link>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ════════════════════════════════════════════════════════════════════
+          PERSONLIG BAKGRUNN
+      ════════════════════════════════════════════════════════════════════ */}
+      <section id="om" style={{ padding: "6rem 1.5rem" }}>
+        <div style={{ maxWidth: "52rem", margin: "0 auto" }}>
           <motion.div
             initial="hidden"
             whileInView="visible"
@@ -491,340 +574,121 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
           >
             <motion.div
-              style={{
-                display: "inline-block",
-                background: "#e0f2fe",
-                color: "#0369a1",
-                padding: "0.375rem 0.875rem",
-                borderRadius: "9999px",
-                fontSize: "0.7rem",
-                fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                marginBottom: "1.25rem",
-              }}
               variants={item}
+              style={{ display: "inline-block", background: "#e0f2fe", color: "#0369a1", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
             >
-              Fra en student til en annen
+              Bakgrunnen
             </motion.div>
 
             <motion.h2
-              style={{
-                fontSize: "clamp(1.75rem, 4vw, 2.5rem)",
-                fontWeight: 900,
-                letterSpacing: "-0.04em",
-                color: "#1e293b",
-                marginBottom: "1.5rem",
-                lineHeight: 1.12,
-              }}
               variants={item}
+              style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.12 }}
             >
-              Bakgrunnen for ByggNexus
+              Ett hode. 14 verktøy.
             </motion.h2>
 
-            <motion.p
+            {/* Sitat-boks */}
+            <motion.blockquote
+              variants={item}
               style={{
+                margin: "0 0 2rem",
+                padding: "1.75rem 2rem",
+                borderLeft: "4px solid #0d9488",
+                borderRadius: "0 1rem 1rem 0",
+                background: "#f8fafc",
                 fontSize: "1.0625rem",
                 lineHeight: 1.75,
-                color: "#64748b",
+                color: "#475569",
+                fontStyle: "normal",
               }}
-              variants={item}
             >
-              ByggNexus startet som et personlig prosjekt for å forenkle egne innleveringer
-              og tekniske analyser. Her finner du verktøy for ROS, Bow Tie og WBS – bygget på
-              gjeldende standarder og utviklet av én person for å hjelpe fellesskapet.
-            </motion.p>
-          </motion.div>
+              ByggNexus er resultatet av et ønske om å samle alt en byggstudent trenger på én plattform. Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
+            </motion.blockquote>
 
-          {/* Statistikk-rader */}
-          <motion.div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, 1fr)",
-              gap: "1.25rem",
-              marginTop: "3rem",
-            }}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            variants={stagger}
-          >
-            {STATS.map(({ num, label }) => (
-              <motion.div
-                key={label}
-                className="card"
-                style={{ textAlign: "center", padding: "1.25rem" }}
-                variants={item}
-              >
-                <div
-                  style={{
-                    fontSize: "1.375rem",
-                    fontWeight: 900,
-                    color: "#005147",
-                    letterSpacing: "-0.03em",
-                    marginBottom: "0.25rem",
-                  }}
-                >
-                  {num}
-                </div>
-                <div
-                  style={{
-                    fontSize: "0.7rem",
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.07em",
-                    color: "#94a3b8",
-                  }}
-                >
-                  {label}
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ── Verktøy-grid ───────────────────────────────────────────────────── */}
-      <section id="verktoy" style={{ padding: "6rem 1.5rem", maxWidth: "72rem", margin: "0 auto" }}>
-        <motion.div
-          style={{ textAlign: "center", marginBottom: "3.5rem" }}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-80px" }}
-          variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
-        >
-          <motion.h2
-            style={{
-              fontSize: "clamp(1.75rem, 4vw, 2.5rem)",
-              fontWeight: 900,
-              letterSpacing: "-0.04em",
-              color: "#1e293b",
-              marginBottom: "0.875rem",
-              lineHeight: 1.12,
-            }}
-            variants={item}
-          >
-            Alle verktøyene på ett sted
-          </motion.h2>
-          <motion.p
-            style={{ fontSize: "1.0625rem", color: "#64748b" }}
-            variants={item}
-          >
-            Velg et verktøy og kom i gang – ingen innlogging, ingen ventetid.
-          </motion.p>
-        </motion.div>
-
-        <motion.div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(18rem, 1fr))",
-            gap: "1.25rem",
-          }}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-60px" }}
-          variants={stagger}
-        >
-          {TOOLS.map((tool) => (
-            <motion.div key={tool.title} variants={item}>
-              <Link href={tool.href} style={{ textDecoration: "none", display: "block", height: "100%" }}>
-                <motion.div
-                  className="card"
-                  style={{ height: "100%", cursor: "pointer" }}
-                  whileHover={{
-                    y: -5,
-                    boxShadow: "0 20px 48px rgba(0,81,71,0.10), 0 4px 16px rgba(0,81,71,0.05)",
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  {/* Ikon-boks */}
-                  <div
-                    style={{
-                      width: "2.75rem",
-                      height: "2.75rem",
-                      borderRadius: "0.75rem",
-                      background: tool.color,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      marginBottom: "1rem",
-                    }}
-                  >
-                    <span
-                      className="material-symbols-outlined"
-                      style={{ fontSize: "22px", color: "#005147" }}
-                    >
-                      {tool.icon}
-                    </span>
+            <motion.div
+              variants={item}
+              style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "1rem" }}
+            >
+              {[
+                { icon: "person", label: "Bygget av", value: "1 student" },
+                { icon: "build",  label: "Verktøy",   value: "14 moduler" },
+                { icon: "gavel",  label: "Standard",   value: "NS 5814:2021" },
+              ].map(({ icon, label, value }) => (
+                <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "#0d9488" }}>{icon}</span>
+                  <div>
+                    <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</div>
+                    <div style={{ fontSize: "0.9375rem", fontWeight: 700, color: "#1e293b" }}>{value}</div>
                   </div>
-
-                  <h3
-                    style={{
-                      fontWeight: 700,
-                      fontSize: "1rem",
-                      color: "#1e293b",
-                      marginBottom: "0.5rem",
-                    }}
-                  >
-                    {tool.title}
-                  </h3>
-
-                  <p
-                    style={{
-                      fontSize: "0.875rem",
-                      color: "#64748b",
-                      lineHeight: 1.6,
-                      marginBottom: "1.25rem",
-                    }}
-                  >
-                    {tool.desc}
-                  </p>
-
-                  <div
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.25rem",
-                      fontSize: "0.8125rem",
-                      fontWeight: 700,
-                      color: "#005147",
-                      marginTop: "auto",
-                    }}
-                  >
-                    Åpne verktøy
-                    <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>
-                      arrow_forward
-                    </span>
-                  </div>
-                </motion.div>
-              </Link>
+                </div>
+              ))}
             </motion.div>
-          ))}
-        </motion.div>
-      </section>
-
-      {/* ── Egenskaper (mørk seksjon) ──────────────────────────────────────── */}
-      <section style={{ background: "#005147", padding: "5rem 1.5rem" }}>
-        <div style={{ maxWidth: "64rem", margin: "0 auto" }}>
-          <motion.div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))",
-              gap: "2.5rem",
-            }}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            variants={stagger}
-          >
-            {FEATURES.map((f) => (
-              <motion.div
-                key={f.title}
-                style={{ textAlign: "center" }}
-                variants={item}
-              >
-                <div
-                  style={{
-                    width: "3.5rem",
-                    height: "3.5rem",
-                    borderRadius: "1rem",
-                    background: "rgba(255,255,255,0.12)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    margin: "0 auto 1rem",
-                  }}
-                >
-                  <span
-                    className="material-symbols-outlined"
-                    style={{ fontSize: "26px", color: "#a7f3d0" }}
-                  >
-                    {f.icon}
-                  </span>
-                </div>
-                <h3
-                  style={{
-                    fontWeight: 700,
-                    color: "#ffffff",
-                    marginBottom: "0.5rem",
-                    fontSize: "0.9375rem",
-                  }}
-                >
-                  {f.title}
-                </h3>
-                <p
-                  style={{
-                    fontSize: "0.875rem",
-                    lineHeight: 1.65,
-                    color: "rgba(255,255,255,0.62)",
-                  }}
-                >
-                  {f.desc}
-                </p>
-              </motion.div>
-            ))}
           </motion.div>
         </div>
       </section>
 
-      {/* ── CTA-banner ─────────────────────────────────────────────────────── */}
-      <section style={{ padding: "6rem 1.5rem", textAlign: "center" }}>
+      {/* ════════════════════════════════════════════════════════════════════
+          CTA-BANNER
+      ════════════════════════════════════════════════════════════════════ */}
+      <section style={{ background: "#005147", padding: "5rem 1.5rem", textAlign: "center" }}>
         <motion.div
-          style={{ maxWidth: "40rem", margin: "0 auto" }}
+          style={{ maxWidth: "44rem", margin: "0 auto" }}
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
           variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
         >
           <motion.h2
-            style={{
-              fontSize: "clamp(1.75rem, 4vw, 2.5rem)",
-              fontWeight: 900,
-              letterSpacing: "-0.04em",
-              color: "#1e293b",
-              marginBottom: "2rem",
-              lineHeight: 1.15,
-            }}
             variants={item}
+            style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#ffffff", marginBottom: "1rem", lineHeight: 1.12 }}
           >
             Klar til å levere bedre analyser?
           </motion.h2>
-          <motion.div variants={item}>
+          <motion.p
+            variants={item}
+            style={{ fontSize: "1.0625rem", color: "rgba(255,255,255,0.65)", marginBottom: "2.25rem" }}
+          >
+            Alle 14 verktøy venter. Ingen konto, ingen ventetid.
+          </motion.p>
+          <motion.div variants={item} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
             <Link
-              href="/kalkulatorer"
-              className="btn-primary"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                fontSize: "1rem",
-                padding: "0.9375rem 2.25rem",
-                textDecoration: "none",
-              }}
+              href="/dashboard"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#ffffff", color: "#005147", fontWeight: 700, fontSize: "0.9375rem", padding: "0.875rem 2rem", borderRadius: "0.75rem", textDecoration: "none", transition: "opacity 150ms" }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.92")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
             >
-              Gå til verktøykassen
-              <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
-                arrow_forward
-              </span>
+              Åpne app
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
             </Link>
+            <a
+              href="#laer"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "rgba(255,255,255,0.12)", color: "#ffffff", fontWeight: 600, fontSize: "0.9375rem", padding: "0.875rem 2rem", borderRadius: "0.75rem", textDecoration: "none", border: "1px solid rgba(255,255,255,0.2)", transition: "background 150ms" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.18)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.12)")}
+            >
+              Utforsk læremner
+            </a>
           </motion.div>
         </motion.div>
       </section>
 
-      {/* ── Footer ─────────────────────────────────────────────────────────── */}
-      <footer
-        style={{
-          background: "#f8fafc",
-          borderTop: "1px solid #e2e8f0",
-          padding: "2.25rem 1.5rem",
-          textAlign: "center",
-        }}
-      >
-        <p style={{ fontSize: "0.875rem", color: "#94a3b8", lineHeight: 1.75 }}>
-          <span style={{ fontWeight: 700, color: "#005147" }}>ByggNexus</span>{" "}
-          – Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
-        </p>
+      {/* ════════════════════════════════════════════════════════════════════
+          FOOTER
+      ════════════════════════════════════════════════════════════════════ */}
+      <footer style={{ background: "#f8fafc", borderTop: "1px solid #e2e8f0", padding: "2.5rem 1.5rem" }}>
+        <div style={{ maxWidth: "75rem", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
+            <div style={{ width: "1.875rem", height: "1.875rem", borderRadius: "0.5rem", background: "linear-gradient(135deg, #005147, #0d9488)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <span style={{ color: "white", fontSize: "0.55rem", fontWeight: 900 }}>BN</span>
+            </div>
+            <span style={{ fontWeight: 800, fontSize: "1rem", letterSpacing: "-0.025em", color: "#1e293b" }}>ByggNexus</span>
+          </div>
+          <p style={{ fontSize: "0.875rem", color: "#94a3b8", textAlign: "center", maxWidth: "36rem", lineHeight: 1.75, margin: 0 }}>
+            Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
+          </p>
+        </div>
       </footer>
+
     </div>
   );
 }
