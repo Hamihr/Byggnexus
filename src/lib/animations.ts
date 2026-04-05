@@ -14,19 +14,19 @@ import type { Variants, Transition } from "framer-motion";
 // PAGE TRANSITIONS — brukes av src/app/template.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const PAGE_INITIAL  = { opacity: 0, y: 16 };
+export const PAGE_INITIAL  = { opacity: 0, y: 12 };
 export const PAGE_ANIMATE  = { opacity: 1, y: 0  };
-export const PAGE_EXIT     = { opacity: 0, y: -8 };
-export const PAGE_TRANSITION: Transition = { duration: 0.3, ease: "easeOut" };
+export const PAGE_EXIT     = { opacity: 0, y: -6 };
+export const PAGE_TRANSITION: Transition = { duration: 0.28, ease: "easeOut" };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FADE & SLIDE — generelle scroll-reveal animasjoner
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Fade inn + gli opp fra bunnen (hoved-reveal). */
+/** Fade inn + gli opp fra bunnen (hoved-reveal). Max 0.45s for lynrask følelse. */
 export const FADE_UP: Variants = {
-  hidden:  { opacity: 0, y: 28 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: "easeOut" as const } },
+  hidden:  { opacity: 0, y: 22 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.42, ease: "easeOut" as const } },
 };
 
 /** Fade inn + gli inn fra høyre (sidepanel/drawer). */
@@ -51,10 +51,10 @@ export const STAGGER: Variants = {
   visible: { transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
 };
 
-/** Rask stagger med 0.05s delay (tabellrader). */
+/** Rask stagger med 0.03s delay (tabellrader) — lynrask men kontrollert. */
 export const STAGGER_TABLE: Variants = {
   hidden:  {},
-  visible: { transition: { staggerChildren: 0.05 } },
+  visible: { transition: { staggerChildren: 0.03 } },
 };
 
 /** Meget rask stagger med 0.03s (mange elementer). */
