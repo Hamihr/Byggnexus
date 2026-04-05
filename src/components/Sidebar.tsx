@@ -88,8 +88,13 @@ export default function Sidebar({
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [emnerOpen, setEmnerOpen] = useState(true);
-  const [hmsOpen, setHmsOpen] = useState(() =>
-    typeof window !== "undefined" && (window.location.pathname === "/hms" || window.location.pathname.startsWith("/laer-"))
+  const [hmsKostOpen, setHmsKostOpen] = useState(() =>
+    typeof window !== "undefined" && (
+      window.location.pathname === "/hms" ||
+      window.location.pathname.startsWith("/laer-") ||
+      window.location.pathname.startsWith("/kategori/hms") ||
+      window.location.pathname.startsWith("/kategori/kost")
+    )
   );
 
   // Finn hvilken gruppe er aktiv basert på pathname
@@ -218,7 +223,9 @@ export default function Sidebar({
             </button>
             {emnerOpen && (
               <div style={{ paddingLeft: "0.875rem", display: "flex", flexDirection: "column", gap: "0.125rem", marginTop: "0.125rem" }}>
-                {categories.map((cat) => {
+
+                {/* ENØK og LOH — enkle lenker (uendret) */}
+                {categories.filter((c) => c.id === "enok" || c.id === "loh").map((cat) => {
                   const isActive = pathname.startsWith(`/kategori/${cat.id}`);
                   return (
                     <Link key={cat.id} href={`/kategori/${cat.id}`} className={`nav-link${isActive ? " nav-link-active" : ""}`} style={{ fontSize: "0.8125rem" }}>
@@ -227,51 +234,73 @@ export default function Sidebar({
                     </Link>
                   );
                 })}
-              </div>
-            )}
-          </div>
 
-          {/* HMS — ekspanderbar gruppe */}
-          <div>
-            <button
-              onClick={() => setHmsOpen((v) => !v)}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", gap: "0.625rem",
-                padding: "0.5rem 0.75rem", borderRadius: "0.75rem", border: "none",
-                background: (pathname === "/hms" || pathname.startsWith("/laer-")) && !hmsOpen
-                  ? "rgba(0,81,71,0.07)" : "none",
-                cursor: "pointer", fontFamily: "Manrope, sans-serif",
-                color: (pathname === "/hms" || pathname.startsWith("/laer-"))
-                  ? "var(--color-primary)" : "var(--color-on-surface-variant)",
-                transition: "background 120ms",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor =
-                (pathname === "/hms" || pathname.startsWith("/laer-")) && !hmsOpen ? "rgba(0,81,71,0.07)" : "transparent"
-              )}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>shield</span>
-              <span style={{ fontSize: "0.8125rem", fontWeight: (pathname === "/hms" || pathname.startsWith("/laer-")) ? 700 : 500, flex: 1, textAlign: "left" }}>
-                HMS & Sikkerhet
-              </span>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px", transition: "transform 200ms", transform: hmsOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
-                expand_more
-              </span>
-            </button>
-            {hmsOpen && (
-              <div style={{ paddingLeft: "0.875rem", display: "flex", flexDirection: "column", gap: "0.125rem", marginTop: "0.125rem" }}>
-                <Link href="/hms" className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`} style={{ fontSize: "0.8rem" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>home_health</span>
-                  <span>Teori & Oversikt</span>
-                </Link>
-                <Link href="/laer-ros" className={`nav-link${pathname === "/laer-ros" ? " nav-link-active" : ""}`} style={{ fontSize: "0.8rem" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>analytics</span>
-                  <span>ROS – Metode</span>
-                </Link>
-                <Link href="/laer-bowtie" className={`nav-link${pathname === "/laer-bowtie" ? " nav-link-active" : ""}`} style={{ fontSize: "0.8rem" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>hub</span>
-                  <span>Bow Tie – Metode</span>
-                </Link>
+                {/* HMS, Risiko & Kostnadsstyring — kombinert ekspanderbar gruppe */}
+                {(() => {
+                  const hmsKostAktiv =
+                    pathname === "/hms" ||
+                    pathname.startsWith("/laer-") ||
+                    pathname.startsWith("/kategori/hms") ||
+                    pathname.startsWith("/kategori/kost");
+                  return (
+                    <div>
+                      <button
+                        onClick={() => setHmsKostOpen((v) => !v)}
+                        style={{
+                          width: "100%", display: "flex", alignItems: "center", gap: "0.5rem",
+                          padding: "0.4rem 0.75rem", borderRadius: "0.625rem", border: "none",
+                          background: hmsKostAktiv && !hmsKostOpen ? "rgba(0,81,71,0.07)" : "none",
+                          cursor: "pointer", fontFamily: "Manrope, sans-serif",
+                          color: hmsKostAktiv ? "var(--color-primary)" : "var(--color-on-surface-variant)",
+                          transition: "background 120ms",
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor =
+                          hmsKostAktiv && !hmsKostOpen ? "rgba(0,81,71,0.07)" : "transparent"
+                        )}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>shield</span>
+                        <span style={{ fontSize: "0.8125rem", fontWeight: hmsKostAktiv ? 700 : 500, flex: 1, textAlign: "left" }}>
+                          HMS, Risiko & Kostnadsstyring
+                        </span>
+                        <span className="material-symbols-outlined" style={{ fontSize: "13px", transition: "transform 200ms", transform: hmsKostOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
+                          expand_more
+                        </span>
+                      </button>
+                      {hmsKostOpen && (
+                        <div style={{
+                          paddingLeft: "1.5rem",
+                          borderLeft: "1.5px solid rgba(0,81,71,0.15)",
+                          marginLeft: "1.1rem",
+                          display: "flex", flexDirection: "column", gap: "0.0625rem",
+                          marginBottom: "0.125rem",
+                        }}>
+                          <Link href="/hms" className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>home_health</span>
+                            <span>Teori & Oversikt</span>
+                          </Link>
+                          <Link href="/laer-ros" className={`nav-link${pathname === "/laer-ros" ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>analytics</span>
+                            <span>ROS – Metode</span>
+                          </Link>
+                          <Link href="/laer-bowtie" className={`nav-link${pathname === "/laer-bowtie" ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>hub</span>
+                            <span>Bow Tie – Metode</span>
+                          </Link>
+                          <Link href="/kategori/hms" className={`nav-link${pathname.startsWith("/kategori/hms") ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>health_and_safety</span>
+                            <span>HMS & Risikostyring</span>
+                          </Link>
+                          <Link href="/kategori/kost" className={`nav-link${pathname.startsWith("/kategori/kost") ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>calculate</span>
+                            <span>Trippelanslag & Kostnadsestimering</span>
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
               </div>
             )}
           </div>

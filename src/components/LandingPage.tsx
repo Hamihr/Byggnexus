@@ -126,24 +126,20 @@ const LEARNING_MODULES = [
     href: "/kategori/loh",
   },
   {
-    id: "hms",
-    label: "HMS & Risikostyring",
-    icon: "health_and_safety",
-    color: "#fee2e2",
-    iconColor: "#b91c1c",
-    articles: 2,
-    topics: ["Risikobegrepet og matrisen", "NS 5814 og NS 5815", "Risikovurdering nivåer"],
+    id: "hms-kost",
+    label: "HMS, Risiko & Kostnadsstyring",
+    icon: "shield",
+    color: "#ccfbf1",
+    iconColor: "#005147",
+    articles: 5,
+    topics: [
+      "Risikobegrepet og risikomatrisen",
+      "NS 5814, NS 5815 og risikovurdering",
+      "Trippelanslag og forventningsverdi",
+      "Risikoavsetning og budsjett",
+      "WBS og dynamisk Excel",
+    ],
     href: "/kategori/hms",
-  },
-  {
-    id: "kost",
-    label: "Kostnadsestimering",
-    icon: "payments",
-    color: "#fef9c3",
-    iconColor: "#a16207",
-    articles: 3,
-    topics: ["Trippelanslag og forventningsverdi", "Risikoavsetning og budsjett", "WBS og dynamisk Excel"],
-    href: "/kategori/kost",
   },
 ];
 
@@ -152,7 +148,7 @@ const LEARNING_MODULES = [
 const STATS = [
   { num: "14", label: "Fagverktøy", icon: "build" },
   { num: "22", label: "Læringsartikler", icon: "menu_book" },
-  { num: "4",  label: "Fagkategorier", icon: "category" },
+  { num: "3",  label: "Fagkategorier", icon: "category" },
   { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
 ];
 
