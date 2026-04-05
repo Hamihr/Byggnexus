@@ -366,14 +366,14 @@
   border-bottom: 1px solid rgba(188, 201, 198, 0.18);
 }
 
-.sidebar-wrapper {
+/* sidebar-wrapper posisjonering — transform/transition håndteres av Framer Motion i AppShell.tsx */
+.sidebar-wrapper-static {
   position: fixed;
   top: 0;
   left: 0;
   height: 100%;
   width: 16rem;
   z-index: 50;
-  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .sidebar-overlay {
@@ -401,8 +401,7 @@
 @media (max-width: 768px) {
   .mobile-glass-header { display: flex; }
 
-  .sidebar-wrapper { transform: translateX(-100%); }
-  .sidebar-wrapper.sidebar-open { transform: translateX(0); }
+  /* sidebar transform håndteres av Framer Motion — ingen CSS transform her */
 
   .app-main {
     margin-left: 0;

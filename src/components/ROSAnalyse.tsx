@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { generateByggNexusPDF } from "@/lib/pdfUtils";
 import { useProjectSync } from "@/hooks/useProjectSync";
+import { AnimatedTbody, AnimatedRow } from "@/components/AnimatedTable";
+import { MotionButton } from "@/components/MotionButton";
 
 /* ─── Typer ──────────────────────────────────────────────────────────────── */
 interface ROSRad {
@@ -185,20 +187,20 @@ export default function ROSAnalyse() {
             </p>
           </div>
           <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap", alignItems: "center" }}>
-            <button
+            <MotionButton
               onClick={leggTilRad}
               style={{
                 display: "inline-flex", alignItems: "center", gap: "0.375rem",
                 padding: "0.625rem 1.25rem",
                 backgroundColor: "white", color: TEAL,
-                borderRadius: "0.75rem", border: "none", cursor: "pointer",
+                borderRadius: "0.75rem", border: "none",
                 fontSize: "0.875rem", fontWeight: 700, fontFamily: "Manrope, sans-serif",
               }}
             >
               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>add</span>
               Legg til rad
-            </button>
-            <button
+            </MotionButton>
+            <MotionButton
               onClick={eksporterPDF}
               disabled={pdfLaster}
               style={{
@@ -206,7 +208,6 @@ export default function ROSAnalyse() {
                 padding: "0.625rem 1.25rem",
                 backgroundColor: "rgba(255,255,255,0.15)", color: "white",
                 borderRadius: "0.75rem", border: "1.5px solid rgba(255,255,255,0.35)",
-                cursor: pdfLaster ? "wait" : "pointer",
                 fontSize: "0.875rem", fontWeight: 600, fontFamily: "Manrope, sans-serif",
                 opacity: pdfLaster ? 0.7 : 1,
               }}
@@ -215,7 +216,7 @@ export default function ROSAnalyse() {
                 {pdfLaster ? "hourglass_empty" : "picture_as_pdf"}
               </span>
               {pdfLaster ? "Genererer PDF…" : "Eksporter PDF"}
-            </button>
+            </MotionButton>
             <a
               href="/laer-ros"
               style={{
@@ -230,19 +231,19 @@ export default function ROSAnalyse() {
               <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>auto_stories</span>
               Teori
             </a>
-            <button
+            <MotionButton
               onClick={nullstill}
               style={{
                 display: "inline-flex", alignItems: "center", gap: "0.375rem",
                 padding: "0.625rem 1rem",
                 backgroundColor: "transparent", color: "rgba(255,255,255,0.65)",
-                borderRadius: "0.75rem", border: "1.5px solid rgba(255,255,255,0.2)", cursor: "pointer",
+                borderRadius: "0.75rem", border: "1.5px solid rgba(255,255,255,0.2)",
                 fontSize: "0.8125rem", fontWeight: 500, fontFamily: "Manrope, sans-serif",
               }}
             >
               <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>restart_alt</span>
               Nullstill
-            </button>
+            </MotionButton>
           </div>
         </div>
       </div>
@@ -344,13 +345,13 @@ export default function ROSAnalyse() {
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <AnimatedTbody animationKey={rader.length}>
               {rader.map((rad, idx) => {
                 const risk = rad.s * rad.k;
                 const farger = risikofarge(risk);
                 const isEven = idx % 2 === 0;
                 return (
-                  <tr key={rad.id} style={{ backgroundColor: isEven ? "white" : "rgba(0,81,71,0.02)" }}>
+                  <AnimatedRow key={rad.id} style={{ backgroundColor: isEven ? "white" : "rgba(0,81,71,0.02)" }}>
                     {/* Aktivitet */}
                     <td style={{ padding: "0.5rem 0.875rem" }}>
                       <input
@@ -487,10 +488,10 @@ export default function ROSAnalyse() {
                         <span className="material-symbols-outlined" style={{ fontSize: "16px", color: TEAL }}>hub</span>
                       </button>
                     </td>
-                  </tr>
+                  </AnimatedRow>
                 );
               })}
-            </tbody>
+            </AnimatedTbody>
           </table>
         </div>
 

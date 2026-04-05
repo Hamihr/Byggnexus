@@ -602,7 +602,8 @@ export default function LandingPage() {
                 fontStyle: "normal",
               }}
             >
-              ByggNexus er resultatet av et ønske om å samle alt en byggstudent trenger på én plattform. Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
+              ByggNexus er broen mellom tunge standarder og moderne digitalisering, egenhendig utviklet av{" "}
+              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Som byggstudent så Hamim behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak. Resultatet er 14 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
             </motion.blockquote>
 
             <motion.div
@@ -610,9 +611,9 @@ export default function LandingPage() {
               style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "1rem" }}
             >
               {[
-                { icon: "person", label: "Bygget av", value: "1 student" },
-                { icon: "build",  label: "Verktøy",   value: "14 moduler" },
-                { icon: "gavel",  label: "Standard",   value: "NS 5814:2021" },
+                { icon: "person",  label: "Utviklet av", value: "Hamim Ihrari" },
+                { icon: "build",   label: "Verktøy",     value: "14 moduler" },
+                { icon: "gavel",   label: "Standard",    value: "NS 5814:2021" },
               ].map(({ icon, label, value }) => (
                 <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
                   <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "#0d9488" }}>{icon}</span>
@@ -685,6 +686,9 @@ export default function LandingPage() {
           </div>
           <p style={{ fontSize: "0.875rem", color: "#94a3b8", textAlign: "center", maxWidth: "36rem", lineHeight: 1.75, margin: 0 }}>
             Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
+          </p>
+          <p style={{ fontSize: "0.75rem", color: "#cbd5e1", margin: 0 }}>
+            Developed by <span style={{ fontWeight: 700, color: "#94a3b8" }}>Hamim Ihrari</span> · © 2026
           </p>
         </div>
       </footer>
