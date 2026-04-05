@@ -190,6 +190,12 @@ export default function UVerdiKalkulator() {
     [rsi, rse, layerR]
   );
   const uValue = useMemo(() => (rTot > 0 ? 1 / rTot : 0), [rTot]);
+
+  /* Validering — lag med ugyldig tykkelse eller lambda */
+  const ugyldigeLag = useMemo(
+    () => layers.filter((l) => l.thickness <= 0 || l.lambda <= 0),
+    [layers]
+  );
   // U_korr = U + ΔU_tb (kuldebroer, NS-EN ISO 14683)
   const uKorr  = uValue + deltaUTb;
 
@@ -455,7 +461,11 @@ export default function UVerdiKalkulator() {
                         onChange={(e) =>
                           updateLayer(layer.id, "thickness", parseFloat(e.target.value) || 0)
                         }
-                        style={S.input}
+                        style={{
+                          ...S.input,
+                          borderBottomColor: layer.thickness <= 0 ? "#ef4444" : undefined,
+                        }}
+                        title={layer.thickness <= 0 ? "Tykkelse må være større enn 0" : undefined}
                       />
                     </td>
                     <td style={S.tdCell}>
@@ -468,7 +478,11 @@ export default function UVerdiKalkulator() {
                           updateLayer(layer.id, "lambda", parseFloat(e.target.value) || 0);
                           updateLayer(layer.id, "lambdaOverride", true);
                         }}
-                        style={S.input}
+                        style={{
+                          ...S.input,
+                          borderBottomColor: layer.lambda <= 0 ? "#ef4444" : undefined,
+                        }}
+                        title={layer.lambda <= 0 ? "Lambda (λ) må være større enn 0 for korrekt beregning" : undefined}
                       />
                     </td>
                     <td style={S.tdCell}>
@@ -499,6 +513,18 @@ export default function UVerdiKalkulator() {
           </table>
         </div>
       </div>
+
+      {/* ── Valideringsvarsling ── */}
+      {ugyldigeLag.length > 0 && (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.625rem", padding: "0.75rem 1rem", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.625rem", marginBottom: "0.75rem" }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#ef4444", flexShrink: 0, marginTop: "0.05rem" }}>warning</span>
+          <div style={{ fontSize: "0.8125rem", color: "#b91c1c", lineHeight: 1.55 }}>
+            <strong>Ugyldig input:</strong>{" "}
+            {ugyldigeLag.map((l) => l.material).join(", ")} har tykkelse eller λ ≤ 0.
+            Disse lagene bidrar ikke til R_tot — beregningen er ufullstendig.
+          </div>
+        </div>
+      )}
 
       {/* ── Result box ── */}
       <div style={{ ...S.card, borderLeft: `4px solid ${meetsTek17 ? "#16a34a" : "#dc2626"}` }}>

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence, type Variants } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { STAGGER, ITEM } from "@/lib/animations";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // KONSTANTER
@@ -154,29 +155,8 @@ const STATS = [
   { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
 ];
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FRAMER MOTION VARIANTS
-// ─────────────────────────────────────────────────────────────────────────────
-
-const fadeUp: Variants = {
-  hidden:  { opacity: 0, y: 28 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: "easeOut" as const } },
-};
-
-const stagger: Variants = {
-  hidden:  {},
-  visible: { transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
-};
-
-const staggerFast: Variants = {
-  hidden:  {},
-  visible: { transition: { staggerChildren: 0.055, delayChildren: 0.05 } },
-};
-
-const item: Variants = {
-  hidden:  { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.42, ease: "easeOut" as const } },
-};
+// Animasjons-varianter importeres fra @/lib/animations (STAGGER, ITEM)
+// — én enkelt kilde til sannhet for hele portalen.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SUB-KOMPONENTER
@@ -186,7 +166,7 @@ function ComingSoonCard({ tool, cat }: { tool: ToolEntry; cat: typeof TOOL_CATEG
   const [showTooltip, setShowTooltip] = useState(false);
   return (
     <motion.div
-      variants={item}
+      variants={ITEM}
       style={{ position: "relative" }}
       onHoverStart={() => setShowTooltip(true)}
       onHoverEnd={() => setShowTooltip(false)}
@@ -403,7 +383,7 @@ export default function LandingPage() {
           variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.11 } } }}
         >
           <motion.div
-            variants={item}
+            variants={ITEM}
             style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.5rem" }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>verified_user</span>
@@ -411,20 +391,20 @@ export default function LandingPage() {
           </motion.div>
 
           <motion.h1
-            variants={item}
+            variants={ITEM}
             style={{ fontSize: "clamp(2rem, 5vw, 3.375rem)", fontWeight: 900, letterSpacing: "-0.04em", lineHeight: 1.08, color: "#1e293b", marginBottom: "1.5rem" }}
           >
             ByggNexus: Din komplette portal for byggfaglig digitalisering.
           </motion.h1>
 
           <motion.p
-            variants={item}
+            variants={ITEM}
             style={{ fontSize: "1.0625rem", lineHeight: 1.72, color: "#64748b", maxWidth: "30rem", marginBottom: "2.25rem" }}
           >
             Ett hode, 14 verktøy. Utviklet av byggstudent Hamim Ihrari for å bringe ingeniørfaget inn i den digitale tidsalderen.
           </motion.p>
 
-          <motion.div variants={item} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          <motion.div variants={ITEM} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
             <Link
               href="/dashboard"
               className="btn-primary"
@@ -475,7 +455,7 @@ export default function LandingPage() {
             ].map(({ label, icon, bg, color, border, count }) => (
               <motion.div
                 key={label}
-                variants={item}
+                variants={ITEM}
                 style={{ display: "flex", alignItems: "center", gap: "1rem", background: bg, border: `1.5px solid ${border}`, borderRadius: "1rem", padding: "1rem 1.25rem" }}
                 whileHover={{ x: 6, transition: { type: "spring" as const, stiffness: 300, damping: 25 } }}
               >
@@ -496,25 +476,25 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
           >
             <motion.div
-              variants={item}
+              variants={ITEM}
               style={{ display: "inline-block", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.25rem" }}
             >
               Bygget for presisjon
             </motion.div>
             <motion.h2
-              variants={item}
+              variants={ITEM}
               style={{ fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1rem", lineHeight: 1.12 }}
             >
               14 verktøy. Én plattform. Null kompromiss.
             </motion.h2>
             <motion.p
-              variants={item}
+              variants={ITEM}
               style={{ fontSize: "1rem", color: "#64748b", lineHeight: 1.72, marginBottom: "1.75rem" }}
             >
               Hvert verktøy er bygget på norske standarder — NS 5814, NS-EN ISO 6946, NS 3453 og TEK17. Ingen estimater, ingen snarveier. Utviklet av <strong style={{ color: "#005147" }}>Hamim Ihrari</strong> for å gjøre faglig presisjon tilgjengelig for alle.
             </motion.p>
             <motion.div
-              variants={item}
+              variants={ITEM}
               style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}
             >
               {STATS.map(({ num, label, icon }) => (
@@ -549,18 +529,18 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
           >
             <motion.div
-              variants={item}
+              variants={ITEM}
               style={{ display: "inline-block", background: "#e0f2fe", color: "#0369a1", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
             >
               Fagverktøy
             </motion.div>
             <motion.h2
-              variants={item}
+              variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
               14 verktøy. 3 disipliner.
             </motion.h2>
-            <motion.p variants={item} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
+            <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
               Alle verktøy er bygget på gjeldende standarder og beregner korrekt — ingen innlogging, ingen ventetid.
             </motion.p>
           </motion.div>
@@ -577,7 +557,7 @@ export default function LandingPage() {
             >
               {/* Kategori-header */}
               <motion.div
-                variants={item}
+                variants={ITEM}
                 style={{ display: "flex", alignItems: "center", gap: "0.875rem", marginBottom: "1.5rem", paddingBottom: "1rem", borderBottom: "2px solid #f1f5f9" }}
               >
                 <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.75rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -598,7 +578,7 @@ export default function LandingPage() {
                   tool.comingSoon ? (
                     <ComingSoonCard key={tool.title} tool={tool} cat={cat} />
                   ) : (
-                    <motion.div key={tool.title} variants={item}>
+                    <motion.div key={tool.title} variants={ITEM}>
                       <Link href={tool.href!} style={{ textDecoration: "none", display: "block" }}>
                         <motion.div
                           className="card"
@@ -649,18 +629,18 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
           >
             <motion.div
-              variants={item}
+              variants={ITEM}
               style={{ display: "inline-block", background: "#fef9c3", color: "#a16207", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
             >
               Læringssenter
             </motion.div>
             <motion.h2
-              variants={item}
+              variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
               Forstå teorien bak verktøyene.
             </motion.h2>
-            <motion.p variants={item} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "38rem" }}>
+            <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "38rem" }}>
               Dypdykk i NS 5814, barrierestyring og byggherreforskriften. 22 fagartikler fordelt på 4 kategorier.
             </motion.p>
           </motion.div>
@@ -671,10 +651,10 @@ export default function LandingPage() {
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: "-60px" }}
-            variants={stagger}
+            variants={STAGGER}
           >
             {LEARNING_MODULES.map((mod) => (
-              <motion.div key={mod.id} variants={item}>
+              <motion.div key={mod.id} variants={ITEM}>
                 <Link href={mod.href} style={{ textDecoration: "none", display: "block", height: "100%" }}>
                   <motion.div
                     className="card"
@@ -731,14 +711,14 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
           >
             <motion.div
-              variants={item}
+              variants={ITEM}
               style={{ display: "inline-block", background: "#e0f2fe", color: "#0369a1", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
             >
               Bakgrunnen
             </motion.div>
 
             <motion.h2
-              variants={item}
+              variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.12 }}
             >
               Ett hode. 14 verktøy.
@@ -746,7 +726,7 @@ export default function LandingPage() {
 
             {/* Sitat-boks */}
             <motion.blockquote
-              variants={item}
+              variants={ITEM}
               style={{
                 margin: "0 0 2rem",
                 padding: "1.75rem 2rem",
@@ -764,7 +744,7 @@ export default function LandingPage() {
             </motion.blockquote>
 
             <motion.div
-              variants={item}
+              variants={ITEM}
               style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "1rem" }}
             >
               {[
@@ -797,18 +777,18 @@ export default function LandingPage() {
           variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
         >
           <motion.h2
-            variants={item}
+            variants={ITEM}
             style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#ffffff", marginBottom: "1rem", lineHeight: 1.12 }}
           >
             Klar til å levere bedre analyser?
           </motion.h2>
           <motion.p
-            variants={item}
+            variants={ITEM}
             style={{ fontSize: "1.0625rem", color: "rgba(255,255,255,0.65)", marginBottom: "2.25rem" }}
           >
             Alle 14 verktøy venter. Ingen konto, ingen ventetid.
           </motion.p>
-          <motion.div variants={item} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
+          <motion.div variants={ITEM} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
             <Link
               href="/dashboard"
               style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#ffffff", color: "#005147", fontWeight: 700, fontSize: "0.9375rem", padding: "0.875rem 2rem", borderRadius: "0.75rem", textDecoration: "none", transition: "opacity 150ms" }}

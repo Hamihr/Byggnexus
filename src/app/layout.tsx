@@ -6,11 +6,36 @@ import MotionProvider from "@/components/MotionProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.byggnexus.com"),
-  title: "ByggNexus · Læringsportal for Byggfag",
-  description: "Interaktiv læringsportal for ENØK, overvannshåndtering, HMS og kostnadsestimering",
-  alternates: {
-    canonical: "/",
+  title: {
+    default: "ByggNexus · 14 fagverktøy for byggingeniører",
+    template: "%s · ByggNexus",
   },
+  description: "ByggNexus · 14 fagverktøy for byggingeniører. Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis, uten innlogging.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "ByggNexus · 14 fagverktøy for byggingeniører",
+    description: "Risikostyring, WBS, CPM, U-verdi og mer. Utviklet av byggstudent Hamim Ihrari. Gratis, uten innlogging.",
+    url: "https://www.byggnexus.com",
+    siteName: "ByggNexus",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "ByggNexus — fagverktøy for byggingeniørstudenter",
+      },
+    ],
+    type: "website",
+    locale: "nb_NO",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ByggNexus · 14 fagverktøy for byggingeniører",
+    description: "Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis.",
+    images: ["/og-image.png"],
+  },
+  authors: [{ name: "Hamim Ihrari", url: "https://www.linkedin.com/in/hamim-ihrari-527816390/" }],
+  keywords: ["byggingeniør", "risikostyring", "NS 5814", "WBS", "CPM", "U-verdi", "TEK17", "overvann", "HMS", "ByggNexus"],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

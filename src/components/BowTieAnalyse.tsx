@@ -198,6 +198,7 @@ export default function BowTieAnalyse() {
 
   const diagramRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [arrows, setArrows] = useState<ArrowDef[]>([]);
 
   /* ── pending_bowtie_data fra ROS ── */
@@ -326,8 +327,15 @@ export default function BowTieAnalyse() {
   }, [state, beregnPiler]);
 
   useEffect(() => {
-    window.addEventListener("resize", beregnPiler);
-    return () => window.removeEventListener("resize", beregnPiler);
+    const debouncedResize = () => {
+      if (resizeTimerRef.current) clearTimeout(resizeTimerRef.current);
+      resizeTimerRef.current = setTimeout(beregnPiler, 100);
+    };
+    window.addEventListener("resize", debouncedResize, { passive: true });
+    return () => {
+      window.removeEventListener("resize", debouncedResize);
+      if (resizeTimerRef.current) clearTimeout(resizeTimerRef.current);
+    };
   }, [beregnPiler]);
 
   /* Kubisk bezier-path */
@@ -499,8 +507,9 @@ export default function BowTieAnalyse() {
           ))}
         </div>
 
-        {/* 5-kolonne layout med SVG-overlay */}
-        <div ref={containerRef} style={{ position: "relative" }}>
+        {/* 5-kolonne layout med SVG-overlay — overflow-x for mobil */}
+        <div style={{ overflowX: "auto", overflowY: "hidden", WebkitOverflowScrolling: "touch" as unknown as undefined }}>
+        <div ref={containerRef} style={{ position: "relative", minWidth: "640px" }}>
 
           {/* SVG pil-lag */}
           <svg
@@ -663,6 +672,7 @@ export default function BowTieAnalyse() {
 
           </div>
         </div>
+        </div>{/* /overflow-x wrapper */}
 
         {/* Flytlinje-legend */}
         <div style={{ marginTop: "1.5rem", paddingTop: "1rem", borderTop: "1px solid rgba(0,81,71,0.08)", display: "flex", gap: "2rem", flexWrap: "wrap" }}>
