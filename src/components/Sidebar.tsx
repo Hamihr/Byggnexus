@@ -18,7 +18,6 @@ interface Verktøy {
   ikon: string;
   label: string;
   subItem?: true;      // vises med ↳ innrykk (S-kurve under WBS)
-  comingSoon?: true;   // ikke-klikkbar, grå
 }
 
 interface Gruppe {
@@ -30,50 +29,22 @@ interface Gruppe {
 
 const GRUPPER: Gruppe[] = [
   {
-    id: "hms",
-    tittel: "HMS & Risikostyring",
+    id: "hmsKost",
+    tittel: "HMS, Risiko & Kostnadsstyring",
     ikon: "shield",
     verktøy: [
-      { href: "/ros",        ikon: "analytics",     label: "ROS – Risikoanalyse" },
-      { href: "/sja",        ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
-      { href: "/bowtie",     ikon: "hub",           label: "Bow Tie – Sløyfemodell" },
-      { href: "/eta",        ikon: "lan",           label: "ETA – Hendelsestre" },
-      { href: "/skaderisiko",ikon: "warning",       label: "Risikovurdering – NS 5814" },
-      { href: "/tg",         ikon: "assignment",    label: "TG – SINTEF Tilstand" },
-      { href: "/sha",        ikon: "gavel",         label: "SHA-Plan",    comingSoon: true },
-      { href: "/ruh",        ikon: "report",        label: "RUH-Skjema",  comingSoon: true },
-    ],
-  },
-  {
-    id: "prosjekt",
-    tittel: "Prosjektstyring",
-    ikon: "account_tree",
-    verktøy: [
-      { href: "/wbs",           ikon: "device_hub",     label: "WBS – Struktur" },
-      { href: "/evm",           ikon: "area_chart",     label: "S-kurve: Kumulativ kostnad", subItem: true },
-      { href: "/cpm",           ikon: "timeline",       label: "CPM – Kritisk vei" },
-      { href: "/pert-standard", ikon: "bar_chart",      label: "PERT – Trippelanslag" },
-      { href: "/pert-avansert", ikon: "analytics",      label: "PERT Avansert P1/P99" },
-      { href: "/kalkyle-risiko",ikon: "calculate",      label: "Kalkyle & Risiko" },
-      { href: "/fremdrift",     ikon: "gantt_chart",    label: "Fremdriftsplan", comingSoon: true },
-      { href: "/logistikk",     ikon: "local_shipping", label: "Logistikkanalyse", comingSoon: true },
-    ],
-  },
-  {
-    id: "ressurser",
-    tittel: "Ressurser & Dokumentasjon",
-    ikon: "folder_open",
-    verktøy: [
-      { href: "/hms-handbok",   ikon: "menu_book",      label: "HMS-Håndbok",   comingSoon: true },
-      { href: "/kvalitet",      ikon: "fact_check",     label: "Kvalitetsplan", comingSoon: true },
-      { href: "/avvik",         ikon: "report_problem", label: "Avviksmelding", comingSoon: true },
-      { href: "/maler",         ikon: "inventory_2",    label: "Mal-Arkiv",     comingSoon: true },
+      { href: "/ros",           ikon: "analytics",     label: "ROS – Risikoanalyse" },
+      { href: "/sja",           ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
+      { href: "/wbs",           ikon: "device_hub",    label: "WBS – Struktur" },
+      { href: "/evm",           ikon: "area_chart",    label: "S-kurve: Kumulativ kostnad", subItem: true },
+      { href: "/pert-standard", ikon: "bar_chart",     label: "Trippelanslag" },
+      { href: "/kalkyle-risiko",ikon: "calculate",     label: "Kalkyle & Risiko" },
     ],
   },
 ];
 
 function alleVerktøyHrefs() {
-  return GRUPPER.flatMap((g) => g.verktøy.filter((v) => !v.comingSoon).map((v) => v.href));
+  return GRUPPER.flatMap((g) => g.verktøy.map((v) => v.href));
 }
 
 export default function Sidebar({
@@ -103,7 +74,7 @@ export default function Sidebar({
   }, [pathname]);
 
   const [åpneGrupper, setÅpneGrupper] = useState<Set<string>>(() => {
-    return aktiveGruppe ? new Set([aktiveGruppe]) : new Set(["hms"]);
+    return aktiveGruppe ? new Set([aktiveGruppe]) : new Set(["hmsKost"]);
   });
 
   // Åpne gruppen som inneholder aktiv rute automatisk
@@ -320,7 +291,7 @@ export default function Sidebar({
             <p style={{ fontSize: "0.625rem", fontWeight: 700, letterSpacing: "0.1em", color: "var(--color-outline)", textTransform: "uppercase" }}>
               Ingeniørverktøy
             </p>
-            <Link href="/kalkulatorer" style={{
+            <Link href="/hub" style={{
               fontSize: "0.625rem", fontWeight: 600, color: "#005147",
               textDecoration: "none", letterSpacing: "0.04em",
             }}>
@@ -328,6 +299,7 @@ export default function Sidebar({
             </Link>
           </div>
 
+          {/* Enkeltgruppe */}
           {GRUPPER.map((gruppe) => {
             const erÅpen = åpneGrupper.has(gruppe.id);
             const harAktiv = gruppe.verktøy.some((v) => pathname === v.href);
@@ -371,24 +343,6 @@ export default function Sidebar({
                     {gruppe.verktøy.map((v) => {
                       const aktiv = pathname === v.href;
 
-                      if (v.comingSoon) {
-                        return (
-                          <div key={v.href} style={{
-                            display: "flex", alignItems: "center", gap: "0.5rem",
-                            padding: "0.35rem 0.75rem", borderRadius: "0.625rem",
-                            opacity: 0.45, cursor: "not-allowed",
-                            ...(v.subItem ? { paddingLeft: "1.625rem" } : {}),
-                          }}>
-                            {v.subItem && (
-                              <span style={{ fontSize: "0.65rem", color: "#94a3b8", lineHeight: 1, flexShrink: 0 }}>↳</span>
-                            )}
-                            <span className="material-symbols-outlined" style={{ fontSize: "13px", color: "#94a3b8" }}>{v.ikon}</span>
-                            <span style={{ fontSize: "0.75rem", color: "#94a3b8", lineHeight: 1.3 }}>{v.label}</span>
-                            <span style={{ marginLeft: "auto", fontSize: "0.55rem", fontWeight: 700, color: "#94a3b8", letterSpacing: "0.04em", textTransform: "uppercase" as const }}>Snart</span>
-                          </div>
-                        );
-                      }
-
                       if (v.subItem) {
                         return (
                           <Link key={v.href} href={v.href}
@@ -417,6 +371,21 @@ export default function Sidebar({
               </div>
             );
           })}
+
+          {/* Vis alle verktøy */}
+          <Link href="/hub" style={{
+            display: "flex", alignItems: "center", gap: "0.375rem",
+            padding: "0.4rem 0.75rem", borderRadius: "0.625rem",
+            fontSize: "0.75rem", fontWeight: 600, color: "#005147",
+            textDecoration: "none", marginTop: "0.25rem",
+            transition: "background 120ms",
+          }}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>apps</span>
+            Vis alle 15 verktøy...
+          </Link>
         </div>
       </nav>
 

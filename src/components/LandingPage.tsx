@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { STAGGER, ITEM } from "@/lib/animations";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,9 +32,7 @@ interface ToolEntry {
   icon: string;
   title: string;
   desc: string;
-  href?: string;
-  comingSoon?: true;
-  wbsLinked?: true;   // visuell kobling: "Knyttet til WBS"-tag
+  href: string;
 }
 
 const TOOL_CATEGORIES = [
@@ -50,20 +48,12 @@ const TOOL_CATEGORIES = [
     iconColor: "#005147",
     desc: "Fullstendig verktøysett for risikostyring, HMS-analyse og kostnadsstyring etter NS 5814:2021.",
     tools: [
-      // ── HMS & Sikkerhet ──────────────────────────────────────────────────
       { icon: "analytics",     title: "ROS-Analyse",                desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
       { icon: "verified_user", title: "SJA-Generator",             desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
-      { icon: "hub",           title: "Bow Tie-Analyse",           desc: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse.", href: "/bowtie" },
-      { icon: "lan",           title: "ETA Hendelsestre",          desc: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre.", href: "/eta" },
-      { icon: "warning",       title: "Skaderisiko",               desc: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814.", href: "/skaderisiko" },
-      { icon: "assignment",    title: "TG-Bibliotek",              desc: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424.", href: "/tg" },
-      // ── Styring & Kostnad ────────────────────────────────────────────────
-      { icon: "device_hub",   title: "WBS-Kalkulator",             desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
-      { icon: "area_chart",   title: "S-kurve: Kumulativ kostnad", desc: "EVM Dashboard — S-kurve med SPI og CPI for fremdrifts- og kostnadsindeks i sanntid.", href: "/evm", wbsLinked: true },
-      { icon: "bar_chart",    title: "Trippelanslag Standard",     desc: "Forventet varighet te = (a + 4m + b) / 6 — PERT-metoden for usikkerhetsstyring.", href: "/pert-standard" },
-      { icon: "query_stats",  title: "Trippelanslag Avansert",     desc: "P1/P99, standardavvik og Monte Carlo-simulering for avansert usikkerhetsanalyse.", href: "/pert-avansert" },
-      { icon: "timeline",     title: "CPM: Kritisk vei",           desc: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan.", href: "/cpm" },
-      { icon: "calculate",    title: "Kalkyle & Risiko",           desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
+      { icon: "device_hub",    title: "WBS-Kalkulator",            desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
+      { icon: "area_chart",    title: "S-kurve: Kumulativ kostnad", desc: "EVM Dashboard — S-kurve med SPI og CPI for fremdrifts- og kostnadsindeks i sanntid.", href: "/evm" },
+      { icon: "bar_chart",     title: "Trippelanslag",             desc: "Forventet varighet te = (a + 4m + b) / 6 — PERT-metoden for usikkerhetsstyring.", href: "/pert-standard" },
+      { icon: "calculate",     title: "Kalkyle & Risiko",          desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
     ] as ToolEntry[],
   },
 ];
@@ -112,7 +102,7 @@ const LEARNING_MODULES = [
 // ── Statistikk-banner ─────────────────────────────────────────────────────────
 
 const STATS = [
-  { num: "14", label: "Fagverktøy", icon: "build" },
+  { num: "15", label: "Fagverktøy", icon: "build" },
   { num: "22", label: "Læringsartikler", icon: "menu_book" },
   { num: "3",  label: "Fagkategorier", icon: "category" },
   { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
@@ -125,76 +115,6 @@ const STATS = [
 // SUB-KOMPONENTER
 // ─────────────────────────────────────────────────────────────────────────────
 
-function ComingSoonCard({ tool, cat }: { tool: ToolEntry; cat: typeof TOOL_CATEGORIES[0] }) {
-  const [showTooltip, setShowTooltip] = useState(false);
-  return (
-    <motion.div
-      variants={ITEM}
-      style={{ position: "relative" }}
-      onHoverStart={() => setShowTooltip(true)}
-      onHoverEnd={() => setShowTooltip(false)}
-    >
-      <div
-        className="card"
-        style={{
-          cursor: "not-allowed",
-          padding: "1.25rem",
-          borderTop: `4px solid ${cat.topBorderColor}`,
-          opacity: 0.58,
-          position: "relative",
-        }}
-      >
-        {/* Kategori-chip */}
-        <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem", background: cat.chipBg, color: cat.chipText, fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", letterSpacing: "0.05em", textTransform: "uppercase" as const }}>
-          {cat.chipLabel}
-        </div>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem" }}>
-          <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: cat.iconColor }}>{tool.icon}</span>
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h4 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b", margin: "0 0 0.3rem", letterSpacing: "-0.015em" }}>{tool.title}</h4>
-            <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, lineHeight: 1.55 }}>{tool.desc}</p>
-          </div>
-        </div>
-        <div style={{ marginTop: "0.875rem", display: "flex", alignItems: "center", gap: "0.375rem", fontSize: "0.8rem", fontWeight: 700, color: "#94a3b8" }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>schedule</span>
-          Kommer snart
-        </div>
-      </div>
-
-      {/* Tooltip */}
-      <AnimatePresence>
-        {showTooltip && (
-          <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            style={{
-              position: "absolute",
-              bottom: "calc(100% + 0.5rem)",
-              left: "50%",
-              transform: "translateX(-50%)",
-              background: "#1e293b",
-              color: "#ffffff",
-              fontSize: "0.75rem",
-              fontWeight: 500,
-              padding: "0.5rem 0.875rem",
-              borderRadius: "0.5rem",
-              whiteSpace: "nowrap" as const,
-              zIndex: 10,
-              pointerEvents: "none" as const,
-              boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
-            }}
-          >
-            Under utvikling — kommer snart!
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
 
 function AnimertRisikoMatrise() {
   return (
@@ -350,7 +270,7 @@ export default function LandingPage() {
             style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.5rem" }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>verified_user</span>
-            14 fagverktøy · 22 læringsartikler
+            15 fagverktøy · 22 læringsartikler
           </motion.div>
 
           <motion.h1
@@ -364,7 +284,7 @@ export default function LandingPage() {
             variants={ITEM}
             style={{ fontSize: "1.0625rem", lineHeight: 1.72, color: "#64748b", maxWidth: "30rem", marginBottom: "2.25rem" }}
           >
-            Ett hode, 14 verktøy. Utviklet av byggstudent Hamim Ihrari for å bringe ingeniørfaget inn i den digitale tidsalderen.
+            15 profesjonelle fagverktøy. Utviklet av byggstudent Hamim Ihrari for å bringe ingeniørfaget inn i den digitale tidsalderen.
           </motion.p>
 
           <motion.div variants={ITEM} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -412,8 +332,8 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.13, delayChildren: 0.05 } } }}
           >
             {[
-              { label: "HMS & Sikkerhet",   icon: "shield",       bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "6 verktøy" },
-              { label: "Styring & Kostnad", icon: "account_tree", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "6 verktøy" },
+              { label: "6 utvalgte verktøy",  icon: "star",      bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "HMS, Risiko & Kostnadsstyring" },
+              { label: "15 verktøy totalt",   icon: "dashboard", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "Se alle i KalkulatorHub" },
             ].map(({ label, icon, bg, color, border, count }) => (
               <motion.div
                 key={label}
@@ -447,7 +367,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1rem", lineHeight: 1.12 }}
             >
-              14 verktøy. Én plattform. Null kompromiss.
+              15 verktøy. Én plattform. Null kompromiss.
             </motion.h2>
             <motion.p
               variants={ITEM}
@@ -500,7 +420,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
-              12 verktøy. HMS, Risiko & Kostnadsstyring.
+              6 utvalgte verktøy. HMS, Risiko & Kostnadsstyring.
             </motion.h2>
             <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
               Alle verktøy er bygget på gjeldende standarder — ingen innlogging, ingen ventetid.
@@ -534,56 +454,56 @@ export default function LandingPage() {
                 </span>
               </motion.div>
 
-              {/* Verktøy-grid */}
+              {/* Verktøy-grid — 3×2 */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))", gap: "1rem" }}>
-                {cat.tools.map((tool) =>
-                  tool.comingSoon ? (
-                    <ComingSoonCard key={tool.title} tool={tool} cat={cat} />
-                  ) : (
-                    <motion.div key={tool.title} variants={ITEM}>
-                      <Link href={tool.href!} style={{ textDecoration: "none", display: "block" }}>
-                        <motion.div
-                          className="card"
-                          style={{ cursor: "pointer", padding: "1.25rem", borderTop: `4px solid ${cat.topBorderColor}`, position: "relative" }}
-                          whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,81,71,0.09), 0 4px 16px rgba(0,81,71,0.05)" }}
-                          transition={{ duration: 0.18 }}
-                        >
-                          {/* Kategori-chip + evt. WBS-tag */}
-                          <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.3rem" }}>
-                            <span style={{ background: cat.chipBg, color: cat.chipText, fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", letterSpacing: "0.05em", textTransform: "uppercase" as const }}>
-                              {cat.chipLabel}
-                            </span>
-                            {tool.wbsLinked && (
-                              <motion.span
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ delay: 0.2, duration: 0.35 }}
-                                style={{ display: "inline-flex", alignItems: "center", gap: "0.2rem", background: "#f1f5f9", border: "1px solid #cbd5e1", color: "#475569", fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.45rem", borderRadius: "0.375rem", letterSpacing: "0.04em", textTransform: "uppercase" as const, whiteSpace: "nowrap" as const }}
-                              >
-                                <span className="material-symbols-outlined" style={{ fontSize: "10px" }}>link</span>
-                                Knyttet til WBS
-                              </motion.span>
-                            )}
+                {cat.tools.map((tool) => (
+                  <motion.div key={tool.title} variants={ITEM}>
+                    <Link href={tool.href} style={{ textDecoration: "none", display: "block" }}>
+                      <motion.div
+                        className="card"
+                        style={{ cursor: "pointer", padding: "1.25rem", borderTop: `4px solid ${cat.topBorderColor}`, position: "relative" }}
+                        whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,81,71,0.09), 0 4px 16px rgba(0,81,71,0.05)" }}
+                        transition={{ duration: 0.18 }}
+                      >
+                        {/* Kategori-chip */}
+                        <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem" }}>
+                          <span style={{ background: cat.chipBg, color: cat.chipText, fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", letterSpacing: "0.05em", textTransform: "uppercase" as const }}>
+                            {cat.chipLabel}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem" }}>
+                          <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: cat.iconColor }}>{tool.icon}</span>
                           </div>
-                          <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem" }}>
-                            <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
-                              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: cat.iconColor }}>{tool.icon}</span>
-                            </div>
-                            <div style={{ flex: 1, minWidth: 0, paddingRight: "3.5rem" }}>
-                              <h4 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b", margin: "0 0 0.3rem", letterSpacing: "-0.015em" }}>{tool.title}</h4>
-                              <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, lineHeight: 1.55 }}>{tool.desc}</p>
-                            </div>
+                          <div style={{ flex: 1, minWidth: 0, paddingRight: "3.5rem" }}>
+                            <h4 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b", margin: "0 0 0.3rem", letterSpacing: "-0.015em" }}>{tool.title}</h4>
+                            <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, lineHeight: 1.55 }}>{tool.desc}</p>
                           </div>
-                          <div style={{ marginTop: "0.875rem", display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 700, color: "#005147" }}>
-                            Åpne verktøy
-                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_forward</span>
-                          </div>
-                        </motion.div>
-                      </Link>
-                    </motion.div>
-                  )
-                )}
+                        </div>
+                        <div style={{ marginTop: "0.875rem", display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 700, color: "#005147" }}>
+                          Åpne verktøy
+                          <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_forward</span>
+                        </div>
+                      </motion.div>
+                    </Link>
+                  </motion.div>
+                ))}
               </div>
+
+              {/* CTA — Se alle 15 verktøy */}
+              <motion.div variants={ITEM} style={{ marginTop: "2.5rem", textAlign: "center" }}>
+                <p style={{ fontSize: "0.9375rem", color: "#64748b", marginBottom: "1.25rem" }}>
+                  ByggNexus tilbyr nå 15 profesjonelle fagverktøy for ingeniører.
+                </p>
+                <Link
+                  href="/hub"
+                  className="btn-primary"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.75rem 1.75rem", textDecoration: "none" }}
+                >
+                  Se alle 15 verktøy
+                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
+                </Link>
+              </motion.div>
             </motion.div>
           ))}
         </div>
