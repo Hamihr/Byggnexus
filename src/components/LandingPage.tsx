@@ -511,17 +511,17 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              {/* CTA — Se alle 16 verktøy */}
+              {/* CTA — Se alle 18 verktøy */}
               <motion.div variants={ITEM} style={{ marginTop: "2.5rem", textAlign: "center" }}>
                 <p style={{ fontSize: "0.9375rem", color: "#64748b", marginBottom: "1.25rem" }}>
-                  ByggNexus tilbyr nå 16 profesjonelle fagverktøy for ingeniører.
+                  ByggNexus tilbyr nå 18 profesjonelle fagverktøy for ingeniører.
                 </p>
                 <Link
                   href="/hub"
                   className="btn-primary"
                   style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.75rem 1.75rem", textDecoration: "none" }}
                 >
-                  Utforsk alle 16 ingeniørverktøy
+                  Utforsk alle 18 ingeniørverktøy
                   <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
                 </Link>
               </motion.div>
@@ -637,7 +637,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.12 }}
             >
-              Ett hode. 16 verktøy.
+              Ett hode. 18 verktøy.
             </motion.h2>
 
             {/* Sitat-boks */}
@@ -656,7 +656,7 @@ export default function LandingPage() {
               }}
             >
               ByggNexus er broen mellom tunge standarder og moderne digitalisering, egenhendig utviklet av{" "}
-              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Som byggstudent så Hamim behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak. Resultatet er 16 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
+              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak, lå til grunn. Resultatet er 18 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
             </motion.blockquote>
 
             <motion.div
@@ -665,7 +665,7 @@ export default function LandingPage() {
             >
               {[
                 { icon: "person",  label: "Utviklet av", value: "Hamim Ihrari" },
-                { icon: "build",   label: "Verktøy",     value: "16 moduler" },
+                { icon: "build",   label: "Verktøy",     value: "18 moduler" },
                 { icon: "gavel",   label: "Standard",    value: "NS 5814:2021" },
               ].map(({ icon, label, value }) => (
                 <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
@@ -702,7 +702,7 @@ export default function LandingPage() {
             variants={ITEM}
             style={{ fontSize: "1.0625rem", color: "rgba(255,255,255,0.65)", marginBottom: "2.25rem" }}
           >
-            Alle 16 verktøy venter. Ingen konto, ingen ventetid.
+            Alle 18 verktøy venter. Ingen konto, ingen ventetid.
           </motion.p>
           <motion.div variants={ITEM} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
             <Link

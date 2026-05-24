@@ -4,7 +4,7 @@ import KalkulatorHub from "@/components/KalkulatorHub";
 
 export const metadata: Metadata = {
   title: "KalkulatorHub · ByggNexus",
-  description: "Alle 16 profesjonelle fagverktøy samlet — HMS & Risiko, Prosjektstyring og Tekniske beregninger.",
+  description: "Alle 18 profesjonelle fagverktøy samlet — HMS & Risiko, Prosjektstyring og Tekniske beregninger.",
 };
 
 export default function HubPage() {

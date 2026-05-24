@@ -10,14 +10,14 @@ import { Toaster } from "react-hot-toast";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.byggnexus.com"),
   title: {
-    default: "ByggNexus · 16 fagverktøy for byggingeniører",
+    default: "ByggNexus · 18 fagverktøy for byggingeniører",
     template: "%s · ByggNexus",
   },
-  description: "ByggNexus · 16 fagverktøy for byggingeniører. Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis, uten innlogging.",
+  description: "ByggNexus · 18 fagverktøy for byggingeniører. Risikostyring, SHA-plan, WBS, CPM, U-verdi og mer — gratis, uten innlogging.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "ByggNexus · 16 fagverktøy for byggingeniører",
-    description: "Risikostyring, WBS, CPM, U-verdi og mer. Utviklet av byggstudent Hamim Ihrari. Gratis, uten innlogging.",
+    title: "ByggNexus · 18 fagverktøy for byggingeniører",
+    description: "18 fagverktøy — risikostyring, SHA-plan, WBS, CPM, U-verdi og mer. Gratis, uten innlogging.",
     url: "https://www.byggnexus.com",
     siteName: "ByggNexus",
     images: [
@@ -33,8 +33,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ByggNexus · 16 fagverktøy for byggingeniører",
-    description: "Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis.",
+    title: "ByggNexus · 18 fagverktøy for byggingeniører",
+    description: "18 fagverktøy — risikostyring, SHA-plan, WBS, CPM, U-verdi og mer — gratis.",
     images: ["/og-image.png"],
   },
   authors: [{ name: "Hamim Ihrari", url: "https://www.linkedin.com/in/hamim-ihrari-527816390/" }],
