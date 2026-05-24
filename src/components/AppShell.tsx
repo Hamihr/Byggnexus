@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "./Sidebar";
+import CommandPalette from "./CommandPalette";
 import type { Article } from "@/lib/content";
 import {
   SIDEBAR_OPEN,
@@ -73,17 +74,8 @@ export default function AppShell({ children, categories, articles }: Props) {
           </span>
         </motion.button>
 
-        <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <div style={{
-            width: "1.75rem", height: "1.75rem", borderRadius: "0.5rem",
-            background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
-            <span style={{ color: "white", fontSize: "0.6rem", fontWeight: 800 }}>BN</span>
-          </div>
-          <span style={{ fontSize: "1rem", fontWeight: 800, letterSpacing: "-0.025em", color: "var(--color-on-surface)" }}>
-            ByggNexus
-          </span>
+        <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
+          <img src="/logo.svg" alt="ByggNexus" style={{ height: "2rem", width: "auto" }} />
         </Link>
       </header>
 
@@ -124,6 +116,9 @@ export default function AppShell({ children, categories, articles }: Props) {
       <main className="app-main">
         {children}
       </main>
+
+      {/* ── Command Palette (Cmd+K / Ctrl+K) ── */}
+      <CommandPalette articles={articles} />
     </>
   );
 }

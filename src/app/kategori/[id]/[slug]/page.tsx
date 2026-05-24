@@ -8,7 +8,6 @@ import FordroyningSkisse from "@/components/FordroyningSkisse";
 import SKurveGraf from "@/components/calculators/SKurveGraf";
 import RisikomatriseInteraktiv from "@/components/RisikomatriseInteraktiv";
 import SJAFlytskjema from "@/components/SJAFlytskjema";
-import UverdiKalkulator from "@/components/calculators/UverdiKalkulator";
 import Link from "next/link";
 
 // Slugs → which calculator to embed after article text
@@ -16,7 +15,6 @@ import Link from "next/link";
 // now direct users to the Kalkulator-hub instead of embedding a calculator here.
 const PERT_SLUGS = new Set(["Trippelanslag_og_Forventningsverdi"]);
 const QDIM_SLUGS = new Set(["Den_Rasjonelle_Formel"]);
-const UVERDI_SLUGS = new Set(["Varmetap_og_U_verdi", "NS3031_og_TEK17"]);
 
 // Slugs that get a "Åpne i Kalkulator-huben" CTA instead of embedded calculator
 const HUB_LINK_SLUGS: Record<string, string> = {
@@ -24,6 +22,9 @@ const HUB_LINK_SLUGS: Record<string, string> = {
   Rasjonell_Formel_Dimensjonering: "byggteknikk",
   Risikoavsetning_og_Budsjett: "prosjekt",
 };
+
+// U-verdi slugs → direct link to /u-verdi instead of embedding
+const UVERDI_SLUGS = new Set(["Varmetap_og_U_verdi", "NS3031_og_TEK17"]);
 
 export async function generateStaticParams() {
   const params: { id: string; slug: string }[] = [];
@@ -99,11 +100,25 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
 
       {showUverdi && (
         <div style={{ marginTop: "2.5rem" }}>
-          <div className="calculator-block-title">
-            <span className="material-symbols-outlined" style={{ fontSize: "1.125rem" }}>thermostat</span>
-            Kalkulator: U-verdi (lag-for-lag)
-          </div>
-          <UverdiKalkulator />
+          <Link href="/u-verdi" style={{ textDecoration: "none" }}>
+            <div style={{
+              display: "inline-flex", alignItems: "center", gap: "0.75rem",
+              padding: "1rem 1.5rem",
+              borderRadius: "1rem",
+              background: "linear-gradient(135deg, rgba(0,81,71,0.08), rgba(0,81,71,0.03))",
+              border: "1px solid rgba(0,81,71,0.15)",
+            }}>
+              <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "1.5rem" }}>thermostat</span>
+              <div>
+                <p style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary)" }}>
+                  Åpne U-verdi Kalkulator →
+                </p>
+                <p style={{ fontSize: "0.75rem", color: "var(--color-on-surface-variant)", marginTop: "0.125rem" }}>
+                  Lag-for-lag U-verdi beregning iht. NS-EN ISO 6946 og TEK17.
+                </p>
+              </div>
+            </div>
+          </Link>
         </div>
       )}
 

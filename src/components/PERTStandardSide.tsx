@@ -13,7 +13,7 @@ export default function PERTStandardSide() {
 
   function loadExample() {
     if (typeof window !== "undefined") {
-      localStorage.setItem(
+      sessionStorage.setItem(
         "pert-standard-example",
         JSON.stringify({ lo: 3, tv: 5, hv: 10 })
       );

@@ -8,7 +8,7 @@ const ALLE_VERKTØY = [
   { href: "/sja",           tittel: "SJA-Generator",            besk: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport",                  ikon: "verified_user", kategori: "HMS & Risiko" },
   { href: "/bowtie",        tittel: "Bow Tie-Analyse",          besk: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse",  ikon: "hub",           kategori: "HMS & Risiko" },
   { href: "/eta",           tittel: "ETA Hendelsestre",         besk: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre",               ikon: "lan",           kategori: "HMS & Risiko" },
-  { href: "/skaderisiko",   tittel: "Risikovurdering",          besk: "Risikoanalyse 5×5-matrise med for/etter-tiltak iht. NS 5814",                           ikon: "warning",       kategori: "HMS & Risiko" },
+  { href: "/skaderisiko",   tittel: "Risikovurdering",          besk: "5×5-risikomatrise S×K iht. NS 5815:2006 med for/etter-tiltak, ansvarlig, frist og PDF",  ikon: "warning",       kategori: "HMS & Risiko" },
   { href: "/tg",            tittel: "TG-Bibliotek",             besk: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424",          ikon: "assignment",    kategori: "HMS & Risiko" },
   // Prosjektstyring
   { href: "/wbs",           tittel: "WBS-Kalkulator",           besk: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport",     ikon: "device_hub",    kategori: "Prosjekt" },
@@ -21,6 +21,10 @@ const ALLE_VERKTØY = [
   { href: "/u-verdi",       tittel: "U-verdi",                  besk: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946",                            ikon: "layers",        kategori: "Teknisk" },
   { href: "/lcc",           tittel: "LCC-Kalkulator",           besk: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459",            ikon: "savings",       kategori: "Teknisk" },
   { href: "/overvann",      tittel: "Overvann",                 besk: "Rasjonell metode Q = C·I·A·kf + rørdimensjonering og fordrøyningsvolum",                 ikon: "water_drop",    kategori: "Teknisk" },
+  { href: "/koordinat",    tittel: "Koordinatkalkulator",      besk: "Polarmåling, pol/rekt-transformasjon og geodetisk kontroll — Gon, Grad og Rad",            ikon: "my_location",   kategori: "Teknisk" },
+  { href: "/varmetap",     tittel: "Varmetap & Energibehov",   besk: "NS 3031 gradtallsmetode — transmisjon, kuldebroer, infiltrasjon, ventilasjon og TEK17 §14-sjekk", ikon: "thermostat",    kategori: "Teknisk" },
+  // HMS (ekstra)
+  { href: "/sha-plan",    tittel: "SHA-Plan Generator",       besk: "Generer komplett SHA-plan iht. Byggherreforskriften 2009 — prosjektinfo, risikoer, tiltak og PDF", ikon: "gavel",         kategori: "HMS & Risiko" },
 ] as const;
 
 const KATEGORIER = ["Alle", "HMS & Risiko", "Prosjekt", "Teknisk"] as const;
@@ -64,7 +68,7 @@ export default function KalkulatorHub() {
           Ingeniørverktøy — Oversikt
         </h1>
         <p style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.82)", maxWidth: "44rem", lineHeight: 1.75, position: "relative" }}>
-          15 spesialiserte kalkulatorer og analyseverktøy for byggfag,
+          18 spesialiserte kalkulatorer og analyseverktøy for byggfag,
           prosjektstyring og HMS — alle basert på Norsk Standard og SINTEF Byggforsk.
         </p>
       </div>

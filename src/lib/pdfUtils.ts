@@ -22,6 +22,7 @@ export interface PDFConfig {
   subtitle?: string;
   standard?: string;
   prosjekt?: string;
+  ansvarlig?: string;
   prosjektNr?: string;
   revisjon?: string;
   dato?: string;
@@ -29,6 +30,26 @@ export interface PDFConfig {
   keyResults?: PDFKeyResult[];
   tables: PDFTable[];
   orientation?: "portrait" | "landscape";
+}
+
+export function drawPDFHeader(
+  doc: jsPDF,
+  title: string,
+  dato: string,
+  pageW: number
+): void {
+  const margin = 14;
+  const HEADER_H = 18;
+  doc.setFillColor(...TEAL_RGB);
+  doc.rect(0, 0, pageW, HEADER_H, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text("ByggNexus", margin, 12);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text(title, pageW / 2, 12, { align: "center" });
+  doc.text(dato, pageW - margin, 12, { align: "right" });
 }
 
 export function generateStandardPDF(config: PDFConfig): void {
@@ -46,20 +67,7 @@ export function generateStandardPDF(config: PDFConfig): void {
   const dato = config.dato ?? new Date().toLocaleDateString("nb-NO");
 
   // ── Teal header ──────────────────────────────────────────────────────────────
-  doc.setFillColor(...TEAL_RGB);
-  doc.rect(0, 0, pageW, HEADER_H, "F");
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("ByggNexus", margin, 12);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(config.title, margin + 30, 12);
-
-  doc.setFontSize(9);
-  doc.text(dato, pageW - margin, 12, { align: "right" });
+  drawPDFHeader(doc, config.title, dato, pageW);
 
   // ── Metadata row ─────────────────────────────────────────────────────────────
   let y = HEADER_H + 7;
@@ -69,6 +77,7 @@ export function generateStandardPDF(config: PDFConfig): void {
 
   const parts: string[] = [];
   if (config.prosjekt) parts.push(`Prosjekt: ${config.prosjekt}`);
+  if (config.ansvarlig) parts.push(`Ansvarlig: ${config.ansvarlig}`);
   if (config.prosjektNr) parts.push(`Nr: ${config.prosjektNr}`);
   if (config.revisjon) parts.push(`Rev: ${config.revisjon}`);
   if (config.utfortAv) parts.push(`Utført av: ${config.utfortAv}`);
@@ -112,19 +121,19 @@ export function generateStandardPDF(config: PDFConfig): void {
       startY: y,
       head: [table.columns],
       body: table.rows.map((row) => row.map(String)),
-      margin: { left: margin, right: margin },
+      margin: { left: margin, right: margin, top: HEADER_H + 5 },
       headStyles: { fillColor: TEAL_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
       bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: table.columnStyles,
-      didDrawPage: () => {
+      didDrawPage: (data) => {
+        drawPDFHeader(doc, config.title, dato, pageW);
+
         // Footer
-        const pg = (doc as unknown as { internal: { getCurrentPageInfo: () => { pageNumber: number } } })
-          .internal.getCurrentPageInfo().pageNumber;
         doc.setFontSize(7);
         doc.setTextColor(160, 160, 160);
         const footerLeft = [
-          `Side ${pg}`,
+          `Side ${data.pageNumber}`,
           config.standard,
           config.prosjektNr ? `Nr: ${config.prosjektNr}` : undefined,
           config.revisjon ? `Rev: ${config.revisjon}` : undefined,
@@ -132,10 +141,11 @@ export function generateStandardPDF(config: PDFConfig): void {
           .filter(Boolean)
           .join("  |  ");
         doc.text(footerLeft, margin, pageH - 5);
-        doc.text("byggnexus.com", pageW - margin, pageH - 5, { align: "right" });
+        doc.text("ByggNexus", pageW - margin, pageH - 5, { align: "right" });
       },
     });
 
+    // jspdf-autotable v5 exposes finalY as a side-effect on the doc object — no public API exists yet
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     y = (doc as any).lastAutoTable.finalY + 9;
   }
@@ -149,6 +159,7 @@ export function generateStandardPDF(config: PDFConfig): void {
 export interface HybridPDFConfig {
   title: string;
   prosjekt?: string;
+  ansvarlig?: string;
   dato?: string;
   standard?: string;
   orientation?: "portrait" | "landscape";
@@ -157,6 +168,8 @@ export interface HybridPDFConfig {
   /** Tabelldata (side 2 hvis visualElement finnes, ellers side 1) */
   table?: PDFTable & { kritiskeRader?: number[] };
   keyResults?: PDFKeyResult[];
+  /** Flytt grafen til siste side (etter tabell og sammendrag) */
+  graphLast?: boolean;
   filename: string;
 }
 
@@ -174,23 +187,19 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
     ? config.dato.split("-").reverse().join(".")
     : new Date().toLocaleDateString("nb-NO");
 
+  const hasMeta = !!(config.prosjekt || config.ansvarlig);
+  const contentStartY = hasMeta ? 29 : HEADER_H + 4;
+
   function drawHeader(title: string) {
-    doc.setFillColor(...TEAL_RGB);
-    doc.rect(0, 0, pageW, HEADER_H, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("ByggNexus", margin, 12);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(title, margin + 30, 12);
-    doc.setFontSize(9);
-    doc.text(datoDisplay, pageW - margin, 12, { align: "right" });
-    if (config.prosjekt) {
+    drawPDFHeader(doc, title, datoDisplay, pageW);
+    if (hasMeta) {
+      const parts: string[] = [];
+      if (config.prosjekt)  parts.push(`Prosjekt: ${config.prosjekt}`);
+      if (config.ansvarlig) parts.push(`Ansvarlig: ${config.ansvarlig}`);
       doc.setTextColor(50, 50, 50);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.text(`Prosjekt: ${config.prosjekt}`, margin, 25);
+      doc.text(parts.join("  |  "), margin, 25);
     }
   }
 
@@ -199,19 +208,18 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
     doc.setTextColor(160, 160, 160);
     doc.text(`Side ${pageNum}`, margin, pageH - 5);
     if (config.standard) doc.text(config.standard, pageW / 2, pageH - 5, { align: "center" });
-    doc.text("byggnexus.com", pageW - margin, pageH - 5, { align: "right" });
+    doc.text("ByggNexus", pageW - margin, pageH - 5, { align: "right" });
   }
 
-  // ── Side 1: Visuelt diagram ──────────────────────────────────────────────
-  if (config.visualElement) {
-    drawHeader(config.title);
-    const canvas = await html2canvas(config.visualElement as HTMLElement, {
-      scale: 2,
+  async function renderVisual(title: string, pageNum: number) {
+    const el = config.visualElement as HTMLElement;
+    drawHeader(title);
+    const canvas = await html2canvas(el, {
+      scale: Math.min(2, 3840 / Math.max(el.offsetWidth, 1)),
       backgroundColor: "#fdfcfb",
       useCORS: true,
     });
     const imgData = canvas.toDataURL("image/png");
-    const contentStartY = config.prosjekt ? 29 : HEADER_H + 4;
     const availW = pageW - 2 * margin;
     const availH = pageH - contentStartY - 12;
     const ratio = canvas.width / canvas.height;
@@ -219,15 +227,13 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
     let imgH = imgW / ratio;
     if (imgH > availH) { imgH = availH; imgW = imgH * ratio; }
     doc.addImage(imgData, "PNG", margin, contentStartY, imgW, imgH);
-    drawFooter(1);
+    drawFooter(pageNum);
   }
 
-  // ── Side 2 (eller side 1 hvis ingen visuell): Tabell ────────────────────
-  if (config.table) {
-    if (config.visualElement) doc.addPage();
+  function renderTable(tablePageOffset: number) {
+    if (!config.table) return;
     drawHeader(config.title + " — Oversikt");
-    const tableStartY = config.prosjekt ? 30 : HEADER_H + 5;
-    let y = tableStartY;
+    let y = hasMeta ? 30 : HEADER_H + 5;
 
     if (config.keyResults?.length) {
       const boxH = 14;
@@ -249,13 +255,12 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
     }
 
     const kritiske = new Set(config.table.kritiskeRader ?? []);
-    const pageOffset = config.visualElement ? 1 : 0;
 
     autoTable(doc, {
       startY: y,
       head: [config.table.columns],
       body: config.table.rows.map((r) => r.map(String)),
-      margin: { left: margin, right: margin },
+      margin: { left: margin, right: margin, top: HEADER_H + 5 },
       headStyles: { fillColor: TEAL_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
       bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
       alternateRowStyles: { fillColor: [248, 250, 252] },
@@ -271,9 +276,31 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
         }
       },
       didDrawPage: (data) => {
-        drawFooter(data.pageNumber + pageOffset);
+        drawHeader(config.title + " — Oversikt");
+        drawFooter(data.pageNumber + tablePageOffset);
       },
     });
+  }
+
+  if (config.graphLast) {
+    // ── Tabell først, graf sist ──────────────────────────────────────────────
+    if (config.table) {
+      renderTable(0);
+    }
+    if (config.visualElement) {
+      doc.addPage();
+      const grafPage = doc.getNumberOfPages();
+      await renderVisual(config.title + " — Sannsynlighetsfordeling", grafPage);
+    }
+  } else {
+    // ── Graf først (original rekkefølge) ─────────────────────────────────────
+    if (config.visualElement) {
+      await renderVisual(config.title, 1);
+    }
+    if (config.table) {
+      if (config.visualElement) doc.addPage();
+      renderTable(config.visualElement ? 1 : 0);
+    }
   }
 
   doc.save(config.filename);

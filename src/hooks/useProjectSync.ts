@@ -10,12 +10,12 @@ function dagsdato() {
 
 function lesLokal(key: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
-  return localStorage.getItem(key) ?? fallback;
+  return sessionStorage.getItem(key) ?? fallback;
 }
 
 /**
  * Delt prosjektnavn + dato på tvers av alle HMS-sider.
- * Verdiene synkroniseres via localStorage og storage-hendelser (cross-tab).
+ * Verdiene synkroniseres via sessionStorage og storage-hendelser (cross-tab).
  *
  * Nøkler:
  *   bn-prosjektnavn  — brukes i PDF-header, ProsjektInfo-felt
@@ -44,12 +44,12 @@ export function useProjectSync() {
   }, []);
 
   function setNavn(v: string) {
-    localStorage.setItem(KEY_NAVN, v);
+    sessionStorage.setItem(KEY_NAVN, v);
     setProsjektNavnState(v);
   }
 
   function setDato(v: string) {
-    localStorage.setItem(KEY_DATO, v);
+    sessionStorage.setItem(KEY_DATO, v);
     setProsjektDatoState(v);
   }
 

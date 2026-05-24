@@ -1,5 +1,8 @@
 "use client";
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import {
   LineChart,
   Line,
@@ -255,11 +258,29 @@ function VisBeregning({ last }: { last: PeriodCalc }) {
 export default function EVMDashboard() {
   const [periods, setPeriods] = useState<Period[]>(DEFAULT_PERIODS);
   const [loaded, setLoaded] = useState(false);
+  const [prosjektnavn, setProsjektnavn] = useState("");
+  const [ansvarlig, setAnsvarlig] = useState("");
+  const [user, setUser] = useState<User | null>(null);
 
-  // Load from localStorage on mount
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => ({ periods, prosjektnavn, ansvarlig }), [periods, prosjektnavn, ansvarlig]);
+
+  const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (Array.isArray(draft.periods) && draft.periods.length > 0) setPeriods(draft.periods);
+    if (typeof draft.prosjektnavn === "string") setProsjektnavn(draft.prosjektnavn);
+    if (typeof draft.ansvarlig === "string") setAnsvarlig(draft.ansvarlig);
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("evm", user?.uid ?? null, draftData, handleDraftLoad);
+
+  // Load from sessionStorage on mount
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -272,11 +293,11 @@ export default function EVMDashboard() {
     setLoaded(true);
   }, []);
 
-  // Save to localStorage on change (after initial load)
+  // Save to sessionStorage on change (after initial load)
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(periods));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(periods));
     } catch {
       // ignore storage errors
     }
@@ -341,17 +362,30 @@ export default function EVMDashboard() {
     const { default: autoTable } = await import("jspdf-autotable");
 
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const TEAL: [number, number, number] = [0, 81, 71];
 
-    // Header
+    // Teal header bar
+    doc.setFillColor(...TEAL);
+    doc.rect(0, 0, pageW, 18, "F");
+    doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.setTextColor(0, 81, 71);
-    doc.text("EVM Statusrapport", 14, 20);
-
+    doc.setFontSize(14);
+    doc.text("ByggNexus", 14, 12);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Generert: ${new Date().toLocaleDateString("nb-NO")} · NS-ISO 21508`, 14, 28);
+    doc.setFontSize(9);
+    doc.text("EVM Statusrapport", pageW / 2, 12, { align: "center" });
+    doc.text(new Date().toLocaleDateString("nb-NO"), pageW - 14, 12, { align: "right" });
+
+    // Metadata subline
+    const metaParts: string[] = [];
+    if (prosjektnavn) metaParts.push(`Prosjekt: ${prosjektnavn}`);
+    if (ansvarlig)    metaParts.push(`Ansvarlig: ${ansvarlig}`);
+    metaParts.push("NS-ISO 21508");
+    doc.setTextColor(50, 50, 50);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(metaParts.join("  |  "), 14, 25);
 
     // KPI summary
     doc.setFont("helvetica", "bold");
@@ -410,7 +444,7 @@ export default function EVMDashboard() {
     doc.text("ByggNexus · EVM Dashboard · NS-ISO 21508 · Pedagogisk verktøy — ikke for profesjonell bruk uten kontroll", 14, pageH - 8);
 
     doc.save("evm-statusrapport.pdf");
-  }, [calcRows, last, cumSPI, cumCPI]);
+  }, [calcRows, last, cumSPI, cumCPI, prosjektnavn, ansvarlig]);
 
   // Guide panel
   const guide = (
@@ -489,6 +523,31 @@ export default function EVMDashboard() {
       categoryHref="/kalkulatorer"
       guide={guide}
     >
+      {/* ── Metadata ── */}
+      <Card>
+        <div style={{ display: "flex", gap: "1.5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
+          {[
+            { label: "Prosjektnavn", value: prosjektnavn, setter: setProsjektnavn, placeholder: "Navn på prosjekt…" },
+            { label: "Ansvarlig",    value: ansvarlig,    setter: setAnsvarlig,    placeholder: "Navn på ansvarlig…" },
+          ].map(({ label, value, setter, placeholder }) => (
+            <div key={label} style={{ flex: 1, minWidth: "180px" }}>
+              <label style={{ fontSize: "0.625rem", fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase" as const, color: "#64748b", display: "block", marginBottom: "0.25rem" }}>
+                {label}
+              </label>
+              <input
+                type="text"
+                value={value}
+                onChange={(e) => setter(e.target.value)}
+                placeholder={placeholder}
+                style={{ ...inputStyle, border: "none", borderBottom: "1.5px solid rgba(0,81,71,0.2)", borderRadius: 0, backgroundColor: "transparent", padding: "0.25rem 0" }}
+                onFocus={(e) => (e.currentTarget.style.borderBottomColor = "#005147")}
+                onBlur={(e)  => (e.currentTarget.style.borderBottomColor = "rgba(0,81,71,0.2)")}
+              />
+            </div>
+          ))}
+        </div>
+      </Card>
+
       {/* ── Period input table ──────────────────────────────────────────────── */}
       <Card>
         <SectionLabel>Periodedata — PV, EV og AC per periode</SectionLabel>
@@ -630,6 +689,14 @@ export default function EVMDashboard() {
             Legg til periode
           </button>
 
+          {user && draftStatus !== "idle" && (
+            <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem", marginLeft: "auto" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+              </span>
+              {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+            </span>
+          )}
           <button
             onClick={exportPDF}
             style={{
@@ -645,7 +712,7 @@ export default function EVMDashboard() {
               display: "flex",
               alignItems: "center",
               gap: "0.375rem",
-              marginLeft: "auto",
+              marginLeft: user && draftStatus !== "idle" ? undefined : "auto",
             }}
             onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#5c2a19")}
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "#723521")}

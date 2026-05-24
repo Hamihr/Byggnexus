@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { STAGGER, ITEM } from "@/lib/animations";
+import LoginButton from "@/components/LoginButton";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // KONSTANTER
@@ -56,6 +57,24 @@ const TOOL_CATEGORIES = [
       { icon: "calculate",     title: "Kalkyle & Risiko",          desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
     ] as ToolEntry[],
   },
+  {
+    id: "tekniske-beregninger",
+    label: "Tekniske Beregninger",
+    icon: "engineering",
+    topBorderColor: "#b45309",
+    chipBg: "#fef3c7",
+    chipText: "#92400e",
+    chipLabel: "Teknisk",
+    color: "#fef3c7",
+    iconColor: "#b45309",
+    desc: "Tekniske kalkulatorer for bygningsfysikk, hydrologi og geodesi — iht. NS-EN ISO 6946, SVV V110 og Norsk Standard.",
+    tools: [
+      { icon: "my_location",   title: "Koordinatkalkulator",        desc: "Polarmåling, pol/rekt-transformasjon og geodetisk kontroll — Gon, Grad og Rad med feltmodus.", href: "/koordinat" },
+      { icon: "layers",        title: "U-verdi",                   desc: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946 med kuldebroer og presets.", href: "/u-verdi" },
+      { icon: "water_drop",    title: "Overvann",                  desc: "Rasjonell metode Q = C·I·A·kf + rørdimensjonering og fordrøyningsvolum iht. SVV V110.", href: "/overvann" },
+      { icon: "savings",       title: "LCC-Kalkulator",            desc: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459.", href: "/lcc" },
+    ] as ToolEntry[],
+  },
 ];
 
 // ── Læringsmoduler ────────────────────────────────────────────────────────────
@@ -102,7 +121,7 @@ const LEARNING_MODULES = [
 // ── Statistikk-banner ─────────────────────────────────────────────────────────
 
 const STATS = [
-  { num: "15", label: "Fagverktøy", icon: "build" },
+  { num: "18", label: "Fagverktøy", icon: "build" },
   { num: "22", label: "Læringsartikler", icon: "menu_book" },
   { num: "3",  label: "Fagkategorier", icon: "category" },
   { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
@@ -218,11 +237,8 @@ export default function LandingPage() {
       >
         <div style={{ maxWidth: "75rem", margin: "0 auto", padding: "1rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           {/* Logo */}
-          <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "0.625rem" }}>
-            <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: "linear-gradient(135deg, #005147, #0d9488)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <span style={{ color: "white", fontSize: "0.6rem", fontWeight: 900, letterSpacing: "0.04em" }}>BN</span>
-            </div>
-            <span style={{ fontWeight: 800, fontSize: "1.125rem", letterSpacing: "-0.03em", color: "#1e293b" }}>ByggNexus</span>
+          <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
+            <img src="/logo.svg" alt="ByggNexus" style={{ height: "1.75rem", width: "auto" }} />
           </Link>
 
           {/* Nav-lenker */}
@@ -239,15 +255,20 @@ export default function LandingPage() {
             ))}
           </nav>
 
-          {/* CTA */}
-          <Link
-            href="/dashboard"
-            className="btn-primary"
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", fontSize: "0.875rem", padding: "0.5rem 1.25rem", textDecoration: "none" }}
-          >
-            Åpne app
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
-          </Link>
+          {/* Innlogging + CTA (høyre side) */}
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <div style={{ width: "10.5rem" }}>
+              <LoginButton />
+            </div>
+            <Link
+              href="/dashboard"
+              className="btn-primary"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", fontSize: "0.875rem", padding: "0.5rem 1.25rem", textDecoration: "none" }}
+            >
+              Åpne app
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -270,7 +291,7 @@ export default function LandingPage() {
             style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.5rem" }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>verified_user</span>
-            15 fagverktøy · 22 læringsartikler
+            18 fagverktøy · 22 læringsartikler
           </motion.div>
 
           <motion.h1
@@ -284,7 +305,7 @@ export default function LandingPage() {
             variants={ITEM}
             style={{ fontSize: "1.0625rem", lineHeight: 1.72, color: "#64748b", maxWidth: "30rem", marginBottom: "2.25rem" }}
           >
-            15 profesjonelle fagverktøy. Utviklet av byggstudent Hamim Ihrari for å bringe ingeniørfaget inn i den digitale tidsalderen.
+            18 profesjonelle fagverktøy basert på Norsk Standard — for presisjon og effektivitet i hverdagen.
           </motion.p>
 
           <motion.div variants={ITEM} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -333,7 +354,7 @@ export default function LandingPage() {
           >
             {[
               { label: "6 utvalgte verktøy",  icon: "star",      bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "HMS, Risiko & Kostnadsstyring" },
-              { label: "15 verktøy totalt",   icon: "dashboard", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "Se alle i KalkulatorHub" },
+              { label: "18 verktøy totalt",   icon: "dashboard", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "Se alle i KalkulatorHub" },
             ].map(({ label, icon, bg, color, border, count }) => (
               <motion.div
                 key={label}
@@ -367,13 +388,13 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1rem", lineHeight: 1.12 }}
             >
-              15 verktøy. Én plattform. Null kompromiss.
+              18 verktøy. Én plattform. Null kompromiss.
             </motion.h2>
             <motion.p
               variants={ITEM}
               style={{ fontSize: "1rem", color: "#64748b", lineHeight: 1.72, marginBottom: "1.75rem" }}
             >
-              Hvert verktøy er bygget på norske standarder — NS 5814, NS-EN ISO 6946, NS 3453 og TEK17. Ingen estimater, ingen snarveier. Utviklet av <strong style={{ color: "#005147" }}>Hamim Ihrari</strong> for å gjøre faglig presisjon tilgjengelig for alle.
+              Hvert verktøy er bygget på norske standarder — NS 5814, NS-EN ISO 6946, NS 3453 og TEK17. Ingen estimater, ingen snarveier. Faglig presisjon tilgjengelig for alle.
             </motion.p>
             <motion.div
               variants={ITEM}
@@ -420,7 +441,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
-              6 utvalgte verktøy. HMS, Risiko & Kostnadsstyring.
+              10 utvalgte verktøy. HMS, Risiko, Kostnad & Teknisk.
             </motion.h2>
             <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
               Alle verktøy er bygget på gjeldende standarder — ingen innlogging, ingen ventetid.
@@ -490,17 +511,17 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              {/* CTA — Se alle 15 verktøy */}
+              {/* CTA — Se alle 16 verktøy */}
               <motion.div variants={ITEM} style={{ marginTop: "2.5rem", textAlign: "center" }}>
                 <p style={{ fontSize: "0.9375rem", color: "#64748b", marginBottom: "1.25rem" }}>
-                  ByggNexus tilbyr nå 15 profesjonelle fagverktøy for ingeniører.
+                  ByggNexus tilbyr nå 16 profesjonelle fagverktøy for ingeniører.
                 </p>
                 <Link
                   href="/hub"
                   className="btn-primary"
                   style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.75rem 1.75rem", textDecoration: "none" }}
                 >
-                  Se alle 15 verktøy
+                  Utforsk alle 16 ingeniørverktøy
                   <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
                 </Link>
               </motion.div>
@@ -616,7 +637,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.12 }}
             >
-              Ett hode. 14 verktøy.
+              Ett hode. 16 verktøy.
             </motion.h2>
 
             {/* Sitat-boks */}
@@ -635,7 +656,7 @@ export default function LandingPage() {
               }}
             >
               ByggNexus er broen mellom tunge standarder og moderne digitalisering, egenhendig utviklet av{" "}
-              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Som byggstudent så Hamim behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak. Resultatet er 14 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
+              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Som byggstudent så Hamim behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak. Resultatet er 16 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
             </motion.blockquote>
 
             <motion.div
@@ -644,7 +665,7 @@ export default function LandingPage() {
             >
               {[
                 { icon: "person",  label: "Utviklet av", value: "Hamim Ihrari" },
-                { icon: "build",   label: "Verktøy",     value: "15 moduler" },
+                { icon: "build",   label: "Verktøy",     value: "16 moduler" },
                 { icon: "gavel",   label: "Standard",    value: "NS 5814:2021" },
               ].map(({ icon, label, value }) => (
                 <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
@@ -681,7 +702,7 @@ export default function LandingPage() {
             variants={ITEM}
             style={{ fontSize: "1.0625rem", color: "rgba(255,255,255,0.65)", marginBottom: "2.25rem" }}
           >
-            Alle 14 verktøy venter. Ingen konto, ingen ventetid.
+            Alle 16 verktøy venter. Ingen konto, ingen ventetid.
           </motion.p>
           <motion.div variants={ITEM} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
             <Link

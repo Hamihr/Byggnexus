@@ -1,5 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import EngineeringLayout, {
   GuideSection,
@@ -10,10 +13,20 @@ import HendelsesTreKalkulator from "@/components/calculators/HendelsesTreKalkula
 
 export default function ETASide() {
   const [exampleKey, setExampleKey] = useState(0);
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+  // Minimal draft — just records that this tool was visited
+  const draftData = useMemo(() => ({ visited: true }), []);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const handleDraftLoad = useCallback((_draft: Partial<typeof draftData>) => {}, []);
+  useFirestoreDraft("eta-side", user?.uid ?? null, draftData, handleDraftLoad);
 
   function loadExample() {
     if (typeof window !== "undefined") {
-      localStorage.setItem("eta-example", JSON.stringify({ trigger: true }));
+      sessionStorage.setItem("eta-example", JSON.stringify({ trigger: true }));
     }
     setExampleKey((k) => k + 1);
   }

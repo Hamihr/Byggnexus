@@ -1,5 +1,8 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import {
   PieChart,
@@ -190,10 +193,32 @@ export default function OvervannKalkulator() {
   const [tcH, setTcH] = useState(10);    // høydeforskjell [m]
   const [showTc, setShowTc] = useState(false);
 
-  /* localStorage */
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(
+    () => ({ prosjekt, gjentaks, klimafaktor, surfaces, ledningsfall, pipeType }),
+    [prosjekt, gjentaks, klimafaktor, surfaces, ledningsfall, pipeType]
+  );
+
+  const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (draft.prosjekt !== undefined) setProsjekt(draft.prosjekt);
+    if (draft.gjentaks !== undefined) setGjentaks(draft.gjentaks);
+    if (draft.klimafaktor !== undefined) setKlimafaktor(draft.klimafaktor);
+    if (Array.isArray(draft.surfaces)) setSurfaces(draft.surfaces);
+    if (draft.ledningsfall !== undefined) setLedningsfall(draft.ledningsfall);
+    if (draft.pipeType !== undefined) setPipeType(draft.pipeType);
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("overvann", user?.uid ?? null, draftData, handleDraftLoad);
+
+  /* sessionStorage */
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("overvann-data");
+      const raw = sessionStorage.getItem("overvann-data");
       if (raw) {
         const saved = JSON.parse(raw);
         if (saved.prosjekt !== undefined) setProsjekt(saved.prosjekt);
@@ -210,7 +235,7 @@ export default function OvervannKalkulator() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem(
+      sessionStorage.setItem(
         "overvann-data",
         JSON.stringify({ prosjekt, gjentaks, klimafaktor, surfaces, ledningsfall, pipeType })
       );
@@ -390,6 +415,15 @@ export default function OvervannKalkulator() {
       <div style={S.card}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
           <p style={{ ...S.label, margin: 0 }}>Prosjektinformasjon</p>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          {user && draftStatus !== "idle" && (
+            <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+              </span>
+              {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+            </span>
+          )}
           <button
             onClick={eksporterPDF}
             style={{
@@ -404,6 +438,7 @@ export default function OvervannKalkulator() {
             <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>
             PDF
           </button>
+          </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
           <div style={{ gridColumn: "1 / -1" }}>

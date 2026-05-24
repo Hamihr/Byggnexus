@@ -1,11 +1,15 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { BlockMath, InlineMath } from "react-katex";
+import { generateStandardPDF } from "@/lib/pdfUtils";
 import EngineeringLayout, {
   GuideSection,
   GuideFormula,
   GuideExampleButton,
 } from "@/components/layout/EngineeringLayout";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 
 // ─── Typer ───────────────────────────────────────────────────────────────────
 
@@ -154,12 +158,100 @@ function BeregningSteg({ steg, formel, resultat, notat }: {
 
 export default function LCCKalkulator() {
   const [inp, setInp] = useState<Inputs>(TOM);
+  const [prosjektnavn, setProsjektnavn] = useState("");
+  const [ansvarlig, setAnsvarlig] = useState("");
 
   function set(key: keyof Inputs) {
     return (v: string) => setInp((prev) => ({ ...prev, [key]: v }));
   }
 
   const res = useMemo(() => beregn(inp), [inp]);
+
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => ({ ...inp, prosjektnavn, ansvarlig }), [inp, prosjektnavn, ansvarlig]);
+  const handleDraftLoad = useCallback((draft: Partial<Inputs & { prosjektnavn: string; ansvarlig: string }>) => {
+    setInp((prev) => ({
+      ...prev,
+      ...(draft.investering !== undefined ? { investering: draft.investering } : {}),
+      ...(draft.besparelse !== undefined ? { besparelse: draft.besparelse } : {}),
+      ...(draft.rente !== undefined ? { rente: draft.rente } : {}),
+      ...(draft.energiprisvekst !== undefined ? { energiprisvekst: draft.energiprisvekst } : {}),
+      ...(draft.periode !== undefined ? { periode: draft.periode } : {}),
+      ...(draft.vedlikehold !== undefined ? { vedlikehold: draft.vedlikehold } : {}),
+      ...(draft.restverdi !== undefined ? { restverdi: draft.restverdi } : {}),
+    }));
+    if (typeof draft.prosjektnavn === "string") setProsjektnavn(draft.prosjektnavn);
+    if (typeof draft.ansvarlig === "string") setAnsvarlig(draft.ansvarlig);
+  }, []);
+  const draftStatus: DraftStatus = useFirestoreDraft("lcc", user?.uid ?? null, draftData, handleDraftLoad);
+
+  // ── PDF-eksport ─────────────────────────────────────────────────────────────
+  function eksporterPDF() {
+    if (!res) return;
+    const I  = parseFloat(inp.investering) || 0;
+    const B  = parseFloat(inp.besparelse)  || 0;
+    const r  = parseFloat(inp.rente)       || 0;
+    const p  = parseFloat(inp.energiprisvekst) || 0;
+    const n  = parseFloat(inp.periode)     || 0;
+    const V  = parseFloat(inp.vedlikehold) || 0;
+    const RV = parseFloat(inp.restverdi)   || 0;
+
+    generateStandardPDF({
+      title: "LCC-Analyse",
+      standard: "NS-EN 15459 · Finansdepartementet",
+      prosjekt: prosjektnavn || undefined,
+      ansvarlig: ansvarlig || undefined,
+      orientation: "portrait",
+      keyResults: [
+        { label: "Netto nåverdi (NNV)", value: fmtKr(res.NNV) },
+        { label: "NV besparelser",       value: fmtKr(res.NV_B) },
+        ...(res.tilbakebetalingstid !== null
+          ? [{ label: "Tilbakebetaling (nom.)", value: fmt(res.tilbakebetalingstid, 1) + " år" }]
+          : []),
+      ],
+      tables: [
+        {
+          title: "Inndata",
+          columns: ["Parameter", "Verdi"],
+          rows: [
+            ["Investeringskostnad (I)", fmtKr(I)],
+            ["Årlig besparelse (B)", fmtKr(B) + "/år"],
+            ["Kalkulasjonsrente (r)", fmt(r, 2) + " %"],
+            ["Energiprisvekst (p)", fmt(p, 2) + " %"],
+            ["Analyseperiode (n)", fmt(n, 0) + " år"],
+            ["Vedlikehold/år (V)", fmtKr(V) + "/år"],
+            ["Restverdi (RV)", fmtKr(RV)],
+          ],
+          columnStyles: {
+            0: { halign: "left" as const },
+            1: { halign: "right" as const },
+          },
+        },
+        {
+          title: "Beregningsresultater",
+          columns: ["Størrelse", "Formel", "Verdi"],
+          rows: [
+            ["Effektiv rente r_eff", `r - p = ${fmt(r,2)}% - ${fmt(p,2)}%`, fmt(res.rEff * 100, 2) + " %"],
+            ["Annuitetsfaktor (AF)", `((1+r_eff)^n - 1) / (r_eff × (1+r_eff)^n)`, fmt(res.AF, 3)],
+            ["NV besparelser (NV_B)", `B × AF = ${fmtKr(B)} × ${fmt(res.AF,3)}`, fmtKr(res.NV_B)],
+            ...(V > 0 ? [["NV vedlikehold (NV_V)", `V × AF = ${fmtKr(V)} × ${fmt(res.AF,3)}`, fmtKr(res.NV_V)]] : []),
+            ...(RV > 0 ? [["NV restverdi (NV_RV)", `RV / (1+r_eff)^n`, fmtKr(res.NV_RV)]] : []),
+            ["Netto nåverdi (NNV)", `NV_B - I${V > 0 ? " - NV_V" : ""}${RV > 0 ? " + NV_RV" : ""}`, fmtKr(res.NNV)],
+          ] as [string, string, string][],
+          columnStyles: {
+            0: { halign: "left" as const },
+            1: { halign: "left" as const },
+            2: { halign: "right" as const },
+          },
+        },
+      ],
+    });
+  }
 
   const guide = (
     <>
@@ -229,9 +321,42 @@ export default function LCCKalkulator() {
         border: "1.5px solid rgba(0,81,71,0.12)",
         padding: "1.5rem 1.5rem 1rem", marginBottom: "1.25rem",
       }}>
-        <p style={{ fontSize: "0.6875rem", fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "#005147", marginBottom: "1rem" }}>
-          Inndata
-        </p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+          <p style={{ fontSize: "0.6875rem", fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "#005147", margin: 0 }}>
+            Inndata
+          </p>
+          {user && draftStatus !== "idle" && (
+            <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+              </span>
+              {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+            </span>
+          )}
+        </div>
+
+        {/* Metadata */}
+        <div style={{ display: "flex", gap: "1.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
+          {[
+            { label: "Prosjektnavn", value: prosjektnavn, setter: setProsjektnavn, placeholder: "Navn på prosjekt…" },
+            { label: "Ansvarlig",    value: ansvarlig,    setter: setAnsvarlig,    placeholder: "Navn på ansvarlig…" },
+          ].map(({ label, value, setter, placeholder }) => (
+            <div key={label} style={{ flex: 1, minWidth: "180px" }}>
+              <label style={{ fontSize: "0.625rem", fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase" as const, color: "#64748b", display: "block", marginBottom: "0.25rem" }}>
+                {label}
+              </label>
+              <input
+                type="text"
+                value={value}
+                onChange={(e) => setter(e.target.value)}
+                placeholder={placeholder}
+                style={{ width: "100%", background: "none", border: "none", borderBottom: "1.5px solid rgba(0,81,71,0.2)", fontSize: "0.875rem", fontFamily: "Manrope, sans-serif", color: "#1e293b", outline: "none", padding: "0.25rem 0", transition: "border-color 150ms" }}
+                onFocus={(e) => (e.currentTarget.style.borderBottomColor = "#005147")}
+                onBlur={(e)  => (e.currentTarget.style.borderBottomColor = "rgba(0,81,71,0.2)")}
+              />
+            </div>
+          ))}
+        </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1.5rem" }}>
           <div>
@@ -382,6 +507,24 @@ export default function LCCKalkulator() {
             calculate
           </span>
           Fyll inn investeringskostnad, besparelse og periode for å starte beregningen.
+        </div>
+      )}
+
+      {res && (
+        <div style={{ marginTop: "1rem", display: "flex", justifyContent: "flex-end" }}>
+          <button
+            onClick={eksporterPDF}
+            style={{
+              display: "flex", alignItems: "center", gap: "0.375rem",
+              padding: "0.5rem 1rem", borderRadius: "0.625rem",
+              backgroundColor: "#005147", color: "white",
+              border: "none", cursor: "pointer",
+              fontFamily: "Manrope, sans-serif", fontSize: "0.8125rem", fontWeight: 600,
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "1rem" }}>picture_as_pdf</span>
+            Eksporter PDF
+          </button>
         </div>
       )}
     </EngineeringLayout>

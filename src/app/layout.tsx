@@ -3,17 +3,20 @@ import "./globals.css";
 import { CATEGORIES, getAllArticles } from "@/lib/content";
 import AppShell from "@/components/AppShell";
 import MotionProvider from "@/components/MotionProvider";
+import { GoogleAnalytics } from "@next/third-parties/google";
+import { Analytics } from "@vercel/analytics/react";
+import { Toaster } from "react-hot-toast";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.byggnexus.com"),
   title: {
-    default: "ByggNexus · 14 fagverktøy for byggingeniører",
+    default: "ByggNexus · 16 fagverktøy for byggingeniører",
     template: "%s · ByggNexus",
   },
-  description: "ByggNexus · 14 fagverktøy for byggingeniører. Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis, uten innlogging.",
+  description: "ByggNexus · 16 fagverktøy for byggingeniører. Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis, uten innlogging.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "ByggNexus · 14 fagverktøy for byggingeniører",
+    title: "ByggNexus · 16 fagverktøy for byggingeniører",
     description: "Risikostyring, WBS, CPM, U-verdi og mer. Utviklet av byggstudent Hamim Ihrari. Gratis, uten innlogging.",
     url: "https://www.byggnexus.com",
     siteName: "ByggNexus",
@@ -30,7 +33,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ByggNexus · 14 fagverktøy for byggingeniører",
+    title: "ByggNexus · 16 fagverktøy for byggingeniører",
     description: "Utviklet av Hamim Ihrari. Risikostyring, WBS, CPM, U-verdi og mer — gratis.",
     images: ["/og-image.png"],
   },
@@ -60,7 +63,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </AppShell>
         </MotionProvider>
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            style: { fontFamily: "Manrope, sans-serif", fontSize: "0.875rem" },
+            success: { iconTheme: { primary: "#005147", secondary: "#fff" } },
+          }}
+        />
+        <Analytics />
       </body>
+      <GoogleAnalytics gaId="G-C9FWZ3MMJF" />
     </html>
   );
 }

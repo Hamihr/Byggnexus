@@ -13,7 +13,7 @@ export default function PERTAvansertSide() {
 
   function loadExample() {
     if (typeof window !== "undefined") {
-      localStorage.setItem(
+      sessionStorage.setItem(
         "pert-avansert-example",
         JSON.stringify({ p1: 8, mv: 14, p99: 35 })
       );

@@ -1,5 +1,8 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 
 /* ─── Types ─────────────────────────────────────────────── */
 interface SJARad {
@@ -175,10 +178,28 @@ export default function SJAGenerator() {
   });
   const [rader, setRader] = useState<SJARad[]>([]);
   const tableRef = useRef<HTMLDivElement>(null);
+  const [user, setUser] = useState<User | null>(null);
 
-  // localStorage persistering
   useEffect(() => {
-    const lagret = localStorage.getItem("sja-data");
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => ({ header, rader }), [header, rader]);
+
+  const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (draft.header) setHeader(draft.header);
+    if (Array.isArray(draft.rader) && draft.rader.length > 0) {
+      setRader(draft.rader);
+      setVisModal(false);
+    }
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("sja", user?.uid ?? null, draftData, handleDraftLoad);
+
+  // sessionStorage persistering
+  useEffect(() => {
+    const lagret = sessionStorage.getItem("sja-data");
     if (lagret) {
       try {
         const data = JSON.parse(lagret);
@@ -193,7 +214,7 @@ export default function SJAGenerator() {
 
   useEffect(() => {
     if (!visModal) {
-      localStorage.setItem("sja-data", JSON.stringify({ header, rader }));
+      sessionStorage.setItem("sja-data", JSON.stringify({ header, rader }));
     }
   }, [header, rader, visModal]);
 
@@ -212,7 +233,7 @@ export default function SJAGenerator() {
 
   const leggTilRad = () => setRader((rs) => [...rs, lagRad()]);
   const fjernRad = (id: string) => setRader((rs) => rs.filter((r) => r.id !== id));
-  const nullstill = () => { setRader([]); setVisModal(true); localStorage.removeItem("sja-data"); };
+  const nullstill = () => { setRader([]); setVisModal(true); sessionStorage.removeItem("sja-data"); };
 
   /* PDF-eksport */
   const eksporterPDF = useCallback(async () => {
@@ -344,7 +365,15 @@ export default function SJAGenerator() {
               Sikker Jobb Analyse iht. <strong>NS 5814</strong> · Risikovurdering per arbeidsoperasjon
             </p>
           </div>
-          <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap", alignItems: "center" }}>
+            {user && draftStatus !== "idle" && (
+              <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                  {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+                </span>
+                {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+              </span>
+            )}
             <button
               onClick={nullstill}
               style={{

@@ -1,5 +1,8 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import EngineeringLayout, {
   GuideSection,
@@ -297,6 +300,21 @@ const S = {
 export default function CPMKalkulator() {
   const [aktiviteter, setAktiviteter] = useState<Aktivitet[]>(DEMO_AKTIVITETER);
   const [prosjektNavn, setProsjektNavn] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => ({ prosjektNavn, aktiviteter }), [prosjektNavn, aktiviteter]);
+
+  const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (draft.prosjektNavn !== undefined) setProsjektNavn(draft.prosjektNavn);
+    if (Array.isArray(draft.aktiviteter) && draft.aktiviteter.length > 0) setAktiviteter(draft.aktiviteter);
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("cpm", user?.uid ?? null, draftData, handleDraftLoad);
   const [nyNavn, setNyNavn] = useState("");
   const [nyVarighet, setNyVarighet] = useState("");
   const [nyForutsetninger, setNyForutsetninger] = useState("");
@@ -305,10 +323,10 @@ export default function CPMKalkulator() {
   const [showCalc, setShowCalc] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
-  // ── localStorage ─────────────────────────────────────────────────────────────
+  // ── sessionStorage ─────────────────────────────────────────────────────────────
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("cpm-data");
+      const raw = sessionStorage.getItem("cpm-data");
       if (raw) {
         const d = JSON.parse(raw);
         if (d.prosjektNavn) setProsjektNavn(d.prosjektNavn);
@@ -321,14 +339,14 @@ export default function CPMKalkulator() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem("cpm-data", JSON.stringify({ prosjektNavn, aktiviteter }));
+      sessionStorage.setItem("cpm-data", JSON.stringify({ prosjektNavn, aktiviteter }));
     } catch { /* ignore */ }
   }, [prosjektNavn, aktiviteter, hydrated]);
 
   // ── WBS-import ────────────────────────────────────────────────────────────────
   function importFraWBS() {
     try {
-      const raw = localStorage.getItem("cpm-import-wbs");
+      const raw = sessionStorage.getItem("cpm-import-wbs");
       if (!raw) { setWbsImportMsg("Ingen WBS-data funnet. Eksporter fra WBS-siden først."); return; }
       const parsed: Aktivitet[] = JSON.parse(raw);
       if (!Array.isArray(parsed) || parsed.length === 0) { setWbsImportMsg("WBS-data er tom."); return; }
@@ -442,7 +460,15 @@ export default function CPMKalkulator() {
               style={S.input}
             />
           </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+            {user && draftStatus !== "idle" && (
+              <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                  {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+                </span>
+                {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+              </span>
+            )}
             <button
               onClick={importFraWBS}
               style={{ ...S.btn, backgroundColor: "rgba(0,81,71,0.08)", color: "#005147" }}

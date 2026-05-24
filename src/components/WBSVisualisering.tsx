@@ -1,5 +1,8 @@
 "use client";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 
 /* ─── Types ─────────────────────────────────────────────── */
@@ -394,14 +397,31 @@ export default function WBSVisualisering() {
   const [visCPMModal, setVisCPMModal]   = useState(false);
   const [prosjektNavn, setProsjektNavn] = useState("Nytt Prosjekt");
   const [eksporterer, setEksporterer]   = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => tre, [tre]);
+
+  const handleDraftLoad = useCallback((draft: Partial<WBSNode>) => {
+    if (draft.id !== undefined) {
+      setTre(assignWbsCodes(draft as WBSNode));
+      if ((draft as WBSNode).name) setProsjektNavn((draft as WBSNode).name);
+    }
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("wbs", user?.uid ?? null, draftData, handleDraftLoad);
 
   // pdfCaptureRef: wrapper med padding → unngår avkutting av kanter
   const pdfCaptureRef  = useRef<HTMLDivElement>(null);
   const svgContainerRef = useRef<HTMLDivElement>(null);
 
-  /* localStorage */
+  /* sessionStorage */
   useEffect(() => {
-    const lagret = localStorage.getItem("bn-wbs-data");
+    const lagret = sessionStorage.getItem("bn-wbs-data");
     if (lagret) {
       try {
         const parsed: WBSNode = JSON.parse(lagret);
@@ -412,7 +432,7 @@ export default function WBSVisualisering() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("bn-wbs-data", JSON.stringify(tre));
+    sessionStorage.setItem("bn-wbs-data", JSON.stringify(tre));
   }, [tre]);
 
   /* Mutasjon-wrapper — reberegner alltid WBS-koder */
@@ -551,7 +571,7 @@ export default function WBSVisualisering() {
   /* CPM-eksport */
   const eksporterCPM = useCallback(() => {
     const løvnoder = hentLøvnoder(tre);
-    localStorage.setItem("cpm-import-wbs", JSON.stringify(
+    sessionStorage.setItem("cpm-import-wbs", JSON.stringify(
       løvnoder.map((n) => ({ name: `${n.wbsCode} ${n.name}`, duration: n.hours, resource: "" }))
     ));
     setVisCPMModal(true);
@@ -561,7 +581,7 @@ export default function WBSVisualisering() {
     if (confirm("Nullstille WBS-treet? All data slettes.")) {
       setTre(STANDARD_TRE);
       setProsjektNavn("Nytt Prosjekt");
-      localStorage.removeItem("bn-wbs-data");
+      sessionStorage.removeItem("bn-wbs-data");
     }
   }, []);
 
@@ -601,7 +621,15 @@ export default function WBSVisualisering() {
               Interaktiv WBS · Klikk node for å redigere · «+» for å legge til under-oppgave
             </p>
           </div>
-          <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap", alignItems: "center" }}>
+            {user && draftStatus !== "idle" && (
+              <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                  {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+                </span>
+                {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+              </span>
+            )}
             <button onClick={nullstill} style={{ padding: "0.5rem 1rem", borderRadius: "0.625rem", border: "1.5px solid #dc2626", backgroundColor: "white", color: "#dc2626", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Nullstill</button>
             <button onClick={eksporterCPM} style={{ padding: "0.5rem 1rem", borderRadius: "0.625rem", border: "1.5px solid #0d9488", backgroundColor: "white", color: "#0d9488", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Send til CPM</button>
             <button onClick={eksporterPDF} disabled={eksporterer}

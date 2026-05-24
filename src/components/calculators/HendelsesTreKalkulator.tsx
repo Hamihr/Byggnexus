@@ -1,5 +1,8 @@
 "use client";
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import {
   DndContext,
@@ -18,6 +21,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { drawPDFHeader } from "@/lib/pdfUtils";
 
 // ── Konstanter ────────────────────────────────────────────────────────────────
 const TEAL   = "#005147";
@@ -368,13 +372,29 @@ export default function HendelsesTreKalkulator() {
   const [showCalc, setShowCalc]         = useState(false);
   const [hydrated, setHydrated]         = useState(false);
   const [pdfLaster, setPdfLaster]       = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => ({ hendelse, barrierer, treeSettings }), [hendelse, barrierer, treeSettings]);
+
+  const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (draft.hendelse !== undefined) setHendelse(draft.hendelse);
+    if (Array.isArray(draft.barrierer)) setBarrierer(draft.barrierer);
+    if (draft.treeSettings !== undefined) setTreeSettings(draft.treeSettings);
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("eta", user?.uid ?? null, draftData, handleDraftLoad);
 
   const printAreaRef = useRef<HTMLDivElement>(null);
 
-  // ── localStorage ─────────────────────────────────────────────────────────────
+  // ── sessionStorage ─────────────────────────────────────────────────────────────
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("eta-tree-data");
+      const raw = sessionStorage.getItem("eta-tree-data");
       if (raw) {
         const d = JSON.parse(raw);
         if (d.hendelse)    setHendelse(d.hendelse);
@@ -388,7 +408,7 @@ export default function HendelsesTreKalkulator() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem("eta-tree-data", JSON.stringify({ hendelse, barrierer, treeSettings }));
+      sessionStorage.setItem("eta-tree-data", JSON.stringify({ hendelse, barrierer, treeSettings }));
     } catch { /* ignore */ }
   }, [hendelse, barrierer, treeSettings, hydrated]);
 
@@ -652,9 +672,9 @@ export default function HendelsesTreKalkulator() {
     try {
       const html2canvas = (await import("html2canvas")).default;
 
-      // Prosjektinfo fra localStorage
-      const prosjekt = localStorage.getItem("bn-prosjektnavn") || "Ikke angitt";
-      const dato = localStorage.getItem("bn-prosjektdato") || new Date().toISOString().split("T")[0];
+      // Prosjektinfo fra sessionStorage
+      const prosjekt = sessionStorage.getItem("bn-prosjektnavn") || "Ikke angitt";
+      const dato = sessionStorage.getItem("bn-prosjektdato") || new Date().toISOString().split("T")[0];
       const safe = (s: string) => s.replace(/[^a-zA-Z0-9æøåÆØÅ]/g, "_").slice(0, 30);
       const datoVis = dato.split("-").reverse().join(".");
 
@@ -672,8 +692,8 @@ export default function HendelsesTreKalkulator() {
         return;
       }
 
-      const TEAL_PDF: [number, number, number] = [13, 148, 136]; // #0d9488
-      const HEADER_H = 20;
+      const TEAL_PDF: [number, number, number] = [0, 81, 71];
+      const HEADER_H = 18;
       const MARGIN = 14;
 
       // ── Side 1: Landscape – SVG-diagram ──────────────────────────────────────
@@ -682,17 +702,7 @@ export default function HendelsesTreKalkulator() {
       let H = doc.internal.pageSize.getHeight();
 
       // Teal-header
-      doc.setFillColor(...TEAL_PDF);
-      doc.rect(0, 0, W, HEADER_H, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.text("ByggNexus", MARGIN, 13);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text("ETA – Hendelsestre", MARGIN + 32, 13);
-      doc.setFontSize(8);
-      doc.text(`Prosjekt: ${prosjekt}  |  ${datoVis}`, W - MARGIN, 13, { align: "right" });
+      drawPDFHeader(doc, "ETA – Hendelsestre", datoVis, W);
 
       // SVG-bilde
       const imgData = canvas.toDataURL("image/png");
@@ -708,7 +718,7 @@ export default function HendelsesTreKalkulator() {
       // Footer side 1
       doc.setFontSize(7);
       doc.setTextColor(160, 160, 160);
-      doc.text("Side 1  |  NS 5814:2021  |  byggnexus.com", W / 2, H - 5, { align: "center" });
+      doc.text("Side 1  |  NS 5814:2021  |  ByggNexus", W / 2, H - 5, { align: "center" });
 
       // ── Side 2: Portrait – Utfallstabell ─────────────────────────────────────
       doc.addPage("a4", "p");
@@ -716,17 +726,7 @@ export default function HendelsesTreKalkulator() {
       H = doc.internal.pageSize.getHeight();
 
       // Teal-header på ny side
-      doc.setFillColor(...TEAL_PDF);
-      doc.rect(0, 0, W, HEADER_H, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.text("ByggNexus", MARGIN, 13);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text("ETA – Utfallsoversikt", MARGIN + 32, 13);
-      doc.setFontSize(8);
-      doc.text(datoVis, W - MARGIN, 13, { align: "right" });
+      drawPDFHeader(doc, "ETA – Utfallsoversikt", datoVis, W);
 
       // Nøkkeltall-bokser
       const kvRes = [
@@ -790,11 +790,14 @@ export default function HendelsesTreKalkulator() {
           }
         },
         didDrawPage: (data) => {
+          // Redraw header on every overflow page
+          drawPDFHeader(doc, "ETA – Utfallsoversikt", datoVis, W);
+          // Footer
           doc.setFontSize(7);
           doc.setTextColor(160, 160, 160);
           const pg = data.pageNumber + 1;
           doc.text(
-            `Side ${pg}  |  NS 5814:2021  |  byggnexus.com`,
+            `Side ${pg}  |  NS 5814:2021  |  ByggNexus`,
             W / 2, H - 5, { align: "center" }
           );
         },
@@ -859,6 +862,14 @@ export default function HendelsesTreKalkulator() {
         >
           Nullstill sannsynligheter
         </button>
+        {user && draftStatus !== "idle" && (
+          <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+            <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+              {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+            </span>
+            {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+          </span>
+        )}
         <button
           onClick={eksporterPDF}
           disabled={pdfLaster}

@@ -1,7 +1,10 @@
 "use client";
-import { useState, useEffect, useRef, useLayoutEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo } from "react";
 import { generateByggNexusPDF } from "@/lib/pdfUtils";
 import { useProjectSync } from "@/hooks/useProjectSync";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 
 /* ─── Typer ──────────────────────────────────────────────────────────────── */
 interface BTNode {
@@ -195,6 +198,20 @@ export default function BowTieAnalyse() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pdfLaster, setPdfLaster] = useState(false);
   const [toastMelding, setToastMelding] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(() => state, [state]);
+
+  const handleDraftLoad = useCallback((draft: Partial<BowTieState>) => {
+    if (draft.topphendelse !== undefined) setState(draft as BowTieState);
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("bowtie", user?.uid ?? null, draftData, handleDraftLoad);
 
   const diagramRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -204,10 +221,10 @@ export default function BowTieAnalyse() {
   /* ── pending_bowtie_data fra ROS ── */
   useEffect(() => {
     try {
-      const pending = localStorage.getItem("pending_bowtie_data");
+      const pending = sessionStorage.getItem("pending_bowtie_data");
       if (pending) {
         const data = JSON.parse(pending) as { aktivitet: string; faremoment: string };
-        localStorage.removeItem("pending_bowtie_data");
+        sessionStorage.removeItem("pending_bowtie_data");
         setState((prev) => ({ ...prev, topphendelse: data.faremoment }));
         const melding = `Overført fra ROS-analyse: «${data.faremoment}»`;
         setToastMelding(melding);
@@ -216,10 +233,10 @@ export default function BowTieAnalyse() {
     } catch { /* ignoreres */ }
   }, []);
 
-  /* ── localStorage load ── */
+  /* ── sessionStorage load ── */
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("bowtie-data");
+      const raw = sessionStorage.getItem("bowtie-data");
       if (raw) {
         const parsed = JSON.parse(raw) as BowTieState;
         if (parsed.topphendelse !== undefined) setState(parsed);
@@ -228,10 +245,10 @@ export default function BowTieAnalyse() {
     setHydrated(true);
   }, []);
 
-  /* ── localStorage save ── */
+  /* ── sessionStorage save ── */
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem("bowtie-data", JSON.stringify(state));
+    sessionStorage.setItem("bowtie-data", JSON.stringify(state));
   }, [hydrated, state]);
 
   /* ── Node-operasjoner ── */
@@ -250,7 +267,7 @@ export default function BowTieAnalyse() {
   }
   function nullstill() {
     setState(STANDARD_STATE);
-    localStorage.removeItem("bowtie-data");
+    sessionStorage.removeItem("bowtie-data");
   }
 
   /* ── PDF-eksport ── */
@@ -404,6 +421,14 @@ export default function BowTieAnalyse() {
             </p>
           </div>
           <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap", alignItems: "center" }}>
+            {user && draftStatus !== "idle" && (
+              <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
+                  {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
+                </span>
+                {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+              </span>
+            )}
             <button
               onClick={eksporterPDF}
               disabled={pdfLaster}

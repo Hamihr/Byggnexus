@@ -4,6 +4,9 @@ import { usePathname } from "next/navigation";
 import { useState, useMemo, useEffect } from "react";
 import type { Article } from "@/lib/content";
 
+const SIST_BRUKT_KEY = "byggnexus-sist-brukt-v1";
+const MAX_SIST = 3;
+
 interface Category {
   id: string;
   label: string;
@@ -35,16 +38,60 @@ const GRUPPER: Gruppe[] = [
     verktøy: [
       { href: "/ros",           ikon: "analytics",     label: "ROS – Risikoanalyse" },
       { href: "/sja",           ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
+      { href: "/sha-plan",      ikon: "gavel",         label: "SHA-Plan Generator" },
       { href: "/wbs",           ikon: "device_hub",    label: "WBS – Struktur" },
       { href: "/evm",           ikon: "area_chart",    label: "S-kurve: Kumulativ kostnad", subItem: true },
       { href: "/pert-standard", ikon: "bar_chart",     label: "Trippelanslag" },
       { href: "/kalkyle-risiko",ikon: "calculate",     label: "Kalkyle & Risiko" },
+      { href: "/koordinat",     ikon: "my_location",   label: "Koordinatkalkulator" },
+      { href: "/varmetap",      ikon: "thermostat",    label: "Varmetap & Energibehov" },
     ],
   },
 ];
 
+/* ─── Komplett verktøyliste (brukes av sist-brukt og command palette) ─── */
+export const ALLE_VERKTØY: Verktøy[] = [
+  { href: "/ros",           ikon: "analytics",     label: "ROS – Risikoanalyse" },
+  { href: "/sja",           ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
+  { href: "/bowtie",        ikon: "hub",           label: "Bow Tie-Analyse" },
+  { href: "/eta",           ikon: "lan",           label: "ETA Hendelsestre" },
+  { href: "/skaderisiko",   ikon: "warning",       label: "Risikovurdering (5×5)" },
+  { href: "/tg",            ikon: "assignment",    label: "TG-Bibliotek (NS 3424)" },
+  { href: "/wbs",           ikon: "device_hub",    label: "WBS – Struktur" },
+  { href: "/evm",           ikon: "area_chart",    label: "S-kurve: Kumulativ kostnad" },
+  { href: "/pert-standard", ikon: "bar_chart",     label: "Trippelanslag (PERT)" },
+  { href: "/pert-avansert", ikon: "query_stats",   label: "Trippelanslag Avansert" },
+  { href: "/cpm",           ikon: "timeline",      label: "CPM – Kritisk vei" },
+  { href: "/kalkyle-risiko",ikon: "calculate",     label: "Kalkyle & Risiko" },
+  { href: "/u-verdi",       ikon: "layers",        label: "U-verdi Kalkulator" },
+  { href: "/lcc",           ikon: "savings",       label: "LCC-Kalkulator" },
+  { href: "/overvann",      ikon: "water_drop",    label: "Overvannskalkulator" },
+  { href: "/koordinat",     ikon: "my_location",   label: "Koordinatkalkulator" },
+  { href: "/varmetap",      ikon: "thermostat",    label: "Varmetap & Energibehov" },
+  { href: "/sha-plan",      ikon: "gavel",         label: "SHA-Plan Generator" },
+];
+
 function alleVerktøyHrefs() {
   return GRUPPER.flatMap((g) => g.verktøy.map((v) => v.href));
+}
+
+function leseSistBrukt(): Verktøy[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(SIST_BRUKT_KEY);
+    if (!raw) return [];
+    const hrefs: string[] = JSON.parse(raw);
+    return hrefs.map(h => ALLE_VERKTØY.find(v => v.href === h)).filter(Boolean) as Verktøy[];
+  } catch { return []; }
+}
+
+function lagreSistBrukt(href: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const existing: string[] = JSON.parse(localStorage.getItem(SIST_BRUKT_KEY) ?? "[]");
+    const oppdatert = [href, ...existing.filter(h => h !== href)].slice(0, MAX_SIST);
+    localStorage.setItem(SIST_BRUKT_KEY, JSON.stringify(oppdatert));
+  } catch { /* ignore */ }
 }
 
 export default function Sidebar({
@@ -58,6 +105,19 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
+  const [sistBrukt, setSistBrukt] = useState<Verktøy[]>([]);
+
+  // Spor besøkte verktøy
+  useEffect(() => {
+    const erVerktøy = ALLE_VERKTØY.some(v => v.href === pathname);
+    if (erVerktøy) {
+      lagreSistBrukt(pathname);
+      setSistBrukt(leseSistBrukt());
+    }
+  }, [pathname]);
+
+  // Last sist-brukt ved mount
+  useEffect(() => { setSistBrukt(leseSistBrukt()); }, []);
   const [emnerOpen, setEmnerOpen] = useState(true);
   const [hmsKostOpen, setHmsKostOpen] = useState(() =>
     typeof window !== "undefined" && (
@@ -126,19 +186,10 @@ export default function Sidebar({
 
       {/* Logo */}
       <div style={{ padding: "1.5rem 1.5rem 1rem" }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: "0.625rem", textDecoration: "none" }}>
-          <div style={{
-            width: "2rem", height: "2rem", borderRadius: "0.625rem",
-            background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
-            <span style={{ color: "white", fontSize: "0.7rem", fontWeight: 800, letterSpacing: "-0.02em" }}>BN</span>
-          </div>
-          <span style={{ fontSize: "1.125rem", fontWeight: 800, letterSpacing: "-0.025em", color: "var(--color-on-surface)" }}>
-            ByggNexus
-          </span>
+        <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+          <img src="/logo.svg" alt="ByggNexus" style={{ height: "2.25rem", width: "auto" }} />
         </Link>
-        <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem", paddingLeft: "2.625rem" }}>
+        <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>
           Læringsportal for byggfag
         </p>
       </div>
@@ -170,6 +221,26 @@ export default function Sidebar({
       {/* Nav */}
       <nav style={{ flex: 1, padding: "0 0.75rem", overflowY: "auto" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+
+          {/* ── Sist brukt ── */}
+          {sistBrukt.length > 0 && (
+            <div style={{ marginBottom: "0.375rem" }}>
+              <p style={{ fontSize: "0.575rem", fontWeight: 700, letterSpacing: "0.1em", color: "var(--color-outline)", textTransform: "uppercase", padding: "0 0.75rem", marginBottom: "0.25rem" }}>
+                Sist brukt
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.0625rem", background: "rgba(0,81,71,0.04)", borderRadius: "0.75rem", padding: "0.25rem 0" }}>
+                {sistBrukt.map((v) => (
+                  <Link key={v.href} href={v.href}
+                    className={`nav-link${pathname === v.href ? " nav-link-active" : ""}`}
+                    style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>{v.ikon}</span>
+                    <span style={{ fontSize: "0.775rem" }}>{v.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Hjem */}
           <Link href="/" className={`nav-link${pathname === "/" ? " nav-link-active" : ""}`}>
@@ -384,7 +455,7 @@ export default function Sidebar({
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>apps</span>
-            Vis alle 15 verktøy...
+            Vis alle 18 verktøy...
           </Link>
         </div>
       </nav>

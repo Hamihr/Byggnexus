@@ -1,7 +1,11 @@
 "use client";
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import "katex/dist/katex.min.css";
+import { drawPDFHeader } from "@/lib/pdfUtils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,6 +34,8 @@ interface Hendelse {
   kVerdier: Record<string, number>;   // key = konsekvenstype kode, value = 0-5
   naermereBesk: string;
   tiltak: string;
+  ansvarlig: string;
+  frist: string;
   visUtregning: boolean;
 }
 
@@ -72,24 +78,24 @@ function cellColor(val: number): string {
   return "#ff6b6b";
 }
 
-// NS 5814: R = S × K — fargekoding basert på produktet
+// NS 5815:2006: R = S × K — fargekoding basert på produktet
 function riskSumColor(r: number): string {
   if (r <= 0) return "transparent";
-  if (r <= 5) return "#00B050";   // Grønn  — Lav
-  if (r <= 12) return "#FFC000";  // Amber  — Moderat
-  return "#FF0000";               // Rød    — Kritisk
+  if (r <= 5) return "#00B050";   // Grønn — Lav
+  if (r <= 14) return "#FFC000";  // Amber — Moderat
+  return "#FF0000";               // Rød   — Høy
 }
 
 function riskSumLabel(r: number): string {
   if (r <= 0) return "–";
   if (r <= 5) return "Lav risiko";
-  if (r <= 12) return "Moderat";
-  return "Kritisk";
+  if (r <= 14) return "Moderat";
+  return "Høy risiko";
 }
 
 // Tekstfarge på risiko-bakgrunn
 function riskTextColor(r: number): string {
-  return r > 0 && r <= 12 && r > 5 ? "#333" : "#fff";
+  return r > 5 && r <= 14 ? "#333" : "#fff";
 }
 
 // Returns K_max from a kVerdier record
@@ -109,7 +115,36 @@ function dominantKode(kVerdier: Record<string, number>): string {
   return best;
 }
 
-const STORAGE_KEY = "skaderisiko-v2";
+const STORAGE_KEY = "skaderisiko-v3";
+
+// ─── NS 5815:2006 Standardmal ─────────────────────────────────────────────────
+const NS5815_MAL: Grunnlag = {
+  usikkerhetsTyper: [
+    { id: "mal-u1", kode: "T", besk: "Teknisk svikt" },
+    { id: "mal-u2", kode: "O", besk: "Operasjonell feil" },
+    { id: "mal-u3", kode: "H", besk: "Menneskelig feil" },
+    { id: "mal-u4", kode: "E", besk: "Eksterne hendelser" },
+    { id: "mal-u5", kode: "Y", besk: "Ytre miljøpåvirkning" },
+  ],
+  konsekvensTyper: [
+    { id: "mal-k1", kode: "P", besk: "Personskade / HMS" },
+    { id: "mal-k2", kode: "M", besk: "Materielle skader" },
+    { id: "mal-k3", kode: "Ø", besk: "Økonomi / kostnad" },
+    { id: "mal-k4", kode: "YM", besk: "Ytre miljø" },
+  ],
+  evalStrategier: [
+    { id: "mal-e1", kode: "A", besk: "Unngå — eliminer risikoen" },
+    { id: "mal-e2", kode: "R", besk: "Reduser sannsynlighet" },
+    { id: "mal-e3", kode: "K", besk: "Reduser konsekvens" },
+    { id: "mal-e4", kode: "O", besk: "Overfør — forsikring / kontrakt" },
+    { id: "mal-e5", kode: "AK", besk: "Aksepter — dokumenter begrunnelse" },
+  ],
+  aversjonNivaer: [
+    { id: "mal-a1", kode: "L", besk: "Lav — R ≤ 5, akseptabelt" },
+    { id: "mal-a2", kode: "M", besk: "Moderat — R 6–14, ALARP-vurdering" },
+    { id: "mal-a3", kode: "H", besk: "Høy — R ≥ 15, uakseptabelt, tiltak påkrevd" },
+  ],
+};
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -147,11 +182,35 @@ export default function SkaderisikoKalkulator() {
   const [fase1Error, setFase1Error] = useState("");
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
   const fase2Ref = useRef<HTMLDivElement>(null);
+  const [user, setUser] = useState<User | null>(null);
 
-  // ─── Load from localStorage ─────────────────────────────────────────────────
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, setUser);
+    return () => unsub();
+  }, []);
+
+  const draftData = useMemo(
+    () => ({ grunnlag, hendelser, fase3, fase4Data, prosjektInfo, grunnlagLastet, aktivFase, fase3Besøkt }),
+    [grunnlag, hendelser, fase3, fase4Data, prosjektInfo, grunnlagLastet, aktivFase, fase3Besøkt]
+  );
+
+  const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (draft.grunnlag) setGrunnlag(draft.grunnlag);
+    if (Array.isArray(draft.hendelser)) setHendelser(draft.hendelser);
+    if (draft.fase3) setFase3(draft.fase3);
+    if (draft.fase4Data) setFase4Data(draft.fase4Data);
+    if (draft.prosjektInfo) setProsjektInfo(draft.prosjektInfo);
+    if (typeof draft.grunnlagLastet === "boolean") setGrunnlagLastet(draft.grunnlagLastet);
+    if (typeof draft.fase3Besøkt === "boolean") setFase3Besøkt(draft.fase3Besøkt);
+    if (draft.aktivFase === 1 || draft.aktivFase === 2 || draft.aktivFase === 3 || draft.aktivFase === 4) setAktivFase(draft.aktivFase);
+  }, []);
+
+  const draftStatus: DraftStatus = useFirestoreDraft("skaderisiko", user?.uid ?? null, draftData, handleDraftLoad);
+
+  // ─── Load from sessionStorage ─────────────────────────────────────────────────
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const data = JSON.parse(raw) as {
           grunnlag?: Grunnlag;
@@ -173,7 +232,7 @@ export default function SkaderisikoKalkulator() {
                 if (h.kHelse) kVerdier["H"] = h.kHelse;
                 if (h.kPerson) kVerdier["S"] = h.kPerson;
               }
-              return { ...h, kVerdier, visUtregning: false };
+              return { ...h, kVerdier, visUtregning: false, ansvarlig: h.ansvarlig ?? "", frist: h.frist ?? "" };
             })
           );
         }
@@ -202,10 +261,10 @@ export default function SkaderisikoKalkulator() {
     }
   }, []);
 
-  // ─── Save to localStorage ───────────────────────────────────────────────────
+  // ─── Save to sessionStorage ───────────────────────────────────────────────────
   useEffect(() => {
     try {
-      localStorage.setItem(
+      sessionStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({ grunnlag, hendelser, fase3, fase4Data, prosjektInfo, grunnlagLastet, aktivFase, fase3Besøkt })
       );
@@ -321,6 +380,8 @@ export default function SkaderisikoKalkulator() {
       kVerdier: {},
       naermereBesk: "",
       tiltak: "",
+      ansvarlig: "",
+      frist: "",
       visUtregning: false,
     };
     setHendelser((hs) => [...hs, newH]);
@@ -403,6 +464,64 @@ export default function SkaderisikoKalkulator() {
     });
   }, [hendelser, grunnlag]);
 
+  // ─── Nullstill ────────────────────────────────────────────────────────────────
+  const nullstill = useCallback(() => {
+    if (!window.confirm("Er du sikker på at du vil nullstille alle data?")) return;
+    setGrunnlag({ usikkerhetsTyper: [], konsekvensTyper: [], evalStrategier: [], aversjonNivaer: [] });
+    setHendelser([]);
+    setFase3({ plotProsess: {}, plotUsikkerhet: {}, plotKonsekvens: {}, evalueringValg: "", aversjonValg: "", begrunnelse: "" });
+    setFase4Data({});
+    setProsjektInfo({ navn: "", dato: new Date().toISOString().slice(0, 10), utfortAv: "", prosjektNr: "", revisjon: "A" });
+    setGrunnlagLastet(false);
+    setAktivFase(1);
+    try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+  }, []);
+
+  // ─── JSON eksport / import ────────────────────────────────────────────────────
+  const eksporterJSON = useCallback(() => {
+    const data = { grunnlag, hendelser, fase3, fase4Data, prosjektInfo };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `risikovurdering-${prosjektInfo.dato || "export"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [grunnlag, hendelser, fase3, fase4Data, prosjektInfo]);
+
+  const importJSON = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target?.result as string);
+        if (data.grunnlag) setGrunnlag(data.grunnlag);
+        if (Array.isArray(data.hendelser)) setHendelser(data.hendelser.map((h: Hendelse) => ({ ...h, visUtregning: false, ansvarlig: h.ansvarlig ?? "", frist: h.frist ?? "" })));
+        if (data.fase3) setFase3(data.fase3);
+        if (data.fase4Data) setFase4Data(data.fase4Data);
+        if (data.prosjektInfo) setProsjektInfo(data.prosjektInfo);
+        setGrunnlagLastet(true);
+        setAktivFase(2);
+      } catch {
+        alert("Ugyldig JSON-fil. Kontroller at filen er eksportert fra dette verktøyet.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }, []);
+
+  // ─── Dupliser hendelse ────────────────────────────────────────────────────────
+  const duplikerHendelse = useCallback((id: string) => {
+    setHendelser((hs) => {
+      const idx = hs.findIndex((h) => h.id === id);
+      if (idx < 0) return hs;
+      const orig = hs[idx];
+      const kopi: Hendelse = { ...orig, id: genId(), hendelseNr: String(parseInt(orig.hendelseNr || "0", 10) + 1), visUtregning: false };
+      return [...hs.slice(0, idx + 1), kopi, ...hs.slice(idx + 1)];
+    });
+  }, []);
+
   // ─── PDF Export ─────────────────────────────────────────────────────────────
   const generatePDF = async () => {
     const { default: jsPDF } = await import("jspdf");
@@ -410,8 +529,16 @@ export default function SkaderisikoKalkulator() {
 
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const teal = [0, 81, 71] as [number, number, number];
+    const HEADER_H = 18;
+    const margin = 14;
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
+    const datoStr = prosjektInfo.dato || new Date().toLocaleDateString("nb-NO");
+
+    // Unified teal header via shared drawPDFHeader
+    const drawHeader = (title: string) => {
+      drawPDFHeader(doc, title, datoStr, doc.internal.pageSize.getWidth());
+    };
 
     const addFooter = (pageNum: number, total: number) => {
       doc.setFontSize(8);
@@ -425,35 +552,28 @@ export default function SkaderisikoKalkulator() {
     };
 
     // Cover page
-    doc.setFillColor(...teal);
-    doc.rect(0, 0, pageW, 40, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(26);
-    doc.setFont("helvetica", "bold");
-    doc.text("RISIKOVURDERING – NS 5814", pageW / 2, 22, { align: "center" });
-    doc.setFontSize(13);
-    doc.setFont("helvetica", "normal");
-    doc.text("iht. NS 5814:2021", pageW / 2, 33, { align: "center" });
+    drawHeader("Risikovurdering – NS 5815:2006");
 
     doc.setTextColor(40, 40, 40);
     doc.setFontSize(12);
-    doc.text(`Prosjekt: ${prosjektInfo.navn || "–"}`, 20, 60);
-    doc.text(`Prosjektnr.: ${prosjektInfo.prosjektNr || "–"}`, 20, 70);
-    doc.text(`Revisjon: ${prosjektInfo.revisjon || "–"}`, 20, 80);
-    doc.text(`Dato: ${prosjektInfo.dato || "–"}`, 20, 90);
-    doc.text(`Utført av: ${prosjektInfo.utfortAv || "–"}`, 20, 100);
+    doc.text(`Prosjekt: ${prosjektInfo.navn || "–"}`, 20, 35);
+    doc.text(`Prosjektnr.: ${prosjektInfo.prosjektNr || "–"}`, 20, 45);
+    doc.text(`Revisjon: ${prosjektInfo.revisjon || "–"}`, 20, 55);
+    doc.text(`Dato: ${prosjektInfo.dato || "–"}`, 20, 65);
+    doc.text(`Utført av: ${prosjektInfo.utfortAv || "–"}`, 20, 75);
     addFooter(1, 5);
 
     // Fase 1
     doc.addPage("a4", "portrait");
+    drawHeader("FASE 1: Etablering av grunnlag (NS 5815:2006)");
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...teal);
-    doc.text("FASE 1: Etablering av grunnlag", 14, 20);
+    doc.text("FASE 1: Etablering av grunnlag", 14, HEADER_H + 10);
     doc.setTextColor(40, 40, 40);
     doc.setFont("helvetica", "normal");
 
-    let y = 28;
+    let y = HEADER_H + 18;
     const tableConfig = (title: string, data: GrunnlagRad[], startY: number) => {
       doc.setFontSize(10);
       doc.setFont("helvetica", "bold");
@@ -472,16 +592,17 @@ export default function SkaderisikoKalkulator() {
 
     y = tableConfig("Usikkerhetstyper", grunnlag.usikkerhetsTyper, y);
     y = tableConfig("Konsekvenstyper", grunnlag.konsekvensTyper, y);
-    y = tableConfig("Risikoevaluering-strategier", grunnlag.evalStrategier, y);
-    tableConfig("Risikoaversjon-nivåer", grunnlag.aversjonNivaer, y);
+    y = tableConfig("Risikoevalueringsstrategier", grunnlag.evalStrategier, y);
+    tableConfig("Risikoaversjonsnivåer", grunnlag.aversjonNivaer, y);
     addFooter(2, 5);
 
     // Fase 2
     doc.addPage("a4", "landscape");
+    drawHeader("FASE 2: Risikoidentifikasjon");
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...teal);
-    doc.text("FASE 2: Risikoidentifikasjon", 14, 15);
+    doc.text("FASE 2: Risikoidentifikasjon", 14, HEADER_H + 7);
     doc.setTextColor(40, 40, 40);
     doc.setFont("helvetica", "normal");
 
@@ -489,7 +610,7 @@ export default function SkaderisikoKalkulator() {
 
     const fase2Head = ["PNr", "Prosess", "HNr", "Årsak", "Usikkerhetstype", "S",
       ...kTyper.map(kt => `K: ${kt.kode}`),
-      "K'", "R", "Tiltak"];
+      "K'", "R", "Tiltak", "Ansvarlig", "Frist"];
 
     const fase2Body = hendelser.map((h) => {
       const kMaxVal = kMax(h.kVerdier);
@@ -505,13 +626,15 @@ export default function SkaderisikoKalkulator() {
         String(kMaxVal || "–"),
         String(r || "–"),
         h.tiltak,
+        h.ansvarlig || "–",
+        h.frist || "–",
       ];
     });
 
     const rColIndex = 6 + kTyper.length + 1; // S col=5, then k cols, then K', then R
 
     autoTable(doc, {
-      startY: 22,
+      startY: HEADER_H + 14,
       head: [fase2Head],
       body: fase2Body,
       theme: "grid",
@@ -538,15 +661,16 @@ export default function SkaderisikoKalkulator() {
 
     // Fase 3
     doc.addPage("a4", "portrait");
+    drawHeader("FASE 3 & 4: Risikoanalyse og Risikoevaluering (NS 5815:2006)");
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...teal);
-    doc.text("FASE 3 & 4: Risikoanalyse og Risikoevaluering", 14, 15);
+    doc.text("FASE 3 & 4: Risikoanalyse og Risikoevaluering", 14, HEADER_H + 7);
     doc.setTextColor(40, 40, 40);
     doc.setFont("helvetica", "normal");
 
     // Draw 5x5 matrix
-    const mx = 14, my = 22, cw = 20, ch = 16;
+    const mx = 14, my = HEADER_H + 14, cw = 20, ch = 16;
     for (let s = 5; s >= 1; s--) {
       for (let k = 1; k <= 5; k++) {
         const cx = mx + (k - 1) * cw + 16;
@@ -617,7 +741,7 @@ export default function SkaderisikoKalkulator() {
     doc.setFontSize(8);
     doc.setTextColor(120);
     doc.text(
-      "Metodikk (NS 5814): K = max(K-verdier), R = S x K | Gronn R<=5 · Amber R 6-12 · Rod R>=15",
+      "Metodikk (NS 5815:2006): K = max(K-verdier), R = S x K | Gronn R<=5 · Amber R 6-14 · Rod R>=15",
       14,
       pageH - 20
     );
@@ -625,10 +749,11 @@ export default function SkaderisikoKalkulator() {
 
     // Fase 4 page
     doc.addPage("a4", "landscape");
+    drawHeader("FASE 4: Evaluering av Restrisiko (NS 5815:2006)");
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...teal);
-    doc.text("FASE 4: Evaluering av Restrisiko", 14, 20);
+    doc.text("FASE 4: Evaluering av Restrisiko", 14, HEADER_H + 8);
     doc.setTextColor(40, 40, 40);
     doc.setFont("helvetica", "normal");
 
@@ -663,7 +788,7 @@ export default function SkaderisikoKalkulator() {
     const f4RColIndex = 4 + kTyper.length + 1; // Nr,Prosess,Hendelse,S' = 4 base cols, then k cols, then K', then R'
 
     autoTable(doc, {
-      startY: 28,
+      startY: HEADER_H + 16,
       head: [fase4Head],
       body: f4TableData,
       styles: { fontSize: 7, cellPadding: 2 },
@@ -685,7 +810,7 @@ export default function SkaderisikoKalkulator() {
       margin: { left: 14, right: 14 },
     });
 
-    // Delta-oversikt i PDF
+    // Delta-oversikt + Restrisiko-matrise i PDF
     const sigmaRForPdf = hendelser.reduce((s, h) => s + h.sannsynlighet * kMax(h.kVerdier), 0);
     const sigmaREtterPdf = hendelser.reduce((s, h) => {
       const f4 = fase4Data[h.id];
@@ -700,17 +825,105 @@ export default function SkaderisikoKalkulator() {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const finalY = (doc as any).lastAutoTable?.finalY ?? 160;
+
+    // Restrisiko 5x5 matrix under FASE 4-tabellen
+    const rmx = 14, rcw = 20, rch = 16;
+    const rmHeadY = finalY + 8;
+    const rmy = rmHeadY + 4;
+
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     doc.setTextColor(...teal);
-    doc.text("Risikoreduksjon totalt (Delta-R)", 14, finalY + 10);
+    doc.text("Restrisiko – Visuell Risikomatrise (etter tiltak)", rmx, rmHeadY);
+    doc.setTextColor(40, 40, 40);
+    doc.setFont("helvetica", "normal");
+
+    // Draw colored 5x5 cells
+    for (let s = 5; s >= 1; s--) {
+      for (let k = 1; k <= 5; k++) {
+        const cx = rmx + (k - 1) * rcw + 16;
+        const cy = rmy + (5 - s) * rch + 10;
+        const col = riskSumColor(s * k);
+        const r2 = parseInt(col.slice(1, 3), 16);
+        const g2 = parseInt(col.slice(3, 5), 16);
+        const b2 = parseInt(col.slice(5, 7), 16);
+        doc.setFillColor(r2, g2, b2);
+        doc.rect(cx, cy, rcw, rch, "F");
+        doc.setDrawColor(180);
+        doc.rect(cx, cy, rcw, rch, "S");
+      }
+    }
+
+    // Axis labels for restrisiko matrix
+    doc.setFontSize(7);
+    doc.setTextColor(60, 60, 60);
+    for (let s = 5; s >= 1; s--) {
+      doc.text(String(s), rmx + 10, rmy + (5 - s) * rch + 10 + rch / 2 + 2, { align: "right" });
+    }
+    for (let k = 1; k <= 5; k++) {
+      doc.text(String(k), rmx + 16 + (k - 1) * rcw + rcw / 2, rmy + 10 + 5 * rch + 5, { align: "center" });
+    }
+    doc.setFontSize(8);
+    doc.text("S'", rmx + 4, rmy + 10 + 2.5 * rch, { angle: 90, align: "center" });
+    doc.text("K'", rmx + 16 + 2.5 * rcw, rmy + 10 + 5 * rch + 10, { align: "center" });
+
+    // Plot restrisiko hendelser on matrix
+    doc.setFontSize(7);
+    doc.setTextColor(0, 0, 0);
+    const restCellLabels: Record<string, string[]> = {};
+    hendelser.forEach((h) => {
+      const f4 = fase4Data[h.id];
+      if (!f4?.sEtter) return;
+      const kMaxEtter = kMax(f4.kEtterVerdier);
+      if (!kMaxEtter) return;
+      const cellKey = `${f4.sEtter}-${kMaxEtter}`;
+      const label = `${h.prosessNr}:${h.hendelseNr}`;
+      if (!restCellLabels[cellKey]) restCellLabels[cellKey] = [];
+      restCellLabels[cellKey].push(label);
+    });
+    Object.entries(restCellLabels).forEach(([key, labels]) => {
+      const [s, k] = key.split("-").map(Number);
+      const cx = rmx + (k - 1) * rcw + 16;
+      const cy = rmy + (5 - s) * rch + 10;
+      labels.forEach((lbl, i) => {
+        doc.text(lbl, cx + rcw / 2, cy + 5 + i * 4, { align: "center" });
+      });
+    });
+
+    // Summary box to the right of the matrix
+    const summaryX = rmx + 16 + 5 * rcw + 20; // ~150mm from left edge
+    const summaryY = rmy + 10;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...teal);
+    doc.text("Risikoreduksjon totalt (Delta-R)", summaryX, summaryY);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(40, 40, 40);
+
+    doc.text("SigmaR (for tiltak):", summaryX, summaryY + 12);
+    doc.setFont("helvetica", "bold");
+    doc.text(String(sigmaRForPdf), summaryX + 45, summaryY + 12);
+    doc.setFont("helvetica", "normal");
+
+    doc.text("SigmaR' (etter tiltak):", summaryX, summaryY + 20);
+    doc.setFont("helvetica", "bold");
+    doc.text(sigmaREtterPdf > 0 ? String(sigmaREtterPdf) : "-", summaryX + 45, summaryY + 20);
+    doc.setFont("helvetica", "normal");
+
+    doc.text("% Reduksjon:", summaryX, summaryY + 28);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(0, 128, 40);
+    doc.text(sigmaREtterPdf > 0 ? pctRedPdf.toFixed(0) + "%" : "-", summaryX + 45, summaryY + 28);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(40, 40, 40);
-    doc.text(
-      `SigmaR (for): ${sigmaRForPdf}   SigmaR' (etter): ${sigmaREtterPdf > 0 ? sigmaREtterPdf : "-"}   Reduksjon: ${sigmaREtterPdf > 0 ? pctRedPdf.toFixed(0) + "%" : "-"}   R'>=15 (kritisk): ${kritiskEtterPdf}`,
-      14,
-      finalY + 17
-    );
+
+    doc.text("R'>=15 (kritisk etter):", summaryX, summaryY + 36);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(kritiskEtterPdf > 0 ? 192 : 40, kritiskEtterPdf > 0 ? 0 : 40, 40);
+    doc.text(String(kritiskEtterPdf), summaryX + 45, summaryY + 36);
+    doc.setTextColor(40, 40, 40);
+    doc.setFont("helvetica", "normal");
 
     addFooter(5, 5);
 
@@ -897,7 +1110,7 @@ export default function SkaderisikoKalkulator() {
     const isLocked = (n: 1 | 2 | 3 | 4) => {
       if (n === 2) return !grunnlagLastet;
       if (n === 3) return !grunnlagLastet || hendelser.length === 0;
-      if (n === 4) return !fase3Besøkt;
+      if (n === 4) return !grunnlagLastet || hendelser.length === 0;
       return false;
     };
     const isCompleted = (n: 1 | 2 | 3 | 4) => aktivFase > n;
@@ -935,7 +1148,6 @@ export default function SkaderisikoKalkulator() {
                 onClick={() => {
                   if (!locked) {
                     setAktivFase(step.num);
-                    if (step.num === 3) setFase3Besøkt(true);
                   }
                 }}
               >
@@ -1038,6 +1250,21 @@ export default function SkaderisikoKalkulator() {
         ))}
       </div>
 
+      {/* NS 5815:2006 standardmal-knapp */}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "1rem" }}>
+        <button
+          style={{ ...smallTealBtn, background: "transparent", color: "#005147", border: "1.5px solid #005147" }}
+          onClick={() => {
+            const harData = grunnlag.usikkerhetsTyper.length > 0 || grunnlag.konsekvensTyper.length > 0;
+            if (harData && !window.confirm("Dette erstatter eksisterende grunnlag med NS 5815:2006-mal. Fortsette?")) return;
+            setGrunnlag(NS5815_MAL);
+          }}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "0.9rem" }}>auto_fix_high</span>
+          Bruk NS 5815:2006-mal
+        </button>
+      </div>
+
       {/* 2×2 grid of tables */}
       <div
         style={{
@@ -1047,10 +1274,10 @@ export default function SkaderisikoKalkulator() {
           marginBottom: "1.5rem",
         }}
       >
-        {renderGrunnlagTable("usikkerhetsTyper", "Usikkerhetstype (farekilder)")}
+        {renderGrunnlagTable("usikkerhetsTyper", "Usikkerhetstyper (farekilder)")}
         {renderGrunnlagTable("konsekvensTyper", "Konsekvenstyper (risikoområder)")}
-        {renderGrunnlagTable("evalStrategier", "Risikoevaluering-strategier")}
-        {renderGrunnlagTable("aversjonNivaer", "Risikoaversjon-nivåer")}
+        {renderGrunnlagTable("evalStrategier", "Risikoevalueringsstrategier")}
+        {renderGrunnlagTable("aversjonNivaer", "Risikoaversjonsnivåer")}
       </div>
 
       {fase1Error && (
@@ -1076,7 +1303,7 @@ export default function SkaderisikoKalkulator() {
 
       <div style={{ display: "flex", justifyContent: "center" }}>
         <button style={tealBtn} onClick={bekreftGrunnlag}>
-          Oppdater 02-Risikoidentifikasjon
+          Gå til Fase 2 — Risikoidentifikasjon
         </button>
       </div>
     </div>
@@ -1146,7 +1373,7 @@ export default function SkaderisikoKalkulator() {
               <th style={{ ...thStyle, width: "30px" }}>Kl.</th>
               <th style={thStyle}>Nedsatt helse</th>
               <th style={thStyle}>Umiddelbar personskade</th>
-              <th style={thStyle}>NS5815</th>
+              <th style={thStyle}>NS 5815:2006</th>
             </tr>
           </thead>
           <tbody>
@@ -1212,7 +1439,7 @@ export default function SkaderisikoKalkulator() {
             {/* Steg 2 */}
             <div>
               <div style={{ fontWeight: 700, color: "#005147", marginBottom: "0.25rem" }}>
-                Steg 2: Risikoscore (NS 5814)
+                Steg 2: Risikoscore (NS 5815:2006)
               </div>
               <BlockMath settings={{ strict: false }} math={`R = S \\times K = ${s} \\times ${kMaxVal} = ${r}`} />
             </div>
@@ -1296,14 +1523,20 @@ export default function SkaderisikoKalkulator() {
                   K
                 </th>
               )}
-              <th style={{ ...thStyle, width: "180px" }} rowSpan={2}>
+              <th style={{ ...thStyle, width: "55px", textAlign: "center" }} rowSpan={2}>
+                R
+              </th>
+              <th style={{ ...thStyle, width: "160px" }} rowSpan={2}>
                 Besk. konsekvens
               </th>
-              <th style={{ ...thStyle, width: "160px" }} rowSpan={2}>
-                Nærmere besk.
-              </th>
-              <th style={{ ...thStyle, width: "160px" }} rowSpan={2}>
+              <th style={{ ...thStyle, width: "140px" }} rowSpan={2}>
                 Tiltak
+              </th>
+              <th style={{ ...thStyle, width: "110px" }} rowSpan={2}>
+                Ansvarlig
+              </th>
+              <th style={{ ...thStyle, width: "100px" }} rowSpan={2}>
+                Frist
               </th>
               <th style={{ ...thStyle, width: "80px", textAlign: "center" }} rowSpan={2}>
                 Handl.
@@ -1525,6 +1758,21 @@ export default function SkaderisikoKalkulator() {
                       })
                     )}
 
+                    {/* R-kolonne */}
+                    {(() => {
+                      const kMaxVal = kMax(h.kVerdier);
+                      const r = h.sannsynlighet > 0 && kMaxVal > 0 ? h.sannsynlighet * kMaxVal : 0;
+                      return (
+                        <td style={{ ...tdStyle, textAlign: "center" }}>
+                          {r > 0 ? (
+                            <span style={{ display: "inline-block", background: riskSumColor(r), color: riskTextColor(r), borderRadius: "4px", padding: "1px 8px", fontWeight: 700, fontSize: "0.82rem" }}>
+                              {r}
+                            </span>
+                          ) : "–"}
+                        </td>
+                      );
+                    })()}
+
                     {/* Besk. konsekvens */}
                     <td style={tdStyle}>
                       <input
@@ -1536,17 +1784,6 @@ export default function SkaderisikoKalkulator() {
                       />
                     </td>
 
-                    {/* Nærmere besk */}
-                    <td style={tdStyle}>
-                      <input
-                        className="input-field"
-                        style={inputInCell}
-                        value={h.naermereBesk}
-                        placeholder="Nærmere beskrivelse…"
-                        onChange={(e) => updateHendelse(h.id, "naermereBesk", e.target.value)}
-                      />
-                    </td>
-
                     {/* Tiltak */}
                     <td style={tdStyle}>
                       <input
@@ -1555,6 +1792,28 @@ export default function SkaderisikoKalkulator() {
                         value={h.tiltak}
                         placeholder="Tiltak…"
                         onChange={(e) => updateHendelse(h.id, "tiltak", e.target.value)}
+                      />
+                    </td>
+
+                    {/* Ansvarlig */}
+                    <td style={tdStyle}>
+                      <input
+                        className="input-field"
+                        style={inputInCell}
+                        value={h.ansvarlig}
+                        placeholder="Ansvarlig…"
+                        onChange={(e) => updateHendelse(h.id, "ansvarlig", e.target.value)}
+                      />
+                    </td>
+
+                    {/* Frist */}
+                    <td style={tdStyle}>
+                      <input
+                        className="input-field"
+                        type="date"
+                        style={inputInCell}
+                        value={h.frist}
+                        onChange={(e) => updateHendelse(h.id, "frist", e.target.value)}
                       />
                     </td>
 
@@ -1572,14 +1831,17 @@ export default function SkaderisikoKalkulator() {
                         </button>
                         <button
                           style={iconBtn}
+                          title="Dupliser rad"
+                          onClick={() => duplikerHendelse(h.id)}
+                        >
+                          <span className="material-symbols-outlined" style={iconStyle}>content_copy</span>
+                        </button>
+                        <button
+                          style={iconBtn}
                           title="Slett hendelse"
                           onClick={() => deleteHendelse(h.id)}
-                          onMouseEnter={(e) => {
-                            (e.currentTarget as HTMLButtonElement).style.color = "#c00000";
-                          }}
-                          onMouseLeave={(e) => {
-                            (e.currentTarget as HTMLButtonElement).style.color = "#888";
-                          }}
+                          onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "#c00000"; }}
+                          onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "#888"; }}
                         >
                           <span className="material-symbols-outlined" style={iconStyle}>delete</span>
                         </button>
@@ -1655,8 +1917,8 @@ export default function SkaderisikoKalkulator() {
         {/* Draw cells */}
         {[1, 2, 3, 4, 5].map((s) =>
           [1, 2, 3, 4, 5].map((k) => {
-            const sum = s + k;
-            const col = riskSumColor(sum);
+            const prod = s * k;
+            const col = riskSumColor(prod);
             const row = 5 - s;
             const x = marginLeft + (k - 1) * cellW;
             const y = marginTop + row * cellH;
@@ -1879,7 +2141,7 @@ export default function SkaderisikoKalkulator() {
       <div>
         <h2 style={{ ...sectionHeader, display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <span className="material-symbols-outlined" style={{ fontSize: "1.3rem", color: "#c00000" }}>warning</span>
-          Fase 3: Risikoanalyse og Fase 4: Risikoevaluering
+          Fase 3: Risikoanalyse og risikoevaluering (NS 5815:2006)
         </h2>
 
         <div
@@ -2058,29 +2320,19 @@ export default function SkaderisikoKalkulator() {
                 }}
                 onClick={syncFiltersForNewHendelser}
               >
-                Oppdater risikomatrise
+                Synkroniser filter
               </button>
             </div>
 
-            {/* Legend */}
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+            {/* Legende — NS 5815:2006 */}
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
               {[
-                { col: "#00B050", label: "Lav (≤3)" },
-                { col: "#92D050", label: "Moderat lav (4–5)" },
-                { col: "#FFFF00", label: "Moderat (6)" },
-                { col: "#FFC000", label: "Høy (7–8)" },
-                { col: "#FF0000", label: "Kritisk (≥9)" },
+                { col: "#00B050", label: "Lav  R ≤ 5" },
+                { col: "#FFC000", label: "Moderat  R 6–14" },
+                { col: "#FF0000", label: "Høy  R ≥ 15" },
               ].map(({ col, label }) => (
                 <div key={label} style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.72rem", fontFamily: "Manrope, sans-serif" }}>
-                  <div
-                    style={{
-                      width: "14px",
-                      height: "14px",
-                      background: col,
-                      borderRadius: "3px",
-                      border: "1px solid #ccc",
-                    }}
-                  />
+                  <div style={{ width: "14px", height: "14px", background: col, borderRadius: "3px", border: "1px solid #ccc" }} />
                   {label}
                 </div>
               ))}
@@ -2227,18 +2479,7 @@ export default function SkaderisikoKalkulator() {
           </div>
         </div>
 
-        {/* PDF export */}
-        <div style={{ display: "flex", justifyContent: "center", marginTop: "2rem" }}>
-          <button
-            style={{ ...tealBtn, display: "flex", alignItems: "center", gap: "0.5rem" }}
-            onClick={generatePDF}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "1.2rem" }}>
-              picture_as_pdf
-            </span>
-            Generer Rapport
-          </button>
-        </div>
+        {/* Rapporten genereres fra topplinjens knapp */}
       </div>
     );
   };
@@ -2284,7 +2525,7 @@ export default function SkaderisikoKalkulator() {
     ).length;
     const yellowCount = f4Rows.filter((r) => {
       const rP = r.sEtter * kMax(r.kEtterVerdier);
-      return r.sEtter > 0 && rP >= 6 && rP <= 12;
+      return r.sEtter > 0 && rP >= 6 && rP <= 14;
     }).length;
     const redCount = f4Rows.filter(
       (r) => r.sEtter > 0 && r.sEtter * kMax(r.kEtterVerdier) >= 15
@@ -2319,12 +2560,12 @@ export default function SkaderisikoKalkulator() {
           <div style={{ flex: 1, minWidth: 140, background: "#fffde7", borderRadius: "0.75rem", padding: "1rem", border: "1px solid #fff176" }}>
             <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#f57f17" }}>{yellowCount}</div>
             <div style={{ fontSize: "0.8125rem", color: "#f9a825", fontWeight: 600 }}>🟡 Moderat</div>
-            <div style={{ fontSize: "0.7rem", color: "#f9a825" }}>R&apos; = S&apos; × K&apos; = 6–12</div>
+            <div style={{ fontSize: "0.7rem", color: "#f9a825" }}>R&apos; = S&apos; × K&apos; = 6–14</div>
           </div>
           <div style={{ flex: 1, minWidth: 140, background: "#ffebee", borderRadius: "0.75rem", padding: "1rem", border: redCount > 0 ? "2px solid #ef5350" : "1px solid #ef9a9a" }}>
             <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#c62828" }}>{redCount}</div>
             <div style={{ fontSize: "0.8125rem", color: "#c62828", fontWeight: 600 }}>🔴 Kritisk</div>
-            <div style={{ fontSize: "0.7rem", color: "#c62828" }}>R&apos; = S&apos; × K&apos; ≥ 15</div>
+            <div style={{ fontSize: "0.7rem", color: "#c62828" }}>R&apos; = S&apos; × K&apos; ≥ 15 (NS 5815:2006)</div>
           </div>
         </div>
 
@@ -2573,12 +2814,51 @@ export default function SkaderisikoKalkulator() {
             fontFamily: "Manrope, sans-serif",
           }}
         >
-          Risikovurdering iht. NS 5814:2021 — 4-fase arbeidsflyt
+          Risikovurdering iht. NS 5815:2006 — 4-fase arbeidsflyt
         </p>
       </div>
 
       {/* Stepper */}
       {renderStepper()}
+
+      {/* Verktøylinje */}
+      <div style={{ display: "flex", gap: "0.625rem", justifyContent: "flex-end", marginBottom: "1rem", flexWrap: "wrap", alignItems: "center" }}>
+        {user && draftStatus !== "idle" && (
+          <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+            <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>{draftStatus === "saved" ? "cloud_done" : "cloud_sync"}</span>
+            {draftStatus === "saving" ? "Lagrer…" : "Lagret"}
+          </span>
+        )}
+        <label style={{ ...smallTealBtn, background: "transparent", color: "#005147", border: "1.5px solid #005147", cursor: "pointer" }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "0.9rem" }}>upload_file</span>
+          Importer JSON
+          <input type="file" accept=".json" style={{ display: "none" }} onChange={importJSON} />
+        </label>
+        <button
+          style={{ ...smallTealBtn, background: "transparent", color: "#005147", border: "1.5px solid #005147", opacity: hendelser.length === 0 ? 0.5 : 1 }}
+          onClick={eksporterJSON}
+          disabled={hendelser.length === 0}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "0.9rem" }}>download</span>
+          Eksporter JSON
+        </button>
+        <button
+          style={{ ...smallTealBtn, background: "transparent", color: "#c00000", border: "1.5px solid #c00000" }}
+          onClick={nullstill}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "0.9rem" }}>delete_sweep</span>
+          Nullstill
+        </button>
+        <button
+          style={{ ...smallTealBtn, opacity: hendelser.length === 0 ? 0.5 : 1 }}
+          onClick={generatePDF}
+          disabled={hendelser.length === 0}
+          title={hendelser.length === 0 ? "Legg til hendelser i Fase 2 for å generere rapport" : ""}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: "0.9rem" }}>picture_as_pdf</span>
+          Generer rapport
+        </button>
+      </div>
 
       {/* Phase content */}
       <div
@@ -2593,7 +2873,7 @@ export default function SkaderisikoKalkulator() {
         {aktivFase === 1 && renderFase1()}
         {aktivFase === 2 && grunnlagLastet && renderFase2()}
         {aktivFase === 3 && grunnlagLastet && hendelser.length > 0 && renderFase3()}
-        {aktivFase === 4 && fase3Besøkt && renderFase4()}
+        {aktivFase === 4 && grunnlagLastet && hendelser.length > 0 && renderFase4()}
       </div>
 
       {/* Mobile-only: show only active step name */}
