@@ -416,6 +416,34 @@ function exportVarmetapPDF(
   doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(80, 80, 80);
   doc.text(`${Math.round(res.p_dim)} W/m²  |  ΔT = ${res.dT} K (${klima.inne_temp} °C − ${klima.ute_temp} °C)`, W / 2, y + 52, { align: "center" });
 
+  // ── Oppsummering (slutt-tabell) ──
+  y += 66; // resultatboks-høyde (58) + margin (8)
+  if (y > PH - 70) { doc.addPage(); hdr(); y = 25; }
+  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(0, 81, 71);
+  doc.text("Oppsummering — Varmetapskomponenter", mg, y); y += 4;
+  autoTable(doc, {
+    startY: y,
+    head: [["Komponent", "H [W/K]", "Q [kWh/år]", "Andel [%]"]],
+    body: [
+      ["Transmisjon",  f2(res.H_T),    f0(res.Q_T),    f2(res.pct_T)    + " %"],
+      ["Kuldebroer",   f2(res.H_kb),   f0(res.Q_kb),   f2(res.pct_kb)   + " %"],
+      ["Infiltrasjon", f2(res.H_inf),  f0(res.Q_inf),  f2(res.pct_inf)  + " %"],
+      ["Ventilasjon",  f2(res.H_vent), f0(res.Q_vent), f2(res.pct_vent) + " %"],
+      [
+        { content: "TOTAL", styles: { fontStyle: "bold" } },
+        { content: f2(res.H_total), styles: { fontStyle: "bold" } },
+        { content: f0(res.Q_heat),  styles: { fontStyle: "bold" } },
+        { content: "100 %",         styles: { fontStyle: "bold" } },
+      ],
+    ],
+    styles:            { fontSize: 8.5, cellPadding: 3 },
+    headStyles:        { fillColor: [0, 81, 71], textColor: [255, 255, 255], fontStyle: "bold" },
+    alternateRowStyles:{ fillColor: [248, 252, 251] },
+    columnStyles:      { 0: { cellWidth: 68 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
+    margin:            { left: mg, right: mg },
+    didDrawPage:       () => { hdr(); footer(); },
+  });
+
   footer();
   const safeName = (meta.prosjekt || "varmetap").replace(/[^a-zA-Z0-9æøåÆØÅ]/g, "_");
   doc.save(`${safeName}_varmetap_${dato.replace(/\./g, "-")}.pdf`);
@@ -1062,7 +1090,10 @@ export default function VarmetapsKalkulator() {
                         })}
                       </Pie>
                       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                      <Tooltip formatter={(v: any) => [`${f0(Number(v))} kWh/år`, ""]} />
+                      <Tooltip formatter={(v: any) => {
+                        const pct = res.Q_heat > 0 ? ((Number(v) / res.Q_heat) * 100).toFixed(1) : "0";
+                        return [`${pct}% — ${f0(Number(v))} kWh/år`, ""];
+                      }} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>
