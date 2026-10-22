@@ -118,6 +118,6 @@ test("tallformat nb-NO", () => {
   assert.equal(f1(3.96414375), "4,0");
   assert.equal(f0(12911.7825), "12 912");
   assert.equal(f6(0.075), "0,075000");
-  assert.equal(kakeTooltip(9986, 12911.7825), "77.3% — 9 986 kWh/år");
-  assert.equal(kakeTooltip(5, 0), "0% — 5 kWh/år");
+  assert.equal(kakeTooltip(9986, 12911.7825), `77,3 % — ${(9986).toLocaleString("nb-NO")} kWh/år`); // desimalkomma som resten av siden
+  assert.equal(kakeTooltip(5, 0), "0 % — 5 kWh/år");
 });

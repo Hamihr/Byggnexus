@@ -10,7 +10,7 @@ import {
   type Status, type WBSNode, NODE_W, NODE_H, V_GAP,
   assignWbsCodes, erNivå1, sumHours, sumBudget, lagNode, hentAlleNoder,
   fremdriftAndel, beregnStatistikk, pdfLøvTabell, oppdaterNode, fjernNode, leggTilBarn,
-  computeLayout, STANDARD_TRE,
+  computeLayout, STANDARD_TRE, escHtml,
 } from "@/lib/beregninger/wbs";
 
 /* ─── Farger (SVG/PDF trenger faste verdier – html2canvas løser ikke CSS-variabler i SVG) ─── */
@@ -378,7 +378,7 @@ export default function WBSVisualisering() {
             <img src="${PDF_LOGO_DATA}" style="width:40px;height:34px;flex-shrink:0;box-sizing:content-box;background:white;border-radius:6px;padding:4px;" />
             <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">ByggNexus — WBS-rapport</div>
           </div>
-          <div style="font-size:12px;opacity:0.9;">Prosjekt: ${prosjektNavn} &nbsp;·&nbsp; Generert: ${today}</div>
+          <div style="font-size:12px;opacity:0.9;">Prosjekt: ${escHtml(prosjektNavn)} &nbsp;·&nbsp; Generert: ${today}</div>
           <div style="font-size:10px;opacity:0.75;margin-top:3px;">${løvAnt} arbeidspakker &nbsp;·&nbsp; ${totH} timer &nbsp;·&nbsp; NOK ${totB.toLocaleString("no")}</div>
         </div>
         <div style="background:#fdfcfb;padding:20px;">
@@ -393,7 +393,7 @@ export default function WBSVisualisering() {
       const raderHtml = løvnoder.map((n, idx) => `
         <tr style="background:${idx % 2 === 0 ? "white" : "#f8fafc"};">
           <td style="padding:7px 10px;border:1px solid #e2e8f0;color:${ORANGE_INK};font-weight:700;white-space:nowrap;width:70px;">${n.wbsCode}</td>
-          <td style="padding:7px 10px;border:1px solid #e2e8f0;">${n.name}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;">${escHtml(n.name)}</td>
           <td style="padding:7px 10px;border:1px solid #e2e8f0;width:110px;text-align:center;">
             <span style="background:${STATUS_FARGE[n.status].bg};color:white;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;">${STATUS_FARGE[n.status].label}</span>
           </td>
@@ -405,7 +405,7 @@ export default function WBSVisualisering() {
       const side2Html = `
         <div style="background:${NAVY};color:white;padding:18px 24px 14px;border-bottom:3px solid ${ORANGE};">
           <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;margin-bottom:4px;">WBS — Arbeidspakker (detaljert)</div>
-          <div style="font-size:11px;opacity:0.9;">Prosjekt: ${prosjektNavn} &nbsp;·&nbsp; ${today}</div>
+          <div style="font-size:11px;opacity:0.9;">Prosjekt: ${escHtml(prosjektNavn)} &nbsp;·&nbsp; ${today}</div>
         </div>
         <div style="padding:16px;">
           <table style="width:100%;border-collapse:collapse;font-size:12px;">
@@ -452,7 +452,7 @@ export default function WBSVisualisering() {
       pdf.addImage(side2Canvas.toDataURL("image/png"), "PNG", 0, 0, pW2, s2H);
 
       // Filnavn: ByggNexus_WBS_[Prosjektnavn]_[Dato].pdf
-      const dato = new Date().toISOString().split("T")[0];
+      const dato = new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */;
       pdf.save(`ByggNexus_WBS_${prosjektNavn.replace(/\s+/g, "_")}_${dato}.pdf`);
 
     } catch (err) {

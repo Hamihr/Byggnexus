@@ -95,7 +95,7 @@ export function raderForMal(mal: Mal): SJARad[] {
 
 export function standardHeader(): SJAHeader {
   return {
-    prosjekt: "", dato: new Date().toISOString().split("T")[0],
+    prosjekt: "", dato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */,
     sted: "", ansvarlig: "Hamim Ihrari", leder: "",
   };
 }

@@ -66,7 +66,7 @@ export const DEFAULT_PROSJEKT: SHAProsjekt = {
   kontrakttype: "",
   prosjektbeskrivelse: "",
   utarbeidetAv: "",
-  utarbeidetDato: new Date().toISOString().slice(0, 10),
+  utarbeidetDato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */,
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

@@ -543,10 +543,10 @@ export default function UVerdiKalkulator() {
         </p>
       </GuideSection>
 
-      <GuideExampleButton onClick={() => loadExample(TEK17_WALL,     "yttervegg",  0.05)} label="Last inn TEK17 Yttervegg (≤0,18)" />
-      <GuideExampleButton onClick={() => loadExample(TEK17_TAK,      "tak",        0.05)} label="Last inn TEK17 Tak (≤0,13)" />
-      <GuideExampleButton onClick={() => loadExample(TEK17_GULV,     "gulv-grunn", 0.03)} label="Last inn TEK17 Gulv mot grunn (≤0,10)" />
-      <GuideExampleButton onClick={() => loadExample(PASSIVHUS_WALL, "yttervegg",  0.02)} label="Last inn Passivhus NS 3700 (≤0,12)" />
+      <GuideExampleButton onClick={() => loadExample(TEK17_WALL,     "yttervegg",  0.05)} label="Eksempel: yttervegg — oppfyller minstekrav (≤ 0,22)" />
+      <GuideExampleButton onClick={() => loadExample(TEK17_TAK,      "tak",        0.05)} label="Eksempel: tak — oppfyller minstekrav (≤ 0,18)" />
+      <GuideExampleButton onClick={() => loadExample(TEK17_GULV,     "gulv-grunn", 0.03)} label="Eksempel: gulv mot grunn — oppfyller minstekrav (≤ 0,18)" />
+      <GuideExampleButton onClick={() => loadExample(PASSIVHUS_WALL, "yttervegg",  0.02)} label="Eksempel: passivhusvegg — oppfyller tiltaksmodellen (≤ 0,18)" />
     </>
   );
 

@@ -7,17 +7,15 @@ import {
   GuideExampleButton,
 } from "@/components/layout/EngineeringLayout";
 import AvansertPERTKalkulator from "@/components/calculators/AvansertPERTKalkulator";
+import type { Rad } from "@/lib/beregninger/pert";
 
 export default function PERTAvansertSide() {
   const [exampleKey, setExampleKey] = useState(0);
+  const [eksempel, setEksempel] = useState<Rad[] | undefined>(undefined);
 
+  // Før skrev knappen til sessionStorage, men ingenting leste nøkkelen — eksempelet ble aldri lastet
   function loadExample() {
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(
-        "pert-avansert-example",
-        JSON.stringify({ p1: 8, mv: 14, p99: 35 })
-      );
-    }
+    setEksempel([{ id: `eks${exampleKey}`, tiltak: "Grunnarbeid", L: "8", T: "14", H: "35" }]);
     setExampleKey((k) => k + 1);
   }
 
@@ -33,7 +31,7 @@ export default function PERTAvansertSide() {
       </GuideFormula>
 
       <GuideFormula>
-        <BlockMath math="\sigma = \frac{P_{99} - P_1}{4.65}" />
+        <BlockMath math="\sigma = \frac{P_{99} - P_1}{6}" />
       </GuideFormula>
 
       <GuideSection title="Når bruke avansert?">
@@ -48,5 +46,5 @@ export default function PERTAvansertSide() {
   );
 
   // Layouten (tittel fra kalkulatorregisteret) rendres av kalkulatoren, som eier resultatene.
-  return <AvansertPERTKalkulator key={exampleKey} guide={guide} />;
+  return <AvansertPERTKalkulator key={exampleKey} guide={guide} eksempel={eksempel} />;
 }

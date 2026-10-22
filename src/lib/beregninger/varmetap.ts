@@ -190,6 +190,6 @@ export const harResultat = (res: VarmetapResultat, bra: string) =>
 
 /** Tooltip-tekst i kakediagrammet: [% — kWh/år] */
 export const kakeTooltip = (v: number, Q_heat: number) => {
-  const pct = Q_heat > 0 ? ((Number(v) / Q_heat) * 100).toFixed(1) : "0";
-  return `${pct}% — ${f0(Number(v))} kWh/år`;
+  const pct = Q_heat > 0 ? f1((Number(v) / Q_heat) * 100) : "0";
+  return `${pct} % — ${f0(Number(v))} kWh/år`;
 };

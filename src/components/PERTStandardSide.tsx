@@ -7,17 +7,15 @@ import {
   GuideExampleButton,
 } from "@/components/layout/EngineeringLayout";
 import StandardPERTKalkulator from "@/components/calculators/StandardPERTKalkulator";
+import type { Rad } from "@/lib/beregninger/pert";
 
 export default function PERTStandardSide() {
   const [exampleKey, setExampleKey] = useState(0);
+  const [eksempel, setEksempel] = useState<Rad[] | undefined>(undefined);
 
+  // Før skrev knappen til sessionStorage, men ingenting leste nøkkelen — eksempelet ble aldri lastet
   function loadExample() {
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(
-        "pert-standard-example",
-        JSON.stringify({ lo: 3, tv: 5, hv: 10 })
-      );
-    }
+    setEksempel([{ id: `eks${exampleKey}`, tiltak: "Betongherding", L: "3", T: "5", H: "10" }]);
     setExampleKey((k) => k + 1);
   }
 
@@ -52,5 +50,5 @@ export default function PERTStandardSide() {
   );
 
   // Layouten (tittel fra kalkulatorregisteret) rendres av kalkulatoren, som eier resultatene.
-  return <StandardPERTKalkulator key={exampleKey} guide={guide} />;
+  return <StandardPERTKalkulator key={exampleKey} guide={guide} eksempel={eksempel} />;
 }

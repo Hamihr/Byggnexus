@@ -5,7 +5,7 @@ const KEY_NAVN = "bn-prosjektnavn";
 const KEY_DATO = "bn-prosjektdato";
 
 function dagsdato() {
-  return new Date().toISOString().split("T")[0];
+  return new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */;
 }
 
 function lesLokal(key: string, fallback: string): string {

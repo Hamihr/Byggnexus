@@ -181,7 +181,7 @@ export function tomFase3(): Fase3State {
 }
 
 export function tomProsjektInfo(): ProsjektInfo {
-  return { navn: "", dato: new Date().toISOString().slice(0, 10), utfortAv: "", prosjektNr: "", revisjon: "A" };
+  return { navn: "", dato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */, utfortAv: "", prosjektNr: "", revisjon: "A" };
 }
 
 // ─── Utvalg av gyldige typer ──────────────────────────────────────────────────

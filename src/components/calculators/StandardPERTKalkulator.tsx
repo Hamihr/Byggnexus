@@ -91,8 +91,10 @@ export interface PERTOppsett {
   fotnote: string;
 }
 
-export function PERTKalkulator({ oppsett: o, guide }: { oppsett: PERTOppsett; guide: ReactNode }) {
-  const [rader, setRader] = useState<Rad[]>(DEFAULT_RADER);
+export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTOppsett; guide: ReactNode; eksempel?: Rad[] }) {
+  const [rader, setRader] = useState<Rad[]>(eksempel ?? DEFAULT_RADER);
+  // Et innlastet eksempel skal ikke overskrives av en lagret kladd som lastes inn etterpå
+  const visEksempel = useRef(!!eksempel);
   const [prosjektnavn, setProsjektnavn] = useState("");
   const [ansvarlig, setAnsvarlig] = useState("");
   const grafRef = useRef<HTMLDivElement>(null);
@@ -105,6 +107,7 @@ export function PERTKalkulator({ oppsett: o, guide }: { oppsett: PERTOppsett; gu
 
   const draftData = useMemo(() => ({ rader, prosjektnavn, ansvarlig }), [rader, prosjektnavn, ansvarlig]);
   const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
+    if (visEksempel.current) return;
     if (Array.isArray(draft.rader) && draft.rader.length > 0) setRader(draft.rader);
     if (typeof draft.prosjektnavn === "string") setProsjektnavn(draft.prosjektnavn);
     if (typeof draft.ansvarlig === "string") setAnsvarlig(draft.ansvarlig);
@@ -376,6 +379,6 @@ const STANDARD: PERTOppsett = {
   ],
 };
 
-export default function StandardPERTKalkulator({ guide }: { guide: ReactNode }) {
-  return <PERTKalkulator oppsett={STANDARD} guide={guide} />;
+export default function StandardPERTKalkulator({ guide, eksempel }: { guide: ReactNode; eksempel?: Rad[] }) {
+  return <PERTKalkulator oppsett={STANDARD} guide={guide} eksempel={eksempel} />;
 }

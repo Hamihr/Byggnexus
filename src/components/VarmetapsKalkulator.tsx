@@ -337,7 +337,7 @@ export default function VarmetapsKalkulator() {
 
   // ── State ──
   const [meta, setMeta] = useState<Meta>({
-    prosjekt: "", dato: new Date().toISOString().slice(0, 10), ansvarlig: "",
+    prosjekt: "", dato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */, ansvarlig: "",
   });
   const [klima, setKlima] = useState<Klima>({
     bra: "", volum: "", ute_temp: "-15", inne_temp: "20", gt: "4000", n50: "1.5",
@@ -414,7 +414,7 @@ export default function VarmetapsKalkulator() {
 
   // ── Nullstill ──
   const nullstill = useCallback(() => {
-    setMeta({ prosjekt: "", dato: new Date().toISOString().slice(0, 10), ansvarlig: "" });
+    setMeta({ prosjekt: "", dato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */, ansvarlig: "" });
     setKlima({ bra: "", volum: "", ute_temp: "-15", inne_temp: "20", gt: "4000", n50: "1.5" });
     setValgtBy(""); setInfiltrasjonFaktor("20");
     setDeler([

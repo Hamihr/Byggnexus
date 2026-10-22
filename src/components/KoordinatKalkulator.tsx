@@ -332,7 +332,7 @@ export default function KoordinatKalkulator() {
 
   // ── Shared meta ──
   const [meta, setMeta] = useState<Meta>({
-    prosjekt: "", dato: new Date().toISOString().slice(0, 10), ansvarlig: "",
+    prosjekt: "", dato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */, ansvarlig: "",
   });
 
   // ── Keypad state ──

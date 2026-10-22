@@ -115,3 +115,9 @@ test("layout: koordinater", () => {
   const s = computeLayout(n("r", 0, 0, "todo", [n("a")]));
   assert.deepEqual(s.all.map((i) => i.x), [0, 0]);
 });
+
+test("escHtml: navn med spesialtegn ødelegger ikke PDF-HTML-en", async () => {
+  const { escHtml } = await import("../src/lib/beregninger/wbs.ts");
+  assert.equal(escHtml("Riving <før> & rydding \"A\""), "Riving &lt;før&gt; &amp; rydding &quot;A&quot;");
+  assert.equal(escHtml("Grunnarbeider"), "Grunnarbeider");
+});

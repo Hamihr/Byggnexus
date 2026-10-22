@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { InlineMath, BlockMath } from "react-katex";
 import { PERTKalkulator, type PERTOppsett } from "./StandardPERTKalkulator";
-import { beregnTeAvansert } from "@/lib/beregninger/pert";
+import { beregnTeAvansert, type Rad } from "@/lib/beregninger/pert";
 
 // ── Avansert P₁/P₉₉ (samme tabell og totaler som standard, annen tₑ-formel) ───
 const AVANSERT: PERTOppsett = {
@@ -48,6 +48,6 @@ const AVANSERT: PERTOppsett = {
   ],
 };
 
-export default function AvansertPERTKalkulator({ guide }: { guide: ReactNode }) {
-  return <PERTKalkulator oppsett={AVANSERT} guide={guide} />;
+export default function AvansertPERTKalkulator({ guide, eksempel }: { guide: ReactNode; eksempel?: Rad[] }) {
+  return <PERTKalkulator oppsett={AVANSERT} guide={guide} eksempel={eksempel} />;
 }

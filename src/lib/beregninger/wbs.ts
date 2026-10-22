@@ -141,3 +141,8 @@ export const STANDARD_TRE: WBSNode = assignWbsCodes({
     { id: "n3", name: "Avslutning", wbsCode: "3.0", hours: 0, budget: 0, status: "todo", children: [] },
   ],
 });
+
+/** Escaper tekst som settes inn i PDF-HTML-malen (navn med «<» eller «&» ødela tidligere PDF-en). */
+export function escHtml(t: string): string {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
