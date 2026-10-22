@@ -1,160 +1,47 @@
 "use client";
-import { useState, useMemo } from "react";
-import { InlineMath, BlockMath } from "react-katex";
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { BlockMath } from "react-katex";
+import {
+  CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon, Badge, ResultValue, SectionLabel, EmptyState,
+} from "@/components/ui";
+import {
+  type TGNivå, type Bygningsdel,
+  TG_LABEL, TG_REF_TEKST, filtrerDeler, antallJa, tgFraAvvik, rapportTekst,
+  Ug, Uf, ψg, TEK17_KRAV, STANDARD_MÅL, beregnUw, skalaProsent, TEK17_MARKØR_PROSENT,
+  SJEKKPUNKTER, STANDARD_TG_SVAR, samletTG, SAMLET_TEKST,
+} from "@/lib/beregninger/tg";
 
-/* ─── Types ─────────────────────────────────────────────── */
-type TGNivå = 0 | 1 | 2 | 3;
-
-interface TGKriterium {
-  tg: TGNivå;
-  beskrivelse: string;
-}
-
-interface Bygningsdel {
-  id: string;
-  navn: string;
-  ikon: string;
-  kategoribeskrivelse: string;
-  kriterier: TGKriterium[];
-  vurderingsspørsmål: string[];
-}
-
-interface VurderingsSvar {
-  svar: boolean | null;
-}
-
-/* ─── TG fargeskala ──────────────────────────────────────── */
-const TG_STIL: Record<TGNivå, { bg: string; border: string; text: string; label: string }> = {
-  0: { bg: "#dcfce7", border: "#005147", text: "#005147", label: "TG0 — Ingen avvik" },
-  1: { bg: "#d1fae5", border: "#059669", text: "#059669", label: "TG1 — Mindre avvik" },
-  2: { bg: "#fef3c7", border: "#d97706", text: "#d97706", label: "TG2 — Vesentlige avvik" },
-  3: { bg: "#fee2e2", border: "#723521", text: "#723521", label: "TG3 — Store/alvorlige avvik" },
+/* ─── TG-fargeskala: fast betydning (TG0 grønn → TG3 rød) ─── */
+const TG_KLASSE: Record<TGNivå, { flate: string; ramme: string; tekst: string }> = {
+  0: { flate: "bg-ok-50", ramme: "border-ok", tekst: "text-ok" },
+  1: { flate: "bg-[#ECFDF5]", ramme: "border-[#059669]", tekst: "text-[#047857]" },
+  2: { flate: "bg-warn-50", ramme: "border-[#E59400]", tekst: "text-warn" },
+  3: { flate: "bg-danger-50", ramme: "border-danger", tekst: "text-danger" },
 };
+const TG_NIVÅER: TGNivå[] = [0, 1, 2, 3];
 
-/* ─── Bygningsdel-katalog ────────────────────────────────── */
-const BYGNINGSDELER: Bygningsdel[] = [
-  {
-    id: "vinduer",
-    navn: "Vinduer",
-    ikon: "window",
-    kategoribeskrivelse: "Vurdering av vinduer og ytterdører iht. NS 3424 og SINTEF Byggforsk.",
-    kriterier: [
-      { tg: 0, beskrivelse: "Ingen skader, fullgod funksjon, tett og uten råte. Beslag og hengsler fungerer optimalt." },
-      { tg: 1, beskrivelse: "Mindre slitasje på overflate. Tetningslist begynner å eldes. Funksjon ivaretatt." },
-      { tg: 2, beskrivelse: "Morkne tetningslister, fukt ved karm, rustne beslag. Redusert termisk og lydmessig funksjon." },
-      { tg: 3, beskrivelse: "Råte i karm/ramme, synlig lekkasje, glassforseilingen brutt. Umiddelbar utskifting nødvendig." },
-    ],
-    vurderingsspørsmål: [
-      "Er det synlig råte, sprekker eller deformasjoner i karm eller ramme?",
-      "Er det tegn på fuktlekkasje rundt vinduet (innvendig eller utvendig)?",
-      "Er tetningslister slitte, morkne eller manglende?",
-      "Er beslag, hengsler eller låsemekanismer defekte?",
-      "Er glassforseilingen brutt (dugg mellom glasslagene)?",
-    ],
-  },
-  {
-    id: "yttervegg",
-    navn: "Yttervegger",
-    ikon: "foundation",
-    kategoribeskrivelse: "Tilstand på fasade, kledning og isolasjon iht. NS 3424.",
-    kriterier: [
-      { tg: 0, beskrivelse: "Ingen avvik. Kledning hel og tett, maling i god stand, ingen tegn på fukt eller råte." },
-      { tg: 1, beskrivelse: "Overflatebehandling nærmer seg vedlikeholdsintervall. Enkeltstående krympe- eller tørkesprekker." },
-      { tg: 2, beskrivelse: "Større malingssprekker, fuktskader i kledning, råteflekker i begrenset omfang. Behov for utskifting." },
-      { tg: 3, beskrivelse: "Råte i bærende kledning eller stender, kraftige fuktskader eller frost. Konstruktiv svikt." },
-    ],
-    vurderingsspørsmål: [
-      "Er det synlig råte eller misfarging i kledningen?",
-      "Er det åpne fuger, sprekker eller hull i fasaden?",
-      "Er det tegn på fuktinntrenging (flekker, avskalling, sopp)?",
-      "Mangler det beslag eller er beslag deformert?",
-      "Er det tegn på fryseskader eller konstruktiv svikt?",
-    ],
-  },
-  {
-    id: "tak",
-    navn: "Tak / Takkonstruksjon",
-    ikon: "roofing",
-    kategoribeskrivelse: "Tilstandsvurdering av taktekking og takkonstruksjon iht. NS 3424.",
-    kriterier: [
-      { tg: 0, beskrivelse: "Taktekking hel, ingen lekkasjer, rennstein og nedløp fungerer optimalt. Innenfor forventet levetid." },
-      { tg: 1, beskrivelse: "Eldre taktekking, men uten synlige skader. Nærmer seg teknisk levetid. Anbefalt inspeksjon." },
-      { tg: 2, beskrivelse: "Punktvise lekkasjer, skadet tekking, sprekker eller defekter i gesims/rennstein." },
-      { tg: 3, beskrivelse: "Store lekkasjer med vannskade, råte i takkonstruksjon. Strakstiltak nødvendig." },
-    ],
-    vurderingsspørsmål: [
-      "Er det tegn på lekkasjer (flekker i himling, fuktige vegger)?",
-      "Er taktekkingen skadet, sprukket eller løs?",
-      "Er rennstein, nedløp eller gesims defekte?",
-      "Er det synlig råte eller svikt i takkonstruksjonen?",
-      "Er det mos, alger eller mold på takflaten?",
-    ],
-  },
-  {
-    id: "grunnmur",
-    navn: "Grunnmur / Fundament",
-    ikon: "layers",
-    kategoribeskrivelse: "Tilstandsvurdering av grunnmur, fundament og kjeller iht. NS 3424.",
-    kriterier: [
-      { tg: 0, beskrivelse: "Ingen synlige avvik. Grunnmur tørr og uten sprekker. Dreneringsanlegg fungerer." },
-      { tg: 1, beskrivelse: "Svake hårsprekker, noe fukt ved kuldebroer. Ingen konstruktiv risiko." },
-      { tg: 2, beskrivelse: "Gjennomgående sprekker, fuktinntrenging i kjeller, korrosjon på armering." },
-      { tg: 3, beskrivelse: "Konstruktiv svikt, store sprekker, setningsskader eller undergraving. Umiddelbar stabilisering." },
-    ],
-    vurderingsspørsmål: [
-      "Er det synlige sprekker i grunnmuren (bredde > 2 mm)?",
-      "Er det fukt, soppvekst eller saltutslag i kjeller?",
-      "Er det tegn på setninger (skjeve dører, gulvsprekker)?",
-      "Er dreneringen rundt bygget intakt og funksjonell?",
-      "Er det korrosjon på eksponert armering?",
-    ],
-  },
-];
+const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.15 } };
 
 /* ─── TG-referansetabell ─────────────────────────────────── */
 function RefTabell() {
   return (
-    <div style={{
-      backgroundColor: "white",
-      border: "1.5px solid rgba(0,81,71,0.12)",
-      borderRadius: "1rem",
-      overflow: "hidden",
-    }}>
-      <div style={{ backgroundColor: "#005147", padding: "0.875rem 1.25rem" }}>
-        <p style={{ color: "white", fontWeight: 700, fontSize: "0.875rem", margin: 0 }}>
-          NS 3424 — Tilstandsgraddefinisjoner
-        </p>
-      </div>
-      {([0, 1, 2, 3] as TGNivå[]).map((tg) => {
-        const s = TG_STIL[tg];
+    <ul className="flex flex-col gap-2">
+      {TG_NIVÅER.map((tg) => {
+        const s = TG_KLASSE[tg];
         return (
-          <div key={tg} style={{
-            padding: "0.875rem 1.25rem",
-            borderBottom: tg < 3 ? "1px solid rgba(0,81,71,0.08)" : "none",
-            backgroundColor: s.bg,
-            display: "flex", gap: "0.875rem", alignItems: "flex-start",
-          }}>
-            <div style={{
-              minWidth: "2.25rem", height: "2.25rem", borderRadius: "0.5rem",
-              border: `2px solid ${s.border}`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontWeight: 800, fontSize: "0.9rem", color: s.text,
-            }}>
+          <li key={tg} className={`flex items-start gap-3 rounded-lg px-3 py-2.5 ${s.flate}`}>
+            <span className={`grid place-items-center min-w-9 h-9 rounded-md border-2 bg-paper num text-[0.8125rem] font-bold ${s.ramme} ${s.tekst}`}>
               TG{tg}
-            </div>
+            </span>
             <div>
-              <div style={{ fontWeight: 700, fontSize: "0.8125rem", color: s.text, marginBottom: "0.125rem" }}>{s.label}</div>
-              <div style={{ fontSize: "0.75rem", color: "#475569" }}>
-                {tg === 0 && "Ingen avvik. Bygningsdelen er i god stand uten behov for tiltak."}
-                {tg === 1 && "Mindre avvik. Tiltak bør planlegges innen normal vedlikeholdshorisont."}
-                {tg === 2 && "Vesentlige avvik. Tiltak bør gjennomføres innen kort tid for å forhindre forverring."}
-                {tg === 3 && "Store eller alvorlige avvik. Strakstiltak nødvendig. Kan innebære konstruktiv svikt."}
-              </div>
+              <p className={`font-semibold text-[0.8125rem] ${s.tekst}`}>{TG_LABEL[tg]}</p>
+              <p className="text-[0.75rem] text-steel-700">{TG_REF_TEKST[tg]}</p>
             </div>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -175,9 +62,9 @@ function TGStepper({ del }: { del: Bygningsdel }) {
     }
   };
 
-  const antalJa = svar.filter((s) => s === true).length;
-  const tgResultat: TGNivå = antalJa === 0 ? 0 : antalJa === 1 ? 1 : antalJa <= 3 ? 2 : 3;
-  const stilResultat = TG_STIL[tgResultat];
+  const antalJa = antallJa(svar);
+  const tgResultat = tgFraAvvik(antalJa);
+  const stilResultat = TG_KLASSE[tgResultat];
   const gjeldendeKriterium = del.kriterier.find((k) => k.tg === tgResultat);
 
   const nullstill = () => {
@@ -188,120 +75,83 @@ function TGStepper({ del }: { del: Bygningsdel }) {
 
   if (ferdig) {
     return (
-      <div style={{
-        borderRadius: "1rem", border: `2px solid ${stilResultat.border}`,
-        backgroundColor: stilResultat.bg, padding: "1.5rem",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1rem" }}>
-          <div style={{
-            width: "3.5rem", height: "3.5rem", borderRadius: "0.875rem",
-            border: `2px solid ${stilResultat.border}`,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontWeight: 800, fontSize: "1.25rem", color: stilResultat.text,
-          }}>
+      <motion.div {...FADE} aria-live="polite" className={`rounded-xl border-2 p-5 sm:p-6 ${stilResultat.ramme} ${stilResultat.flate}`}>
+        <div className="flex items-center gap-4 mb-4">
+          <span className={`grid place-items-center w-14 h-14 rounded-lg border-2 bg-paper num text-[1.25rem] font-bold ${stilResultat.ramme} ${stilResultat.tekst}`}>
             TG{tgResultat}
-          </div>
+          </span>
           <div>
-            <div style={{ fontWeight: 800, fontSize: "1.1rem", color: stilResultat.text }}>
-              {stilResultat.label}
-            </div>
-            <div style={{ fontSize: "0.75rem", color: "#475569" }}>
-              Basert på {antalJa} av {svar.length} identifiserte avvik
-            </div>
+            <p className={`font-display font-extrabold text-[1.1rem] ${stilResultat.tekst}`}>{TG_LABEL[tgResultat]}</p>
+            <p className="text-[0.75rem] text-steel-700">
+              Basert på <span className="num">{antalJa}</span> av <span className="num">{svar.length}</span> identifiserte avvik
+            </p>
           </div>
         </div>
-        <p style={{ fontSize: "0.875rem", color: "#1e293b", marginBottom: "1.25rem", lineHeight: 1.6 }}>
-          {gjeldendeKriterium?.beskrivelse}
-        </p>
-        <div style={{
-          backgroundColor: "rgba(255,255,255,0.7)", borderRadius: "0.75rem",
-          padding: "0.875rem 1rem", marginBottom: "1rem",
-          fontSize: "0.8125rem", color: "#1e293b",
-        }}>
+        <p className="text-sm text-navy mb-5 leading-relaxed">{gjeldendeKriterium?.beskrivelse}</p>
+        <div className="rounded-lg bg-paper border border-line px-4 py-3.5 mb-4 text-[0.8125rem] text-navy">
           <strong>Forslag til rapport-tekst:</strong><br />
-          <em>{del.navn} vurderes til {stilResultat.label.split("—")[0].trim()} grunnet {
-            antalJa === 0 ? "ingen observerte avvik" :
-            `${antalJa} identifiserte avvik ved inspeksjon`
-          }. {gjeldendeKriterium?.beskrivelse} Utarbeidet iht. metodikk i NS 3424.</em>
+          <em>{rapportTekst(del, tgResultat, antalJa)}</em>
         </div>
-        <button onClick={nullstill} style={{
-          padding: "0.5rem 1rem", borderRadius: "0.625rem",
-          border: `1.5px solid ${stilResultat.border}`,
-          backgroundColor: "white", color: stilResultat.text,
-          fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer",
-        }}>
+        <Button variant="secondary" icon="restart_alt" onClick={nullstill}>
           Start ny vurdering
-        </button>
-      </div>
+        </Button>
+      </motion.div>
     );
   }
 
+  const antall = del.vurderingsspørsmål.length;
   return (
-    <div style={{
-      borderRadius: "1rem",
-      border: "1.5px solid rgba(0,81,71,0.15)",
-      backgroundColor: "white",
-      padding: "1.5rem",
-    }}>
+    <div className="rounded-xl border border-line bg-paper p-5 sm:p-6">
       {/* Fremdrift */}
-      <div style={{ marginBottom: "1.25rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.375rem" }}>
-          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748b" }}>
-            Spørsmål {steg + 1} av {del.vurderingsspørsmål.length}
-          </span>
-          <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
-            {antalJa} avvik registrert
-          </span>
+      <div className="mb-5">
+        <div className="flex justify-between mb-1.5 text-[0.75rem]">
+          <span className="font-semibold text-steel">Spørsmål <span className="num">{steg + 1}</span> av <span className="num">{antall}</span></span>
+          <span className="text-steel"><span className="num">{antalJa}</span> avvik registrert</span>
         </div>
-        <div style={{ height: "4px", backgroundColor: "#e2e8f0", borderRadius: "2px" }}>
-          <div style={{
-            height: "100%", borderRadius: "2px",
-            backgroundColor: "#005147",
-            width: `${((steg) / del.vurderingsspørsmål.length) * 100}%`,
-            transition: "width 300ms ease",
-          }} />
+        <div
+          className="h-1 rounded-full bg-line"
+          role="progressbar"
+          aria-label="Fremdrift i vurderingen"
+          aria-valuemin={0}
+          aria-valuemax={antall}
+          aria-valuenow={steg}
+        >
+          <div
+            className="h-full rounded-full bg-navy transition-[width] duration-300"
+            style={{ width: `${((steg) / antall) * 100}%` }}
+          />
         </div>
       </div>
 
       {/* Spørsmål */}
-      <p style={{ fontSize: "1rem", fontWeight: 600, color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.5 }}>
-        {del.vurderingsspørsmål[steg]}
-      </p>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p key={steg} {...FADE} className="font-display text-base font-semibold text-navy mb-6 leading-normal min-h-12">
+          {del.vurderingsspørsmål[steg]}
+        </motion.p>
+      </AnimatePresence>
 
       {/* Svar-knapper */}
-      <div style={{ display: "flex", gap: "0.75rem" }}>
-        <button onClick={() => svarPå(true)} style={{
-          flex: 1, padding: "0.75rem", borderRadius: "0.75rem",
-          border: "2px solid #dc2626", backgroundColor: "#fee2e2",
-          color: "#dc2626", fontWeight: 700, fontSize: "0.9375rem",
-          fontFamily: "Manrope, sans-serif", cursor: "pointer",
-          transition: "transform 100ms",
-        }}
-          onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.03)")}
-          onMouseLeave={(e) => (e.currentTarget.style.transform = "")}>
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => svarPå(true)}
+          className="h-12 rounded-lg border-2 border-danger bg-danger-50 text-danger font-bold text-[0.9375rem] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+        >
           Ja — Avvik
         </button>
-        <button onClick={() => svarPå(false)} style={{
-          flex: 1, padding: "0.75rem", borderRadius: "0.75rem",
-          border: "2px solid #005147", backgroundColor: "#dcfce7",
-          color: "#005147", fontWeight: 700, fontSize: "0.9375rem",
-          fontFamily: "Manrope, sans-serif", cursor: "pointer",
-          transition: "transform 100ms",
-        }}
-          onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.03)")}
-          onMouseLeave={(e) => (e.currentTarget.style.transform = "")}>
+        <button
+          type="button"
+          onClick={() => svarPå(false)}
+          className="h-12 rounded-lg border-2 border-ok bg-ok-50 text-ok font-bold text-[0.9375rem] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+        >
           Nei — OK
         </button>
       </div>
 
       {steg > 0 && (
-        <button onClick={() => setSteg(steg - 1)} style={{
-          marginTop: "0.875rem", background: "none", border: "none",
-          color: "#64748b", fontSize: "0.8125rem", cursor: "pointer",
-          fontFamily: "Manrope, sans-serif",
-        }}>
-          ← Forrige spørsmål
-        </button>
+        <Button variant="ghost" icon="arrow_back" onClick={() => setSteg(steg - 1)} className="mt-3">
+          Forrige spørsmål
+        </Button>
       )}
     </div>
   );
@@ -309,267 +159,164 @@ function TGStepper({ del }: { del: Bygningsdel }) {
 
 /* ─── Uldal 20550 kalkulator ─────────────────────────────── */
 function Uldal20550() {
-  const [bredde, setBredde] = useState(1.2);
-  const [høyde, setHøyde] = useState(1.4);
-  const [karmBredde, setKarmBredde] = useState(0.1);
+  const [bredde, setBredde] = useState(STANDARD_MÅL.bredde);
+  const [høyde, setHøyde] = useState(STANDARD_MÅL.høyde);
+  const [karmBredde, setKarmBredde] = useState(STANDARD_MÅL.karmBredde);
   const [visBeregning, setVisBeregning] = useState(false);
-  const [tgSvar, setTgSvar] = useState<Record<string, TGNivå>>({
-    beslag: 0, tetthet: 0, overflate: 0,
-  });
+  const [tgSvar, setTgSvar] = useState<Record<string, TGNivå>>(STANDARD_TG_SVAR);
 
-  // Uldal TG 20550 default-verdier
-  const Ug = 0.5;   // W/m²K
-  const Uf = 1.1;   // W/m²K
-  const ψg = 0.04;  // W/mK
+  const { Ag, Af, lg, Aw, Uw, oppfyllerTEK17 } = beregnUw(bredde, høyde, karmBredde);
 
-  // Beregning
-  const Ag = useMemo(() => {
-    const lys_b = bredde - 2 * karmBredde;
-    const lys_h = høyde - 2 * karmBredde;
-    return Math.max(0, lys_b * lys_h);
-  }, [bredde, høyde, karmBredde]);
-
-  const Af = useMemo(() => bredde * høyde - Ag, [bredde, høyde, Ag]);
-
-  const lg = useMemo(() => {
-    const lys_b = bredde - 2 * karmBredde;
-    const lys_h = høyde - 2 * karmBredde;
-    return 2 * (lys_b + lys_h);
-  }, [bredde, høyde, karmBredde]);
-
-  const Aw = bredde * høyde;
-
-  const Uw = useMemo(() => {
-    return (Ug * Ag + Uf * Af + ψg * lg) / Aw;
-  }, [Ag, Af, lg, Aw]);
-
-  const TEK17_KRAV = 0.8;
-  const oppfyllerTEK17 = Uw <= TEK17_KRAV;
-  const prosentAvKrav = (Uw / TEK17_KRAV) * 100;
-
-  const samletTG = Math.max(...Object.values(tgSvar)) as TGNivå;
-  const samletStil = TG_STIL[samletTG];
+  const samlet = samletTG(tgSvar);
+  const samletStil = TG_KLASSE[samlet];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-      {/* Intro */}
-      <div style={{
-        backgroundColor: "#004038", borderRadius: "1rem", padding: "1.25rem 1.5rem",
-        display: "flex", alignItems: "center", gap: "1rem",
-      }}>
-        <span className="material-symbols-outlined" style={{ fontSize: "2rem", color: "rgba(255,255,255,0.8)" }}>window</span>
-        <div>
-          <div style={{ fontWeight: 800, color: "white", fontSize: "1rem" }}>Uldal Vinduer — TG 20550</div>
-          <div style={{ fontSize: "0.8125rem", color: "rgba(255,255,255,0.75)" }}>
-            3-lags isolerglass · Standard produktdata iht. SINTEF TG 20550
-          </div>
-        </div>
-      </div>
-
+    <div className="flex flex-col gap-6">
       {/* U-verdi kalkulator */}
-      <div style={{
-        backgroundColor: "white", border: "1.5px solid rgba(0,81,71,0.15)",
-        borderRadius: "1rem", padding: "1.5rem",
-      }}>
-        <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "#005147", marginBottom: "1.25rem" }}>
-          U<sub>w</sub>-kalkulator
-        </h3>
-
+      <Panel
+        title={<>U<sub>w</sub>-kalkulator</>}
+        icon="window"
+        description="3-lags isolerglass · Standard produktdata iht. SINTEF TG 20550"
+      >
         {/* Produktdata */}
-        <div style={{
-          display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "0.75rem",
-          marginBottom: "1.25rem",
-          backgroundColor: "rgba(0,81,71,0.04)", borderRadius: "0.75rem", padding: "0.875rem",
-        }}>
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5 rounded-lg bg-mist border border-line p-3.5">
           {[
             { label: "Ug (glass)", val: `${Ug} W/m²K`, tip: "3-lags isolerglass" },
             { label: "Uf (karm)", val: `${Uf} W/m²K`, tip: "Trefiberkarm" },
             { label: "ψg (kant)", val: `${ψg} W/mK`, tip: "Varmkant spacer" },
           ].map((d) => (
-            <div key={d.label} style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "0.6875rem", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>{d.label}</div>
-              <div style={{ fontWeight: 800, fontSize: "1rem", color: "#005147" }}>{d.val}</div>
-              <div style={{ fontSize: "0.6875rem", color: "#94a3b8" }}>{d.tip}</div>
+            <div key={d.label} className="text-center">
+              <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.05em] text-steel">{d.label}</dt>
+              <dd className="num font-semibold text-base text-navy">{d.val}</dd>
+              <dd className="text-[0.6875rem] text-steel">{d.tip}</dd>
             </div>
           ))}
-        </div>
+        </dl>
 
         {/* Mål-input */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "0.875rem", marginBottom: "1.25rem" }}>
+        <FieldGrid cols={3} className="mb-5">
           {[
-            { lbl: "Bredde (m)", val: bredde, setter: setBredde },
-            { lbl: "Høyde (m)", val: høyde, setter: setHøyde },
-            { lbl: "Karmbredde (m)", val: karmBredde, setter: setKarmBredde },
+            { lbl: "Bredde", val: bredde, setter: setBredde },
+            { lbl: "Høyde", val: høyde, setter: setHøyde },
+            { lbl: "Karmbredde", val: karmBredde, setter: setKarmBredde },
           ].map((f) => (
-            <label key={f.lbl} style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-              <span style={{ fontSize: "0.6875rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#64748b" }}>{f.lbl}</span>
-              <input
-                type="number" step="0.01" min="0.1" value={f.val}
+            <Field key={f.lbl} label={f.lbl}>
+              <Input
+                type="number" step="0.01" min="0.1" value={f.val} unit="m" inputMode="decimal"
                 onChange={(e) => f.setter(Number(e.target.value))}
-                style={{ padding: "0.5rem 0.75rem", borderRadius: "0.5rem", border: "1px solid rgba(0,81,71,0.2)", fontSize: "0.875rem", fontFamily: "Manrope, sans-serif" }}
               />
-            </label>
+            </Field>
           ))}
-        </div>
+        </FieldGrid>
 
         {/* Resultat */}
-        <div style={{
-          borderRadius: "0.875rem",
-          border: `2px solid ${oppfyllerTEK17 ? "#005147" : "#dc2626"}`,
-          backgroundColor: oppfyllerTEK17 ? "#dcfce7" : "#fee2e2",
-          padding: "1rem 1.25rem",
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          flexWrap: "wrap", gap: "1rem", marginBottom: "0.875rem",
-        }}>
-          <div>
-            <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>Beregnet U<sub>w</sub></div>
-            <div style={{ fontSize: "2rem", fontWeight: 800, color: oppfyllerTEK17 ? "#005147" : "#dc2626" }}>
-              {Uw.toFixed(3)} <span style={{ fontSize: "1rem" }}>W/m²K</span>
-            </div>
-          </div>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: "0.75rem", color: "#64748b" }}>TEK17-krav: ≤ {TEK17_KRAV} W/m²K</div>
-            <div style={{ fontWeight: 700, color: oppfyllerTEK17 ? "#005147" : "#dc2626" }}>
-              {oppfyllerTEK17 ? "✓ Oppfyller krav" : "✗ Overstiger krav"}
-            </div>
+        <div
+          aria-live="polite"
+          className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border-2 px-5 py-4 mb-4 ${oppfyllerTEK17 ? "border-ok bg-ok-50" : "border-danger bg-danger-50"}`}
+        >
+          <ResultValue
+            label={<>Beregnet U<sub>w</sub></>}
+            value={Uw.toFixed(3)}
+            unit="W/m²K"
+            tone={oppfyllerTEK17 ? "ok" : "danger"}
+          />
+          <div className="text-right">
+            <p className="text-[0.75rem] text-steel mb-1">TEK17-krav: ≤ <span className="num">{TEK17_KRAV}</span> W/m²K</p>
+            <Badge tone={oppfyllerTEK17 ? "ok" : "danger"} icon={oppfyllerTEK17 ? "check" : "close"}>
+              {oppfyllerTEK17 ? "Oppfyller krav" : "Overstiger krav"}
+            </Badge>
           </div>
         </div>
 
         {/* Energi-skala */}
-        <div style={{ marginBottom: "0.75rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.6875rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
+        <div className="mb-4">
+          <div className="flex justify-between text-[0.6875rem] text-steel mb-1 num">
             <span>0 W/m²K</span>
             <span>TEK17: {TEK17_KRAV}</span>
             <span>1.6 W/m²K</span>
           </div>
-          <div style={{ height: "8px", borderRadius: "4px", backgroundColor: "#e2e8f0", position: "relative", overflow: "hidden" }}>
-            <div style={{
-              position: "absolute", left: 0, top: 0, bottom: 0,
-              width: `${Math.min(100, (Uw / 1.6) * 100)}%`,
-              backgroundColor: oppfyllerTEK17 ? "#005147" : "#dc2626",
-              borderRadius: "4px", transition: "width 400ms ease",
-            }} />
-            <div style={{
-              position: "absolute", top: 0, bottom: 0,
-              left: `${(TEK17_KRAV / 1.6) * 100}%`,
-              width: "2px", backgroundColor: "#1e293b",
-            }} />
+          <div className="relative h-2 rounded-full bg-line overflow-hidden" aria-hidden>
+            <div
+              className={`absolute left-0 inset-y-0 rounded-full transition-[width] duration-300 ${oppfyllerTEK17 ? "bg-ok" : "bg-danger"}`}
+              style={{ width: `${skalaProsent(Uw)}%` }}
+            />
+            <div className="absolute inset-y-0 w-0.5 bg-navy" style={{ left: `${TEK17_MARKØR_PROSENT}%` }} />
           </div>
         </div>
 
         {/* Vis beregning */}
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={visBeregning ? "expand_less" : "expand_more"}
           onClick={() => setVisBeregning(!visBeregning)}
-          style={{
-            display: "flex", alignItems: "center", gap: "0.5rem",
-            padding: "0.5rem 1rem", borderRadius: "0.625rem",
-            border: "1.5px solid rgba(0,81,71,0.25)", backgroundColor: "transparent",
-            color: "#005147", fontWeight: 600, fontSize: "0.8125rem",
-            fontFamily: "Manrope, sans-serif", cursor: "pointer",
-          }}
+          aria-expanded={visBeregning}
+          aria-controls="uldal-beregning"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-            {visBeregning ? "expand_less" : "expand_more"}
-          </span>
           Vis beregning
-        </button>
+        </Button>
 
-        {visBeregning && (
-          <div style={{
-            marginTop: "1rem", padding: "1.25rem",
-            backgroundColor: "rgba(0,81,71,0.04)",
-            borderRadius: "0.875rem",
-            border: "1px solid rgba(0,81,71,0.15)",
-          }}>
-            <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#005147", marginBottom: "0.875rem", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              Faglig dokumentasjon og utregning — iht. NS-EN ISO 10077-1
-            </p>
+        <AnimatePresence initial={false}>
+          {visBeregning && (
+            <motion.div {...FADE} id="uldal-beregning" className="vis-beregning-innhold mt-4 rounded-lg border border-line bg-mist p-4 sm:p-5 overflow-x-auto text-navy">
+              <SectionLabel className="mb-3.5">Faglig dokumentasjon og utregning — iht. NS-EN ISO 10077-1</SectionLabel>
 
-            <p style={{ fontSize: "0.8125rem", color: "#475569", marginBottom: "0.5rem" }}><strong>Steg 1:</strong> Glassflatens areal</p>
-            <BlockMath math={`A_g = (B - 2 \\cdot b_k)(H - 2 \\cdot b_k) = (${bredde} - ${2*karmBredde}) \\times (${høyde} - ${2*karmBredde}) = ${Ag.toFixed(4)}\\,m^2`} />
+              <p className="text-[0.8125rem] text-steel-700 mb-2"><strong>Steg 1:</strong> Glassflatens areal</p>
+              <BlockMath math={`A_g = (B - 2 \\cdot b_k)(H - 2 \\cdot b_k) = (${bredde} - ${2*karmBredde}) \\times (${høyde} - ${2*karmBredde}) = ${Ag.toFixed(4)}\\,m^2`} />
 
-            <p style={{ fontSize: "0.8125rem", color: "#475569", marginBottom: "0.5rem" }}><strong>Steg 2:</strong> Karmflatens areal</p>
-            <BlockMath math={`A_f = A_w - A_g = ${Aw.toFixed(4)} - ${Ag.toFixed(4)} = ${Af.toFixed(4)}\\,m^2`} />
+              <p className="text-[0.8125rem] text-steel-700 mb-2"><strong>Steg 2:</strong> Karmflatens areal</p>
+              <BlockMath math={`A_f = A_w - A_g = ${Aw.toFixed(4)} - ${Ag.toFixed(4)} = ${Af.toFixed(4)}\\,m^2`} />
 
-            <p style={{ fontSize: "0.8125rem", color: "#475569", marginBottom: "0.5rem" }}><strong>Steg 3:</strong> Glassomkretsens lengde</p>
-            <BlockMath math={`l_g = 2(B_g + H_g) = 2(${(bredde - 2*karmBredde).toFixed(3)} + ${(høyde - 2*karmBredde).toFixed(3)}) = ${lg.toFixed(3)}\\,m`} />
+              <p className="text-[0.8125rem] text-steel-700 mb-2"><strong>Steg 3:</strong> Glassomkretsens lengde</p>
+              <BlockMath math={`l_g = 2(B_g + H_g) = 2(${(bredde - 2*karmBredde).toFixed(3)} + ${(høyde - 2*karmBredde).toFixed(3)}) = ${lg.toFixed(3)}\\,m`} />
 
-            <p style={{ fontSize: "0.8125rem", color: "#475569", marginBottom: "0.5rem" }}><strong>Steg 4:</strong> Total U-verdi for vinduet</p>
-            <BlockMath math={`U_w = \\frac{U_g A_g + U_f A_f + \\psi_g l_g}{A_w} = \\frac{${Ug} \\cdot ${Ag.toFixed(3)} + ${Uf} \\cdot ${Af.toFixed(3)} + ${ψg} \\cdot ${lg.toFixed(3)}}{${Aw.toFixed(4)}} = ${Uw.toFixed(3)}\\,W/m^2K`} />
+              <p className="text-[0.8125rem] text-steel-700 mb-2"><strong>Steg 4:</strong> Total U-verdi for vinduet</p>
+              <BlockMath math={`U_w = \\frac{U_g A_g + U_f A_f + \\psi_g l_g}{A_w} = \\frac{${Ug} \\cdot ${Ag.toFixed(3)} + ${Uf} \\cdot ${Af.toFixed(3)} + ${ψg} \\cdot ${lg.toFixed(3)}}{${Aw.toFixed(4)}} = ${Uw.toFixed(3)}\\,W/m^2K`} />
 
-            <p style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "0.5rem" }}>
-              Beregnet iht. NS-EN ISO 10077-1 · Produktdata fra SINTEF TG 20550 (Uldal Vinduer)
-            </p>
-          </div>
-        )}
-      </div>
+              <p className="text-[0.75rem] text-steel mt-2">
+                Beregnet iht. NS-EN ISO 10077-1 · Produktdata fra SINTEF TG 20550 (Uldal Vinduer)
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Panel>
 
       {/* TG-vurdering av Uldal-vinduet */}
-      <div style={{
-        backgroundColor: "white", border: "1.5px solid rgba(0,81,71,0.15)",
-        borderRadius: "1rem", padding: "1.5rem",
-      }}>
-        <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "#005147", marginBottom: "0.25rem" }}>
-          Tilstandsvurdering (NS 3424)
-        </h3>
-        <p style={{ fontSize: "0.8125rem", color: "#64748b", marginBottom: "1.25rem" }}>
-          Vurder hvert sjekkpunkt og velg tilstandsgrad
-        </p>
-
-        {[
-          { id: "beslag", label: "Beslag og funksjon" },
-          { id: "tetthet", label: "Tetthet — lister og fuger" },
-          { id: "overflate", label: "Overflate og råteskader" },
-        ].map((sjekk) => (
-          <div key={sjekk.id} style={{
-            marginBottom: "0.875rem", display: "flex",
-            alignItems: "center", justifyContent: "space-between",
-            flexWrap: "wrap", gap: "0.75rem",
-          }}>
-            <span style={{ fontSize: "0.875rem", color: "#1e293b", fontWeight: 500 }}>{sjekk.label}</span>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-              {([0, 1, 2, 3] as TGNivå[]).map((tg) => {
-                const s = TG_STIL[tg];
-                const aktiv = tgSvar[sjekk.id] === tg;
-                return (
-                  <button key={tg} onClick={() => setTgSvar((prev) => ({ ...prev, [sjekk.id]: tg }))} style={{
-                    width: "2.25rem", height: "2.25rem", borderRadius: "0.5rem",
-                    border: aktiv ? `2px solid ${s.border}` : "2px solid #e2e8f0",
-                    backgroundColor: aktiv ? s.bg : "white",
-                    color: aktiv ? s.text : "#94a3b8",
-                    fontWeight: 800, fontSize: "0.75rem",
-                    fontFamily: "Manrope, sans-serif", cursor: "pointer",
-                    transition: "all 120ms",
-                  }}>
-                    TG{tg}
-                  </button>
-                );
-              })}
+      <Panel title="Tilstandsvurdering (NS 3424)" icon="fact_check" description="Vurder hvert sjekkpunkt og velg tilstandsgrad">
+        <div className="flex flex-col gap-3.5">
+          {SJEKKPUNKTER.map((sjekk) => (
+            <div key={sjekk.id} className="flex flex-wrap items-center justify-between gap-3">
+              <span id={`sjekk-${sjekk.id}`} className="text-sm font-medium text-navy">{sjekk.label}</span>
+              <div role="group" aria-labelledby={`sjekk-${sjekk.id}`} className="flex gap-2">
+                {TG_NIVÅER.map((tg) => {
+                  const s = TG_KLASSE[tg];
+                  const aktiv = tgSvar[sjekk.id] === tg;
+                  return (
+                    <button
+                      key={tg}
+                      type="button"
+                      aria-pressed={aktiv}
+                      onClick={() => setTgSvar((prev) => ({ ...prev, [sjekk.id]: tg }))}
+                      className={`w-12 h-10 rounded-md border-2 num text-[0.75rem] font-bold transition-colors ${
+                        aktiv ? `${s.ramme} ${s.flate} ${s.tekst}` : "border-line bg-paper text-steel hover:border-line-strong hover:text-navy"
+                      }`}
+                    >
+                      TG{tg}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
 
         {/* Samlet konklusjon */}
-        <div style={{
-          marginTop: "1.25rem", padding: "1rem 1.25rem",
-          borderRadius: "0.875rem",
-          backgroundColor: samletStil.bg,
-          border: `2px solid ${samletStil.border}`,
-        }}>
-          <div style={{ fontWeight: 700, color: samletStil.text, marginBottom: "0.25rem" }}>
-            Samlet vurdering: {samletStil.label}
-          </div>
-          <div style={{ fontSize: "0.8125rem", color: "#475569" }}>
-            {samletTG === 0 && "Vinduet er i god stand. Ingen tiltak nødvendig."}
-            {samletTG === 1 && "Vinduet er funksjonelt, men bør planlegges utskiftet innen vedlikeholdshorisont."}
-            {samletTG === 2 && "Vinduet har vesentlige avvik. Tiltak bør gjennomføres innen kort tid."}
-            {samletTG === 3 && "Vinduet har store avvik. Strakstiltak nødvendig — utskifting anbefales umiddelbart."}
-          </div>
-          <p style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "0.5rem" }}>
-            Utarbeidet iht. NS 3424 · SINTEF TG 20550 (Uldal Vinduer)
-          </p>
+        <div aria-live="polite" className={`mt-5 rounded-lg border-2 px-5 py-4 ${samletStil.ramme} ${samletStil.flate}`}>
+          <p className={`font-bold mb-1 ${samletStil.tekst}`}>Samlet vurdering: {TG_LABEL[samlet]}</p>
+          <p className="text-[0.8125rem] text-steel-700">{SAMLET_TEKST[samlet]}</p>
+          <p className="text-[0.75rem] text-steel mt-2">Utarbeidet iht. NS 3424 · SINTEF TG 20550 (Uldal Vinduer)</p>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -580,160 +327,99 @@ export default function TGBibliotek() {
   const [søk, setSøk] = useState("");
   const [visUldal, setVisUldal] = useState(false);
 
-  const filtrerteDeler = BYGNINGSDELER.filter((d) =>
-    d.navn.toLowerCase().includes(søk.toLowerCase())
-  );
+  const filtrerteDeler = filtrerDeler(søk);
 
   return (
-    <div style={{ maxWidth: "100%", padding: "2rem 2rem 4rem" }}>
-      {/* Tittel */}
-      <div style={{ marginBottom: "1.75rem" }}>
-        <h1 style={{ fontSize: "clamp(1.25rem, 3vw, 1.75rem)", fontWeight: 800, color: "#005147", marginBottom: "0.25rem", letterSpacing: "-0.02em" }}>
-          TG-Bibliotek
-        </h1>
-        <p style={{ fontSize: "0.8125rem", color: "#64748b" }}>
-          SINTEF Tilstandsgrader (TG0–TG3) for bygningsdeler · Interaktiv vurdering iht. <strong>NS 3424</strong>
-        </p>
+    <CalculatorLayout guide={<RefTabell />} guideTitle="NS 3424 — Tilstandsgraddefinisjoner">
+      {/* Uldal 20550 */}
+      <div>
+        <button
+          type="button"
+          onClick={() => setVisUldal(!visUldal)}
+          aria-expanded={visUldal}
+          aria-controls="uldal-20550"
+          className={`w-full flex items-center justify-between gap-4 rounded-xl border px-5 py-4 text-left shadow-card transition-colors ${
+            visUldal ? "bg-navy border-navy text-white" : "bg-paper border-line hover:border-navy text-navy"
+          }`}
+        >
+          <span className="flex items-center gap-4">
+            <span className={`grid place-items-center w-10 h-10 rounded-md ${visUldal ? "bg-orange text-navy" : "bg-navy-100 text-navy"}`}>
+              <Icon name="window" size={22} />
+            </span>
+            <span>
+              <span className="block font-display font-extrabold text-[0.9375rem]">Uldal Vinduer — TG 20550</span>
+              <span className={`block text-[0.75rem] ${visUldal ? "text-white/75" : "text-steel"}`}>
+                U-verdi kalkulator · TG-vurdering · TEK17-kontroll
+              </span>
+            </span>
+          </span>
+          <Icon name="expand_more" size={22} className={`transition-transform duration-200 ${visUldal ? "rotate-180" : ""}`} />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {visUldal && (
+            <motion.div {...FADE} id="uldal-20550" className="mt-6">
+              <Uldal20550 />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Uldal 20550 CTA */}
-      <button
-        onClick={() => setVisUldal(!visUldal)}
-        style={{
-          width: "100%", textAlign: "left",
-          marginBottom: "1.5rem",
-          padding: "1.25rem 1.5rem",
-          borderRadius: "1rem",
-          background: visUldal ? "linear-gradient(135deg, #004038, #005147)" : "linear-gradient(135deg, rgba(0,64,56,0.08), rgba(0,81,71,0.04))",
-          border: `2px solid ${visUldal ? "#005147" : "rgba(0,81,71,0.2)"}`,
-          cursor: "pointer", fontFamily: "Manrope, sans-serif",
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          transition: "all 200ms",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "1.75rem", color: visUldal ? "white" : "#005147" }}>
-            window
-          </span>
-          <div>
-            <div style={{ fontWeight: 800, color: visUldal ? "white" : "#005147", fontSize: "0.9375rem" }}>
-              Uldal Vinduer — TG 20550
-            </div>
-            <div style={{ fontSize: "0.75rem", color: visUldal ? "rgba(255,255,255,0.75)" : "#64748b" }}>
-              U-verdi kalkulator · TG-vurdering · TEK17-kontroll
-            </div>
-          </div>
-        </div>
-        <span className="material-symbols-outlined" style={{
-          fontSize: "20px", color: visUldal ? "white" : "#005147",
-          transform: visUldal ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 200ms",
-        }}>expand_more</span>
-      </button>
+      {/* Katalog + stepper */}
+      <Panel title="Bygningsdeler" icon="home_work" description="Velg en bygningsdel for kriterier og interaktiv vurdering">
+        <Field label="Søk etter bygningsdel" className="mb-4">
+          <Input type="search" value={søk} onChange={(e) => setSøk(e.target.value)} placeholder="Søk etter bygningsdel..." />
+        </Field>
 
-      {visUldal && (
-        <div style={{ marginBottom: "2rem" }}>
-          <Uldal20550 />
-        </div>
-      )}
-
-      {/* Søk og layout */}
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 260px",
-        gap: "1.5rem",
-        alignItems: "start",
-      }}
-        className="tg-grid"
-      >
-        {/* Venstre: Katalog + stepper */}
-        <div>
-          {/* Søk */}
-          <div style={{ position: "relative", marginBottom: "1.25rem" }}>
-            <span className="material-symbols-outlined" style={{
-              position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)",
-              fontSize: "18px", color: "#94a3b8",
-            }}>search</span>
-            <input
-              value={søk} onChange={(e) => setSøk(e.target.value)}
-              placeholder="Søk etter bygningsdel..."
-              style={{
-                width: "100%", padding: "0.625rem 0.875rem 0.625rem 2.5rem",
-                borderRadius: "0.75rem", border: "1.5px solid rgba(0,81,71,0.2)",
-                fontSize: "0.875rem", fontFamily: "Manrope, sans-serif",
-                backgroundColor: "white",
-              }}
-            />
-          </div>
-
-          {/* Bygningsdel-valg */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "0.75rem", marginBottom: "1.5rem" }}>
+        {filtrerteDeler.length === 0 ? (
+          <EmptyState title="Ingen treff">Ingen bygningsdeler samsvarer med «{søk}».</EmptyState>
+        ) : (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {filtrerteDeler.map((del) => {
               const aktiv = valgtDel?.id === del.id;
               return (
                 <button
                   key={del.id}
+                  type="button"
+                  aria-pressed={aktiv}
                   onClick={() => setValgtDel(aktiv ? null : del)}
-                  style={{
-                    textAlign: "left", padding: "1rem",
-                    borderRadius: "0.875rem",
-                    border: `2px solid ${aktiv ? "#005147" : "rgba(0,81,71,0.15)"}`,
-                    backgroundColor: aktiv ? "#dcfce7" : "white",
-                    cursor: "pointer", fontFamily: "Manrope, sans-serif",
-                    transition: "all 150ms",
-                  }}
+                  className={`text-left rounded-lg border-2 p-4 transition-colors ${
+                    aktiv ? "border-navy bg-navy-100" : "border-line bg-paper hover:border-line-strong"
+                  }`}
                 >
-                  <span className="material-symbols-outlined" style={{
-                    fontSize: "1.5rem", color: aktiv ? "#005147" : "#94a3b8",
-                    display: "block", marginBottom: "0.5rem",
-                  }}>{del.ikon}</span>
-                  <div style={{ fontWeight: 700, fontSize: "0.875rem", color: aktiv ? "#005147" : "#1e293b" }}>{del.navn}</div>
+                  <Icon name={del.ikon} size={24} className={`block mb-2 ${aktiv ? "text-orange-ink" : "text-steel"}`} />
+                  <span className="block font-semibold text-sm text-navy">{del.navn}</span>
                 </button>
               );
             })}
           </div>
+        )}
+      </Panel>
 
-          {/* TG-stepper for valgt del */}
-          {valgtDel && (
-            <div>
-              <div style={{ marginBottom: "1rem" }}>
-                <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#005147", marginBottom: "0.25rem" }}>
-                  {valgtDel.navn} — Tilstandsvurdering
-                </h2>
-                <p style={{ fontSize: "0.8125rem", color: "#64748b" }}>{valgtDel.kategoribeskrivelse}</p>
-              </div>
-
+      {/* TG-stepper for valgt del */}
+      <AnimatePresence mode="wait" initial={false}>
+        {valgtDel && (
+          <motion.div key={valgtDel.id} {...FADE}>
+            <Panel title={`${valgtDel.navn} — Tilstandsvurdering`} icon={valgtDel.ikon} description={valgtDel.kategoribeskrivelse}>
               {/* Kriterier-oversikt */}
-              <div style={{
-                display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: "0.625rem",
-                marginBottom: "1.25rem",
-              }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
                 {valgtDel.kriterier.map((k) => {
-                  const s = TG_STIL[k.tg];
+                  const s = TG_KLASSE[k.tg];
                   return (
-                    <div key={k.tg} style={{
-                      padding: "0.75rem", borderRadius: "0.75rem",
-                      backgroundColor: s.bg, border: `1.5px solid ${s.border}`,
-                    }}>
-                      <div style={{ fontWeight: 700, fontSize: "0.75rem", color: s.text, marginBottom: "0.25rem" }}>{s.label}</div>
-                      <div style={{ fontSize: "0.75rem", color: "#475569", lineHeight: 1.4 }}>{k.beskrivelse}</div>
+                    <div key={k.tg} className={`rounded-lg border-[1.5px] p-3 ${s.flate} ${s.ramme}`}>
+                      <p className={`font-bold text-[0.75rem] mb-1 ${s.tekst}`}>{TG_LABEL[k.tg]}</p>
+                      <p className="text-[0.75rem] text-steel-700 leading-snug">{k.beskrivelse}</p>
                     </div>
                   );
                 })}
               </div>
 
-              <h3 style={{ fontSize: "0.9rem", fontWeight: 800, color: "#1e293b", marginBottom: "0.875rem" }}>
-                Interaktiv vurdering
-              </h3>
+              <h3 className="text-[0.9rem] font-extrabold mb-3.5">Interaktiv vurdering</h3>
               <TGStepper key={valgtDel.id} del={valgtDel} />
-            </div>
-          )}
-        </div>
-
-        {/* Høyre: Referansetabell */}
-        <div style={{ position: "sticky", top: "1rem" }}>
-          <RefTabell />
-        </div>
-      </div>
-    </div>
+            </Panel>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </CalculatorLayout>
   );
 }
