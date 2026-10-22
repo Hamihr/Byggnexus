@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import Button, { ButtonLink } from "@/components/ui/Button";
+import Icon from "@/components/ui/Icon";
 
 export default function Error({
   error,
@@ -14,42 +16,18 @@ export default function Error({
   }, [error]);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: "60vh",
-        gap: "1.25rem",
-        textAlign: "center",
-        padding: "2rem",
-      }}
-    >
-      <span
-        className="material-symbols-outlined"
-        style={{ fontSize: 48, color: "#005147" }}
-      >
-        error
+    <div className="mx-auto max-w-lg px-4 py-20 text-center">
+      <span className="inline-grid place-items-center w-14 h-14 rounded-xl bg-danger-50 text-danger mb-5">
+        <Icon name="error" size={28} />
       </span>
-      <p style={{ fontSize: "1rem", color: "#374151", maxWidth: 400 }}>
-        Noe gikk galt. Prøv igjen eller last inn siden på nytt.
+      <h1 className="text-[1.5rem] font-extrabold">Noe gikk galt</h1>
+      <p className="mt-2 text-[0.9375rem] text-steel">
+        Siden kunne ikke vises. Prøv igjen, eller gå tilbake til oversikten over kalkulatorer.
       </p>
-      <button
-        onClick={reset}
-        style={{
-          padding: "0.5rem 1.5rem",
-          backgroundColor: "#005147",
-          color: "#fff",
-          border: "none",
-          borderRadius: 6,
-          cursor: "pointer",
-          fontSize: "0.875rem",
-          fontWeight: 600,
-        }}
-      >
-        Prøv igjen
-      </button>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <Button variant="primary" icon="refresh" onClick={reset}>Prøv igjen</Button>
+        <ButtonLink href="/kalkulatorer" variant="secondary">Alle kalkulatorer</ButtonLink>
+      </div>
     </div>
   );
 }

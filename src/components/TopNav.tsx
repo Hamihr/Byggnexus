@@ -138,21 +138,23 @@ function Mobilmeny({ id, onLukk, pathname }: { id: string; onLukk: () => void; p
 
 export default function TopNav() {
   const pathname = usePathname();
-  const [megaÅpen, setMegaÅpen] = useState(false);
-  const [mobilÅpen, setMobilÅpen] = useState(false);
+  // Menyene huskes per side: navigasjon til en ny side lukker dem automatisk
+  const [megaSti, setMegaSti] = useState<string | null>(null);
+  const [mobilSti, setMobilSti] = useState<string | null>(null);
+  const megaÅpen = megaSti === pathname;
+  const mobilÅpen = mobilSti === pathname;
+  const setMegaÅpen = (v: boolean) => setMegaSti(v ? pathname : null);
+  const setMobilÅpen = (v: boolean) => setMobilSti(v ? pathname : null);
   const headerRef = useRef<HTMLElement>(null);
   const megaId = useId();
   const mobilId = useId();
 
-  // Lukk menyer ved navigasjon
-  useEffect(() => { setMegaÅpen(false); setMobilÅpen(false); }, [pathname]);
-
   // Esc og klikk utenfor lukker megamenyen
   useEffect(() => {
     if (!megaÅpen && !mobilÅpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMegaÅpen(false); setMobilÅpen(false); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMegaSti(null); setMobilSti(null); } };
     const onClick = (e: MouseEvent) => {
-      if (megaÅpen && headerRef.current && !headerRef.current.contains(e.target as Node)) setMegaÅpen(false);
+      if (megaÅpen && headerRef.current && !headerRef.current.contains(e.target as Node)) setMegaSti(null);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("mousedown", onClick);
@@ -179,7 +181,7 @@ export default function TopNav() {
             type="button"
             aria-expanded={megaÅpen}
             aria-controls={megaId}
-            onClick={() => setMegaÅpen((v) => !v)}
+            onClick={() => setMegaÅpen(!megaÅpen)}
             className={`inline-flex items-center gap-1 h-9 px-3 rounded-md text-[0.875rem] font-medium transition-colors ${
               megaÅpen || erKalkulator ? "text-navy bg-mist" : "text-steel-700 hover:text-navy hover:bg-mist"
             }`}
@@ -211,7 +213,7 @@ export default function TopNav() {
             aria-label={mobilÅpen ? "Lukk meny" : "Åpne meny"}
             aria-expanded={mobilÅpen}
             aria-controls={mobilId}
-            onClick={() => setMobilÅpen((v) => !v)}
+            onClick={() => setMobilÅpen(!mobilÅpen)}
           >
             <Icon name={mobilÅpen ? "close" : "menu"} size={24} />
           </button>

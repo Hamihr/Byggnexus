@@ -11,6 +11,9 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import Link from "next/link";
+import { Panel } from "@/components/ui/Card";
+import { Badge, EmptyState } from "@/components/ui/Feedback";
+import Icon from "@/components/ui/Icon";
 
 interface UVerdiCalc {
   id: string;
@@ -72,33 +75,17 @@ export default function SavedProjects() {
   if (!user) return null;
 
   return (
-    <section style={{
-      maxWidth: "75rem", margin: "0 auto", padding: "3rem 1.5rem 4rem",
-      borderTop: "1px solid #e2e8f0",
-    }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "1.25rem" }}>
-        <span className="material-symbols-outlined" style={{ fontSize: "22px", color: "#005147" }}>folder_open</span>
-        <h2 style={{ fontSize: "1.125rem", fontWeight: 800, color: "#1e293b", margin: 0 }}>
-          Mine lagrede prosjekter
-        </h2>
-      </div>
-
+    <Panel title="Mine lagrede beregninger" description="U-verdiberegninger lagret på kontoen din" icon="folder_open">
       {laster ? (
-        <div style={{ display: "flex", gap: "0.75rem" }}>
-          {[1, 2, 3].map((i) => (
-            <div key={i} style={{ height: "5rem", flex: 1, borderRadius: "0.75rem", background: "#f1f5f9", opacity: 0.6 }} />
-          ))}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {[1, 2, 3].map((i) => <div key={i} className="h-28 rounded-lg bento-skeleton" />)}
         </div>
       ) : calcs.length === 0 ? (
-        <div style={{
-          padding: "2rem", borderRadius: "0.875rem", border: "1.5px dashed #cbd5e1",
-          color: "#94a3b8", fontSize: "0.875rem", textAlign: "center",
-        }}>
-          Ingen lagrede beregninger ennå — åpne en kalkulator og trykk{" "}
-          <strong>Lagre prosjekt</strong>.
-        </div>
+        <EmptyState icon="folder_open" title="Ingen lagrede beregninger ennå">
+          Åpne U-verdi-kalkulatoren og trykk <strong>Lagre prosjekt</strong> for å lagre en beregning her.
+        </EmptyState>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))", gap: "0.875rem" }}>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {calcs.map((c) => {
             const dato = c.timestamp
               ? new Date(c.timestamp.seconds * 1000).toLocaleDateString("nb-NO", {
@@ -107,75 +94,30 @@ export default function SavedProjects() {
               : "—";
             const konstruksjonsLabel = KONSTRUKSJONSTYPE_LABEL[c.konstruksjonstype] ?? c.konstruksjonstype;
             return (
-              <Link
-                key={c.id}
-                href="/u-verdi"
-                style={{ textDecoration: "none" }}
-              >
-                <div
-                  style={{
-                    padding: "1rem 1.125rem",
-                    borderRadius: "0.875rem",
-                    background: "#fff",
-                    border: "1.5px solid #e2e8f0",
-                    boxShadow: "0 1px 4px rgba(0,81,71,0.06)",
-                    transition: "box-shadow 150ms, border-color 150ms",
-                    cursor: "pointer",
-                  }}
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLDivElement).style.borderColor = "#005147";
-                    (e.currentTarget as HTMLDivElement).style.boxShadow = "0 4px 16px rgba(0,81,71,0.12)";
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLDivElement).style.borderColor = "#e2e8f0";
-                    (e.currentTarget as HTMLDivElement).style.boxShadow = "0 1px 4px rgba(0,81,71,0.06)";
-                  }}
-                >
-                  {/* Type-badge */}
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-                    <span style={{
-                      fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em",
-                      textTransform: "uppercase", color: "#005147",
-                      background: "#ccfbf1", padding: "0.2rem 0.5rem", borderRadius: "9999px",
-                    }}>
-                      U-verdi
-                    </span>
-                    <span style={{ fontSize: "0.65rem", color: "#94a3b8" }}>{dato}</span>
+              <li key={c.id}>
+                <Link href="/u-verdi" className="block h-full rounded-lg border border-line bg-paper p-4 hover:border-navy/40 hover:shadow-card-hover transition-[border-color,box-shadow]">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge tone="navy">U-verdi</Badge>
+                    <span className="text-[0.75rem] text-steel">{dato}</span>
                   </div>
-
-                  {/* Konstruksjonstype */}
-                  <p style={{ fontSize: "0.8125rem", fontWeight: 700, color: "#1e293b", margin: "0 0 0.375rem" }}>
-                    {konstruksjonsLabel}
+                  <p className="mt-2 text-[0.875rem] font-semibold text-navy">{konstruksjonsLabel}</p>
+                  <p className={`mt-1 num text-[1.375rem] font-semibold ${c.meetsTek17 ? "text-ok" : "text-danger"}`}>
+                    {c.uKorrigert?.toFixed(3)} <span className="text-[0.75rem] font-normal text-steel">W/m²K</span>
                   </p>
-
-                  {/* U-verdi */}
-                  <p style={{ fontSize: "1.375rem", fontWeight: 800, color: c.meetsTek17 ? "#16a34a" : "#dc2626", margin: "0 0 0.25rem" }}>
-                    {c.uKorrigert?.toFixed(3)}{" "}
-                    <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "#64748b" }}>W/m²K</span>
+                  <p className={`mt-1 flex items-center gap-1 text-[0.75rem] font-semibold ${c.meetsTek17 ? "text-ok" : "text-danger"}`}>
+                    <Icon name={c.meetsTek17 ? "check_circle" : "cancel"} size={14} />
+                    {c.meetsTek17 ? "Oppfyller TEK17" : "Oppfyller ikke TEK17"}
                   </p>
-
-                  {/* TEK17-status */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "13px", color: c.meetsTek17 ? "#16a34a" : "#dc2626" }}>
-                      {c.meetsTek17 ? "check_circle" : "cancel"}
-                    </span>
-                    <span style={{ fontSize: "0.7rem", color: c.meetsTek17 ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
-                      {c.meetsTek17 ? "TEK17 OK" : "Tilfredsstiller ikke TEK17"}
-                    </span>
-                  </div>
-
-                  {/* Lag-oversikt */}
-                  <p style={{ fontSize: "0.65rem", color: "#94a3b8", marginTop: "0.5rem", margin: "0.5rem 0 0" }}>
-                    {c.lag?.length ?? 0} lag ·{" "}
-                    {c.lag?.slice(0, 3).map((l) => l.material).join(", ")}
-                    {(c.lag?.length ?? 0) > 3 ? "…" : ""}
+                  <p className="mt-2 text-[0.75rem] text-steel truncate">
+                    {c.lag?.length ?? 0} lag · {c.lag?.slice(0, 3).map((l) => l.material).join(", ")}
+                    {(c.lag?.length ?? 0) > 3 ? " …" : ""}
                   </p>
-                </div>
-              </Link>
+                </Link>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-    </section>
+    </Panel>
   );
 }

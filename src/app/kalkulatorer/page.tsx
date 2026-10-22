@@ -4,7 +4,8 @@ import KalkulatorHub from "@/components/KalkulatorHub";
 
 export const metadata: Metadata = {
   title: "Kalkulatorer · ByggNexus",
-  description: "Alle verktøy samlet — PERT, WBS, HMS, U-verdi og LOH",
+  description: "Alle kalkulatorer for bygg og anlegg — HMS og risiko, prosjektstyring, bygningsfysikk og energi, tilstand, vann og oppmåling.",
+  alternates: { canonical: "/kalkulatorer" },
 };
 
 export default function KalkulatorerPage() {

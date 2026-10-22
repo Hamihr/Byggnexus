@@ -1,32 +1,8 @@
-"use client";
-
 export default function Loading() {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: "60vh",
-        gap: "1rem",
-      }}
-    >
-      <div
-        style={{
-          width: 40,
-          height: 40,
-          border: "3px solid #e5e7eb",
-          borderTop: "3px solid #005147",
-          borderRadius: "50%",
-          animation: "byggnexus-spin 0.75s linear infinite",
-        }}
-      />
-      <style>{`
-        @keyframes byggnexus-spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+    <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3" role="status" aria-live="polite">
+      <div className="w-9 h-9 rounded-full border-[3px] border-line border-t-orange animate-spin" aria-hidden />
+      <span className="text-[0.8125rem] text-steel">Laster …</span>
     </div>
   );
 }

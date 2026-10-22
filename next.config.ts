@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Fjernede emne-/oppgavebank-/teorisider og kalkulatorer → kalkulatoroversikten (bevarer gamle lenker og søkeresultater)
   async redirects() {
-    return ["/kategori/:path*", "/oppgavebank", "/hms", "/laer-ros", "/laer-bowtie", "/eta", "/evm", "/cpm", "/kalkyle-risiko"].map((source) => ({
+    return ["/kategori/:path*", "/oppgavebank", "/hms", "/laer-ros", "/laer-bowtie", "/eta", "/evm", "/cpm", "/kalkyle-risiko", "/hub"].map((source) => ({
       source,
       destination: "/kalkulatorer",
       permanent: true,

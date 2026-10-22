@@ -1,15 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ITEM } from "@/lib/animations";
-import LoginButton from "@/components/LoginButton";
-import Logo from "@/components/Logo";
+import { AnimatePresence, motion } from "framer-motion";
+import { KALKULATORER, KATEGORIER, sokKalkulatorer, type KategoriId } from "@/lib/kalkulatorer";
+import { useSistBrukt } from "@/lib/sistBrukt";
+import KalkulatorKort from "@/components/KalkulatorKort";
+import { ButtonLink } from "@/components/ui/Button";
+import Button from "@/components/ui/Button";
+import Segmented from "@/components/ui/Segmented";
+import { EmptyState } from "@/components/ui/Feedback";
+import Icon from "@/components/ui/Icon";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// KONSTANTER
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Risikomatrise i hero (illustrasjon av 5 × 5-matrisen fra ROS/risikovurdering) ──
 
 type RiskLevel = "green" | "yellow" | "red";
 
@@ -21,612 +24,212 @@ const MATRIX_ROWS: RiskLevel[][] = [
   ["green",  "green",  "green",  "green",  "yellow"], // K1
 ];
 
-const RISK_STYLE: Record<RiskLevel, { bg: string; border: string }> = {
-  green:  { bg: "#d1fae5", border: "#34d399" },
-  yellow: { bg: "#fef3c7", border: "#fbbf24" },
-  red:    { bg: "#fee2e2", border: "#f87171" },
+const RISK_STYLE: Record<RiskLevel, string> = {
+  green:  "bg-ok-50 border-ok/40",
+  yellow: "bg-warn-50 border-[#E59400]/60",
+  red:    "bg-danger-50 border-danger/50",
 };
 
-// ── Verktøy-kategorier ────────────────────────────────────────────────────────
-
-// ── Verktøy-type ──────────────────────────────────────────────────────────────
-interface ToolEntry {
-  icon: string;
-  title: string;
-  desc: string;
-  href: string;
-}
-
-const TOOL_CATEGORIES = [
-  {
-    id: "hms-risiko-kost",
-    label: "HMS, Risiko & Kostnadsstyring",
-    icon: "shield",
-    topBorderColor: "#0d9488",
-    chipBg: "#ccfbf1",
-    chipText: "#065f46",
-    chipLabel: "HMS",
-    color: "#d1fae5",
-    iconColor: "#005147",
-    desc: "Fullstendig verktøysett for risikostyring, HMS-analyse og kostnadsstyring etter NS 5814:2021.",
-    tools: [
-      { icon: "analytics",     title: "ROS-Analyse",                desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
-      { icon: "verified_user", title: "SJA-Generator",             desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
-      { icon: "device_hub",    title: "WBS-Kalkulator",            desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
-      { icon: "bar_chart",     title: "Trippelanslag",             desc: "Forventet varighet te = (a + 4m + b) / 6 — PERT-metoden for usikkerhetsstyring.", href: "/pert-standard" },
-    ] as ToolEntry[],
-  },
-  {
-    id: "tekniske-beregninger",
-    label: "Tekniske Beregninger",
-    icon: "engineering",
-    topBorderColor: "#b45309",
-    chipBg: "#fef3c7",
-    chipText: "#92400e",
-    chipLabel: "Teknisk",
-    color: "#fef3c7",
-    iconColor: "#b45309",
-    desc: "Tekniske kalkulatorer for bygningsfysikk, hydrologi og geodesi — iht. NS-EN ISO 6946, SVV V110 og Norsk Standard.",
-    tools: [
-      { icon: "my_location",   title: "Koordinatkalkulator",        desc: "Polarmåling, pol/rekt-transformasjon og geodetisk kontroll — Gon, Grad og Rad med feltmodus.", href: "/koordinat" },
-      { icon: "layers",        title: "U-verdi",                   desc: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946 med kuldebroer og presets.", href: "/u-verdi" },
-      { icon: "water_drop",    title: "Overvann",                  desc: "Rasjonell metode Q = C·I·A·kf + rørdimensjonering og fordrøyningsvolum iht. SVV V110.", href: "/overvann" },
-      { icon: "savings",       title: "LCC-Kalkulator",            desc: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459.", href: "/lcc" },
-    ] as ToolEntry[],
-  },
-];
-
-// ── Statistikk-banner ─────────────────────────────────────────────────────────
-
-const STATS = [
-  { num: "14", label: "Fagverktøy", icon: "build" },
-  { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
-];
-
-// Animasjons-varianter importeres fra @/lib/animations (ITEM)
-// — én enkelt kilde til sannhet for hele portalen.
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SUB-KOMPONENTER
-// ─────────────────────────────────────────────────────────────────────────────
-
-
-function AnimertRisikoMatrise() {
+function Risikomatrise() {
   return (
-    <div
-      style={{
-        position: "relative",
-        padding: "2rem",
-        borderRadius: "1.5rem",
-        background: "#ffffff",
-        boxShadow: "0 24px 64px rgba(0,81,71,0.10), 0 4px 16px rgba(0,81,71,0.05)",
-        border: "1px solid rgba(226,232,240,0.8)",
-      }}
-    >
-      {/* Y-label */}
-      <div style={{ position: "absolute", left: "-2.5rem", top: "50%", transform: "translateY(-50%) rotate(-90deg)", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.1em", whiteSpace: "nowrap" }}>
-        Konsekvens ↑
+    <figure className="relative bg-paper border border-line rounded-xl shadow-card-hover p-6 sm:p-7" aria-label="Eksempel på 5 × 5-risikomatrise">
+      <div className="flex items-center justify-between mb-4">
+        <figcaption className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel">Risikomatrise</figcaption>
+        <span className="num text-[0.6875rem] font-semibold text-navy bg-navy-100 rounded-sm px-2 py-0.5">NS 5814</span>
       </div>
-
-      {/* Grid */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
-        {MATRIX_ROWS.map((row, ri) => (
-          <div key={ri} style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-            <span style={{ width: "1.5rem", textAlign: "right", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8", flexShrink: 0 }}>
-              K{5 - ri}
-            </span>
-            {row.map((zone, ci) => {
-              const s = RISK_STYLE[zone];
-              return (
-                <motion.div
-                  key={ci}
-                  style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.5rem", border: `2px solid ${s.border}`, backgroundColor: s.bg, flexShrink: 0 }}
-                  initial={{ opacity: 0, scale: 0.4 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.5 + (ri * 5 + ci) * 0.04, duration: 0.28, ease: "backOut" as const }}
-                  whileHover={{ scale: 1.2 }}
-                />
-              );
-            })}
-          </div>
-        ))}
+      <div className="flex gap-2">
+        <div className="flex flex-col justify-around num text-[0.625rem] font-semibold text-steel pr-1">
+          {[5, 4, 3, 2, 1].map((k) => <span key={k}>K{k}</span>)}
+        </div>
+        <div className="grid grid-cols-5 gap-1.5" aria-hidden>
+          {MATRIX_ROWS.flatMap((row, ri) =>
+            row.map((zone, ci) => (
+              <motion.div
+                key={`${ri}-${ci}`}
+                className={`w-9 h-9 sm:w-10 sm:h-10 rounded-md border-2 ${RISK_STYLE[zone]}`}
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.15 + (ri * 5 + ci) * 0.025, duration: 0.22, ease: "easeOut" }}
+              />
+            )),
+          )}
+        </div>
       </div>
-
-      {/* Kolonnelabels */}
-      <div style={{ display: "flex", gap: "0.3rem", marginTop: "0.4rem", marginLeft: "1.8rem" }}>
-        {["S1","S2","S3","S4","S5"].map((s) => (
-          <span key={s} style={{ width: "2.75rem", textAlign: "center", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8" }}>{s}</span>
-        ))}
+      <div className="grid grid-cols-5 gap-1.5 ml-7 mt-1.5 num text-[0.625rem] font-semibold text-steel text-center" aria-hidden>
+        {["S1", "S2", "S3", "S4", "S5"].map((s) => <span key={s}>{s}</span>)}
       </div>
-
-      {/* X-label */}
-      <div style={{ textAlign: "center", marginTop: "0.3rem", fontSize: "0.6rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.1em", marginLeft: "1.8rem" }}>
-        Sannsynlighet →
+      <div className="mt-4 flex justify-center gap-4 text-[0.6875rem] text-steel">
+        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-ok-50 border border-ok/40" />Lav</span>
+        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-warn-50 border border-[#E59400]/60" />Middels</span>
+        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-danger-50 border border-danger/50" />Høy</span>
       </div>
-
-      {/* Legend */}
-      <div style={{ display: "flex", gap: "1rem", marginTop: "1rem", justifyContent: "center" }}>
-        {(["green","yellow","red"] as RiskLevel[]).map((z) => (
-          <div key={z} style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-            <div style={{ width: "0.6rem", height: "0.6rem", borderRadius: "0.2rem", backgroundColor: RISK_STYLE[z].bg, border: `1.5px solid ${RISK_STYLE[z].border}` }} />
-            <span style={{ fontSize: "0.6rem", color: "#94a3b8", fontWeight: 600 }}>{z === "green" ? "Lav" : z === "yellow" ? "Moderat" : "Høy"}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* NS 5814 badge */}
-      <div style={{ position: "absolute", top: "1rem", right: "1rem", background: "#d1fae5", color: "#005147", fontSize: "0.6rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px", letterSpacing: "0.06em" }}>
-        NS 5814
-      </div>
-    </div>
+      <p className="mt-3 text-center text-[0.6875rem] text-steel">Sannsynlighet (S) × konsekvens (K)</p>
+    </figure>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HOVED-KOMPONENT
-// ─────────────────────────────────────────────────────────────────────────────
+type Filter = "alle" | KategoriId;
 
 export default function LandingPage() {
-  const [scrolled, setScrolled] = useState(false);
+  const sistBrukt = useSistBrukt();
+  const [søk, setSøk] = useState("");
+  const [filter, setFilter] = useState<Filter>("alle");
 
-  useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 30);
-    window.addEventListener("scroll", handler, { passive: true });
-    return () => window.removeEventListener("scroll", handler);
-  }, []);
+  const treff = useMemo(() => {
+    const liste = filter === "alle" ? KALKULATORER : KALKULATORER.filter((k) => k.kategori === filter);
+    return sokKalkulatorer(søk, liste);
+  }, [søk, filter]);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#ffffff", fontFamily: "var(--font-sans)" }}>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          NAVBAR
-      ════════════════════════════════════════════════════════════════════ */}
-      <header
-        style={{
-          position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
-          transition: "all 300ms ease",
-          background: scrolled ? "rgba(255,255,255,0.96)" : "transparent",
-          borderBottom: scrolled ? "1px solid rgba(226,232,240,0.8)" : "1px solid transparent",
-          backdropFilter: scrolled ? "blur(14px)" : "none",
-          boxShadow: scrolled ? "0 1px 24px rgba(0,0,0,0.06)" : "none",
-        }}
-      >
-        <div style={{ maxWidth: "75rem", margin: "0 auto", padding: "1rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          {/* Logo */}
-          <Link href="/" aria-label="ByggNexus – til forsiden" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
-            <Logo height="1.75rem" />
-          </Link>
-
-          {/* Nav-lenker */}
-          <nav className="hidden md:flex" style={{ alignItems: "center", gap: "2rem" }}>
-            {[["#fagverktoy","Fagverktøy"],["#om","Om prosjektet"]].map(([href, label]) => (
-              <a
-                key={href} href={href}
-                style={{ fontSize: "0.875rem", fontWeight: 500, color: "#64748b", textDecoration: "none", transition: "color 150ms" }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = "#005147")}
-                onMouseLeave={(e) => (e.currentTarget.style.color = "#64748b")}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-
-          {/* Innlogging + CTA (høyre side) */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <div style={{ width: "10.5rem" }}>
-              <LoginButton />
-            </div>
-            <Link
-              href="/dashboard"
-              className="btn-primary"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", fontSize: "0.875rem", padding: "0.5rem 1.25rem", textDecoration: "none" }}
-            >
-              Åpne app
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          HERO — Split layout
-      ════════════════════════════════════════════════════════════════════ */}
-      <section
-        className="landing-hero-grid"
-        style={{ maxWidth: "75rem", margin: "0 auto", padding: "0 1.5rem", minHeight: "100vh" }}
-      >
-        {/* Venstre: tekst */}
-        <motion.div
-          style={{ paddingTop: "6rem", paddingBottom: "4rem" }}
-          initial="hidden"
-          animate="visible"
-          variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.11 } } }}
-        >
-          <motion.div
-            variants={ITEM}
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.5rem" }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>verified_user</span>
-            14 fagverktøy
-          </motion.div>
-
-          <motion.h1
-            variants={ITEM}
-            style={{ fontSize: "clamp(2rem, 5vw, 3.375rem)", fontWeight: 900, letterSpacing: "-0.04em", lineHeight: 1.08, color: "#1e293b", marginBottom: "1.5rem" }}
-          >
-            ByggNexus: Din komplette portal for byggfaglig digitalisering.
-          </motion.h1>
-
-          <motion.p
-            variants={ITEM}
-            style={{ fontSize: "1.0625rem", lineHeight: 1.72, color: "#64748b", maxWidth: "30rem", marginBottom: "2.25rem" }}
-          >
-            14 profesjonelle fagverktøy basert på Norsk Standard — for presisjon og effektivitet i hverdagen.
-          </motion.p>
-
-          <motion.div variants={ITEM} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-            <Link
-              href="/dashboard"
-              className="btn-primary"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.8125rem 1.625rem", textDecoration: "none" }}
-            >
-              Åpne app
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
-            </Link>
-            <a
-              href="#fagverktoy"
-              className="btn-secondary"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.8125rem 1.625rem", textDecoration: "none" }}
-            >
-              Se verktøyene
-            </a>
-          </motion.div>
-        </motion.div>
-
-        {/* Høyre: risikomatrise */}
-        <motion.div
-          className="landing-hero-right"
-          initial={{ opacity: 0, x: 48 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.85, delay: 0.3, ease: "easeOut" as const }}
-        >
-          <AnimertRisikoMatrise />
-        </motion.div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          Z-INFO — Kategori-chips venstre, tekst + stats høyre
-      ════════════════════════════════════════════════════════════════════ */}
-      <section style={{ background: "#f8fafc", borderTop: "1px solid #e2e8f0", borderBottom: "1px solid #e2e8f0", padding: "5rem 1.5rem" }}>
-        <div style={{ maxWidth: "75rem", margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(18rem, 1fr))", gap: "4rem", alignItems: "center" }}>
-
-          {/* Venstre: animerte kategori-chip-kort */}
-          <motion.div
-            style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.13, delayChildren: 0.05 } } }}
-          >
-            {[
-              { label: "4 utvalgte verktøy",  icon: "star",      bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "HMS, Risiko & Kostnadsstyring" },
-              { label: "14 verktøy totalt",   icon: "dashboard", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "Se alle i KalkulatorHub" },
-            ].map(({ label, icon, bg, color, border, count }) => (
-              <motion.div
-                key={label}
-                variants={ITEM}
-                style={{ display: "flex", alignItems: "center", gap: "1rem", background: bg, border: `1.5px solid ${border}`, borderRadius: "1rem", padding: "1rem 1.25rem" }}
-                whileHover={{ x: 6, transition: { type: "spring" as const, stiffness: 300, damping: 25 } }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "22px", color }}>{icon}</span>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b" }}>{label}</div>
-                  <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.125rem" }}>{count}</div>
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
-
-          {/* Høyre: tekst og stats */}
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
-          >
-            <motion.div
-              variants={ITEM}
-              style={{ display: "inline-block", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.25rem" }}
-            >
-              Bygget for presisjon
-            </motion.div>
-            <motion.h2
-              variants={ITEM}
-              style={{ fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1rem", lineHeight: 1.12 }}
-            >
-              14 verktøy. Én plattform. Null kompromiss.
-            </motion.h2>
-            <motion.p
-              variants={ITEM}
-              style={{ fontSize: "1rem", color: "#64748b", lineHeight: 1.72, marginBottom: "1.75rem" }}
-            >
-              Hvert verktøy er bygget på norske standarder — NS 5814, NS-EN ISO 6946, NS 3453 og TEK17. Ingen estimater, ingen snarveier. Faglig presisjon tilgjengelig for alle.
-            </motion.p>
-            <motion.div
-              variants={ITEM}
-              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}
-            >
-              {STATS.map(({ num, label, icon }) => (
-                <div key={label} style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                  <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: "#d1fae5", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px", color: "#005147" }}>{icon}</span>
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 900, fontSize: "1.125rem", color: "#1e293b", letterSpacing: "-0.03em", lineHeight: 1 }}>{num}</div>
-                    <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: 500, marginTop: "0.1rem" }}>{label}</div>
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-          </motion.div>
-
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          FAGVERKTØY — Kategorisert grid
-      ════════════════════════════════════════════════════════════════════ */}
-      <section id="fagverktoy" style={{ padding: "6rem 1.5rem" }}>
-        <div style={{ maxWidth: "75rem", margin: "0 auto" }}>
-
-          {/* Seksjon-header */}
-          <motion.div
-            style={{ marginBottom: "4rem" }}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-80px" }}
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
-          >
-            <motion.div
-              variants={ITEM}
-              style={{ display: "inline-block", background: "#e0f2fe", color: "#0369a1", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
-            >
-              Fagverktøy
-            </motion.div>
-            <motion.h2
-              variants={ITEM}
-              style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
-            >
-              8 utvalgte verktøy. HMS, Risiko, Kostnad & Teknisk.
-            </motion.h2>
-            <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
-              Alle verktøy er bygget på gjeldende standarder — ingen innlogging, ingen ventetid.
-            </motion.p>
-          </motion.div>
-
-          {/* Kategorier */}
-          {TOOL_CATEGORIES.map((cat, catIdx) => (
-            <motion.div
-              key={cat.id}
-              style={{ marginBottom: "4rem" }}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, margin: "-60px" }}
-              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.06, delayChildren: 0.05 } } }}
-            >
-              {/* Kategori-header */}
-              <motion.div
-                variants={ITEM}
-                style={{ display: "flex", alignItems: "center", gap: "0.875rem", marginBottom: "1.5rem", paddingBottom: "1rem", borderBottom: "2px solid #f1f5f9" }}
-              >
-                <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.75rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "22px", color: cat.iconColor }}>{cat.icon}</span>
-                </div>
-                <div>
-                  <h3 style={{ fontWeight: 800, fontSize: "1.125rem", color: "#1e293b", margin: 0, letterSpacing: "-0.025em" }}>{cat.label}</h3>
-                  <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, marginTop: "0.125rem" }}>{cat.desc}</p>
-                </div>
-                <span style={{ marginLeft: "auto", background: "#f1f5f9", color: "#64748b", fontSize: "0.7rem", fontWeight: 700, padding: "0.25rem 0.625rem", borderRadius: "9999px" }}>
-                  {cat.tools.length} verktøy
-                </span>
-              </motion.div>
-
-              {/* Verktøy-grid — 3×2 */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))", gap: "1rem" }}>
-                {cat.tools.map((tool) => (
-                  <motion.div key={tool.title} variants={ITEM}>
-                    <Link href={tool.href} style={{ textDecoration: "none", display: "block" }}>
-                      <motion.div
-                        className="card"
-                        style={{ cursor: "pointer", padding: "1.25rem", borderTop: `4px solid ${cat.topBorderColor}`, position: "relative" }}
-                        whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,81,71,0.09), 0 4px 16px rgba(0,81,71,0.05)" }}
-                        transition={{ duration: 0.18 }}
-                      >
-                        {/* Kategori-chip */}
-                        <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem" }}>
-                          <span style={{ background: cat.chipBg, color: cat.chipText, fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", letterSpacing: "0.05em", textTransform: "uppercase" as const }}>
-                            {cat.chipLabel}
-                          </span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem" }}>
-                          <div style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", background: cat.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "0.1rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: cat.iconColor }}>{tool.icon}</span>
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0, paddingRight: "3.5rem" }}>
-                            <h4 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b", margin: "0 0 0.3rem", letterSpacing: "-0.015em" }}>{tool.title}</h4>
-                            <p style={{ fontSize: "0.8125rem", color: "#64748b", margin: 0, lineHeight: 1.55 }}>{tool.desc}</p>
-                          </div>
-                        </div>
-                        <div style={{ marginTop: "0.875rem", display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 700, color: "#005147" }}>
-                          Åpne verktøy
-                          <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_forward</span>
-                        </div>
-                      </motion.div>
-                    </Link>
-                  </motion.div>
-                ))}
-              </div>
-
-              {/* CTA — Se alle 14 verktøy */}
-              <motion.div variants={ITEM} style={{ marginTop: "2.5rem", textAlign: "center" }}>
-                <p style={{ fontSize: "0.9375rem", color: "#64748b", marginBottom: "1.25rem" }}>
-                  ByggNexus tilbyr nå 14 profesjonelle fagverktøy for ingeniører.
-                </p>
-                <Link
-                  href="/hub"
-                  className="btn-primary"
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.75rem 1.75rem", textDecoration: "none" }}
-                >
-                  Utforsk alle 14 ingeniørverktøy
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
-                </Link>
-              </motion.div>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          PERSONLIG BAKGRUNN
-      ════════════════════════════════════════════════════════════════════ */}
-      <section id="om" style={{ padding: "6rem 1.5rem" }}>
-        <div style={{ maxWidth: "52rem", margin: "0 auto" }}>
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-80px" }}
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
-          >
-            <motion.div
-              variants={ITEM}
-              style={{ display: "inline-block", background: "#e0f2fe", color: "#0369a1", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
-            >
-              Bakgrunnen
-            </motion.div>
-
-            <motion.h2
-              variants={ITEM}
-              style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.12 }}
-            >
-              Ett hode. 14 verktøy.
-            </motion.h2>
-
-            {/* Sitat-boks */}
-            <motion.blockquote
-              variants={ITEM}
-              style={{
-                margin: "0 0 2rem",
-                padding: "1.75rem 2rem",
-                borderLeft: "4px solid #0d9488",
-                borderRadius: "0 1rem 1rem 0",
-                background: "#f8fafc",
-                fontSize: "1.0625rem",
-                lineHeight: 1.75,
-                color: "#475569",
-                fontStyle: "normal",
-              }}
-            >
-              ByggNexus er broen mellom tunge standarder og moderne digitalisering, egenhendig utviklet av{" "}
-              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak, lå til grunn. Resultatet er 14 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
-            </motion.blockquote>
-
-            <motion.div
-              variants={ITEM}
-              style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "1rem" }}
-            >
-              {[
-                { icon: "person",  label: "Utviklet av", value: "Hamim Ihrari" },
-                { icon: "build",   label: "Verktøy",     value: "14 moduler" },
-                { icon: "gavel",   label: "Standard",    value: "NS 5814:2021" },
-              ].map(({ icon, label, value }) => (
-                <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "#0d9488" }}>{icon}</span>
-                  <div>
-                    <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</div>
-                    <div style={{ fontSize: "0.9375rem", fontWeight: 700, color: "#1e293b" }}>{value}</div>
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          CTA-BANNER
-      ════════════════════════════════════════════════════════════════════ */}
-      <section style={{ background: "#005147", padding: "5rem 1.5rem", textAlign: "center" }}>
-        <motion.div
-          style={{ maxWidth: "44rem", margin: "0 auto" }}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.12 } } }}
-        >
-          <motion.h2
-            variants={ITEM}
-            style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#ffffff", marginBottom: "1rem", lineHeight: 1.12 }}
-          >
-            Klar til å levere bedre analyser?
-          </motion.h2>
-          <motion.p
-            variants={ITEM}
-            style={{ fontSize: "1.0625rem", color: "rgba(255,255,255,0.65)", marginBottom: "2.25rem" }}
-          >
-            Alle 14 verktøy venter. Ingen konto, ingen ventetid.
-          </motion.p>
-          <motion.div variants={ITEM} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
-            <Link
-              href="/dashboard"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#ffffff", color: "#005147", fontWeight: 700, fontSize: "0.9375rem", padding: "0.875rem 2rem", borderRadius: "0.75rem", textDecoration: "none", transition: "opacity 150ms" }}
-              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.92")}
-              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
-            >
-              Åpne app
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
-            </Link>
-            <Link
-              href="/kalkulatorer"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "rgba(255,255,255,0.12)", color: "#ffffff", fontWeight: 600, fontSize: "0.9375rem", padding: "0.875rem 2rem", borderRadius: "0.75rem", textDecoration: "none", border: "1px solid rgba(255,255,255,0.2)", transition: "background 150ms" }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.18)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.12)")}
-            >
-              Se alle kalkulatorer
-            </Link>
-          </motion.div>
-        </motion.div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          FOOTER
-      ════════════════════════════════════════════════════════════════════ */}
-      <footer style={{ background: "#f8fafc", borderTop: "1px solid #e2e8f0", padding: "2.5rem 1.5rem" }}>
-        <div style={{ maxWidth: "75rem", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
-          <Logo height="1.875rem" />
-          <p style={{ fontSize: "0.875rem", color: "#94a3b8", textAlign: "center", maxWidth: "36rem", lineHeight: 1.75, margin: 0 }}>
-            Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
-          </p>
-          <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap", justifyContent: "center" }}>
-            <p style={{ fontSize: "0.75rem", color: "#cbd5e1", margin: 0 }}>
-              Developed by <span style={{ fontWeight: 700, color: "#94a3b8" }}>Hamim Ihrari</span> · © 2026
+    <div>
+      {/* ── Hero ── */}
+      <section className="relative overflow-hidden border-b border-line bg-paper">
+        <div className="absolute inset-0 blueprint-grid [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden />
+        <div className="relative mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="max-w-2xl">
+            <p className="inline-flex items-center gap-2 h-7 px-2.5 rounded-sm bg-orange-50 text-orange-ink text-[0.75rem] font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden />
+              {KALKULATORER.length} kalkulatorer · bygg og anlegg
             </p>
-            <a
-              href="https://www.linkedin.com/in/hamim-ihrari-527816390/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", fontSize: "0.75rem", fontWeight: 600, color: "#64748b", textDecoration: "none", padding: "0.25rem 0.625rem", borderRadius: "9999px", border: "1px solid #e2e8f0", transition: "all 150ms" }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = "#0a66c2"; e.currentTarget.style.borderColor = "#0a66c2"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "#64748b"; e.currentTarget.style.borderColor = "#e2e8f0"; }}
+            <h1 className="mt-4 text-[2.25rem] sm:text-[3rem] font-extrabold leading-[1.05] tracking-[-0.035em]">
+              Kalkulatorer for bygg og anlegg
+            </h1>
+            <p className="mt-4 text-[1.0625rem] text-steel-700 leading-relaxed max-w-xl">
+              Fra U-verdi og varmetap til ROS-analyse og SHA-plan — bygget på norske standarder som NS 3031,
+              NS-EN ISO 6946 og NS 5814. Gratis og rett i nettleseren.
+            </p>
+
+            <form
+              role="search"
+              className="mt-7 relative max-w-xl"
+              onSubmit={(e) => { e.preventDefault(); document.getElementById("kalkulatorer")?.scrollIntoView({ behavior: "smooth" }); }}
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}>
-                <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-              </svg>
-              LinkedIn
-            </a>
+              <Icon name="search" size={20} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-steel pointer-events-none" />
+              <input
+                type="search"
+                value={søk}
+                onChange={(e) => setSøk(e.target.value)}
+                placeholder="Hva skal du beregne? F.eks. «U-verdi» eller «risiko»"
+                aria-label="Søk etter kalkulator"
+                aria-controls="kalkulatorer"
+                className="w-full h-12 pl-11 pr-28 rounded-lg border border-line-strong bg-paper text-[0.9375rem] text-navy shadow-card outline-none transition-[border-color,box-shadow] hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15 placeholder:text-[#94A3B8]"
+              />
+              <button type="submit" className="absolute right-1.5 top-1.5 h-9 px-4 rounded-md bg-orange text-navy text-[0.875rem] font-semibold hover:bg-orange-600 transition-colors">
+                Søk
+              </button>
+            </form>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <ButtonLink href="/kalkulatorer" variant="navy" iconRight="arrow_forward">Se alle kalkulatorer</ButtonLink>
+              <ButtonLink href="/dashboard" variant="secondary" icon="space_dashboard">Mitt dashbord</ButtonLink>
+            </div>
+          </div>
+
+          <motion.div
+            className="hidden md:block justify-self-center"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.1, ease: "easeOut" }}
+          >
+            <Risikomatrise />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ── Sist brukt (lokalt) ── */}
+      {sistBrukt.length > 0 && (
+        <section aria-labelledby="sist-brukt" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 pt-8">
+          <h2 id="sist-brukt" className="flex items-center gap-2 text-[0.8125rem] font-semibold text-steel font-sans">
+            <Icon name="history" size={17} /> Sist brukt
+          </h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {sistBrukt.map((k) => (
+              <li key={k.href}>
+                <Link href={k.href} className="inline-flex items-center gap-2 h-9 pl-2 pr-3 rounded-md border border-line bg-paper text-[0.8125rem] font-medium text-navy hover:border-navy transition-colors">
+                  <Icon name={k.ikon} size={17} className="text-orange-ink" />
+                  {k.navn}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* ── Kalkulatorer ── */}
+      <section id="kalkulatorer" aria-labelledby="kalk-tittel" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-10 sm:py-14 scroll-mt-20">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-6">
+          <div>
+            <h2 id="kalk-tittel" className="text-[1.5rem] sm:text-[1.75rem] font-extrabold">Velg kalkulator</h2>
+            <p className="mt-1 text-[0.9375rem] text-steel">Fem fagområder — alt du trenger for prosjektering og dokumentasjon.</p>
+          </div>
+          <Segmented<Filter>
+            label="Filtrer etter kategori"
+            value={filter}
+            onChange={setFilter}
+            size="sm"
+            options={[{ value: "alle", label: "Alle" }, ...KATEGORIER.map((k) => ({ value: k.id, label: k.navn }))]}
+          />
+        </div>
+
+        <p className="sr-only" aria-live="polite">{treff.length} kalkulatorer vises</p>
+
+        {treff.length === 0 ? (
+          <div className="bg-paper border border-line rounded-xl">
+            <EmptyState
+              title={`Ingen kalkulatorer passer «${søk}»`}
+              action={<Button variant="secondary" icon="close" onClick={() => { setSøk(""); setFilter("alle"); }}>Nullstill søk</Button>}
+            >
+              Prøv et annet ord, for eksempel «energi», «NS 3031» eller «PERT».
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <AnimatePresence mode="popLayout">
+              {treff.map((k) => <KalkulatorKort key={k.href} k={k} visKategori />)}
+            </AnimatePresence>
+          </div>
+        )}
+      </section>
+
+      {/* ── Bakgrunn ── */}
+      <section aria-labelledby="bakgrunn" className="border-t border-line bg-paper">
+        <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-12 sm:py-16 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center">
+          <div>
+            <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-orange-ink">Bakgrunnen</p>
+            <h2 id="bakgrunn" className="mt-2 text-[1.75rem] sm:text-[2rem] font-extrabold leading-tight">
+              Ett hode. {KALKULATORER.length} verktøy.
+            </h2>
+            <p className="mt-3 text-[0.9375rem] text-steel leading-relaxed">
+              Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
+            </p>
+          </div>
+          <div>
+            <blockquote className="border-l-[3px] border-orange pl-5 py-1 text-[1rem] leading-relaxed text-steel-700">
+              ByggNexus er broen mellom tunge standarder og moderne digitalisering, egenhendig utviklet av{" "}
+              <strong className="text-navy">Hamim Ihrari</strong>. Behovet for et system som ikke bare regner riktig, men som også
+              forklarer logikken bak, lå til grunn.
+            </blockquote>
+            <dl className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { icon: "person", label: "Utviklet av", value: "Hamim Ihrari" },
+                { icon: "calculate", label: "Kalkulatorer", value: String(KALKULATORER.length) },
+                { icon: "gavel", label: "Bygget på", value: "Norsk Standard" },
+              ].map(({ icon, label, value }) => (
+                <div key={label} className="flex items-center gap-3 rounded-lg border border-line bg-mist px-3.5 py-3">
+                  <Icon name={icon} size={20} className="text-navy" />
+                  <div>
+                    <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-steel">{label}</dt>
+                    <dd className="text-[0.875rem] font-semibold text-navy">{value}</dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-5">
+              <ButtonLink href="/om" variant="ghost" size="sm" iconRight="arrow_forward">Les mer om ByggNexus</ButtonLink>
+            </div>
           </div>
         </div>
-      </footer>
-
+      </section>
     </div>
   );
 }

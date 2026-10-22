@@ -42,11 +42,11 @@ export function Field({
   const errId = error ? `${id}-err` : undefined;
   const describedBy = [hintId, errId].filter(Boolean).join(" ") || undefined;
 
-  let controlId = id;
+  const first = Children.toArray(children)[0];
+  const controlId = (isValidElement(first) && (first.props as { id?: string }).id) || id;
   const enhanced = Children.map(children, (child, i) => {
     if (i !== 0 || !isValidElement(child)) return child;
     const el = child as ReactElement<{ id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }>;
-    controlId = el.props.id ?? id;
     return cloneElement(el, {
       id: controlId,
       "aria-describedby": [el.props["aria-describedby"], describedBy].filter(Boolean).join(" ") || undefined,
