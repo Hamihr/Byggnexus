@@ -3,6 +3,8 @@
 import { useState, useCallback, useEffect, type ReactNode } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { drawPDFLogo } from "@/lib/pdfUtils";
+import { PDF_LOGO_RATIO } from "@/lib/pdfLogo";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -308,6 +310,7 @@ export default function SHAPlanGenerator() {
     // Header
     doc.setFillColor(0, 81, 71);
     doc.rect(0, 0, pageW, 36, "F");
+    drawPDFLogo(doc, pageW - 15 - 20 * PDF_LOGO_RATIO - 6, 5, 20);
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(16);
     doc.setFont("helvetica", "bold");

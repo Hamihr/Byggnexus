@@ -602,12 +602,7 @@ export default function LandingPage() {
       ════════════════════════════════════════════════════════════════════ */}
       <footer style={{ background: "#f8fafc", borderTop: "1px solid #e2e8f0", padding: "2.5rem 1.5rem" }}>
         <div style={{ maxWidth: "75rem", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
-            <div style={{ width: "1.875rem", height: "1.875rem", borderRadius: "0.5rem", background: "linear-gradient(135deg, #005147, #0d9488)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <span style={{ color: "white", fontSize: "0.55rem", fontWeight: 900 }}>BN</span>
-            </div>
-            <span style={{ fontWeight: 800, fontSize: "1rem", letterSpacing: "-0.025em", color: "#1e293b" }}>ByggNexus</span>
-          </div>
+          <Logo height="1.875rem" />
           <p style={{ fontSize: "0.875rem", color: "#94a3b8", textAlign: "center", maxWidth: "36rem", lineHeight: 1.75, margin: 0 }}>
             Utviklet av én student som har sittet i samme båt, for alle oss andre som vil levere bedre.
           </p>

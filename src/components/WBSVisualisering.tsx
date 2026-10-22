@@ -458,9 +458,13 @@ export default function WBSVisualisering() {
       const løvAnt = hentLøvnoder(tre).length;
       const treeImgSrc = treeCanvas.toDataURL("image/png");
 
+      const { PDF_LOGO_DATA } = await import("@/lib/pdfLogo");
       const side1Html = `
         <div style="background:#0d9488;color:white;padding:18px 24px 14px;">
-          <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;margin-bottom:4px;">ByggNexus — WBS-rapport</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+            <img src="${PDF_LOGO_DATA}" style="width:40px;height:34px;flex-shrink:0;box-sizing:content-box;background:white;border-radius:6px;padding:4px;" />
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">ByggNexus — WBS-rapport</div>
+          </div>
           <div style="font-size:12px;opacity:0.9;">Prosjekt: ${prosjektNavn} &nbsp;·&nbsp; Generert: ${today}</div>
           <div style="font-size:10px;opacity:0.75;margin-top:3px;">${løvAnt} arbeidspakker &nbsp;·&nbsp; ${totH} timer &nbsp;·&nbsp; NOK ${totB.toLocaleString("no")}</div>
         </div>

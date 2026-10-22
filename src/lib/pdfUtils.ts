@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { PDF_LOGO_DATA, PDF_LOGO_RATIO } from "./pdfLogo";
 
 const TEAL_RGB: [number, number, number] = [0, 81, 71];
 
@@ -32,6 +33,16 @@ export interface PDFConfig {
   orientation?: "portrait" | "landscape";
 }
 
+/** Logo-ikonet på en hvit, avrundet flate (leselig på teal bånd). Returnerer brukt bredde. */
+export function drawPDFLogo(doc: jsPDF, x: number, y: number, h: number): number {
+  const pad = h * 0.15;
+  const w = h * PDF_LOGO_RATIO;
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(x, y, w + 2 * pad, h + 2 * pad, 1.5, 1.5, "F");
+  doc.addImage(PDF_LOGO_DATA, "PNG", x + pad, y + pad, w, h);
+  return w + 2 * pad;
+}
+
 export function drawPDFHeader(
   doc: jsPDF,
   title: string,
@@ -42,10 +53,11 @@ export function drawPDFHeader(
   const HEADER_H = 18;
   doc.setFillColor(...TEAL_RGB);
   doc.rect(0, 0, pageW, HEADER_H, "F");
+  const logoW = drawPDFLogo(doc, 6, 2, 11);
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.text("ByggNexus", margin, 12);
+  doc.text("ByggNexus", 6 + logoW + 3, 12);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.text(title, pageW / 2, 12, { align: "center" });

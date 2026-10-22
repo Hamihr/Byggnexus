@@ -239,6 +239,7 @@ export default function SJAGenerator() {
   const eksporterPDF = useCallback(async () => {
     const { default: jsPDF } = await import("jspdf");
     const { default: autoTable } = await import("jspdf-autotable");
+    const { drawPDFLogo } = await import("@/lib/pdfUtils");
 
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const teal = [0, 81, 71] as [number, number, number];
@@ -248,13 +249,14 @@ export default function SJAGenerator() {
     // Header
     doc.setFillColor(...teal);
     doc.rect(0, 0, W, 22, "F");
+    const logoW = drawPDFLogo(doc, 6, 2, 14);
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(255, 255, 255);
-    doc.text("SIKKER JOBB ANALYSE (SJA)", 14, 9);
+    doc.text("SIKKER JOBB ANALYSE (SJA)", 6 + logoW + 4, 9);
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.text("ByggNexus · Digital HMS-styring", 14, 15);
+    doc.text("ByggNexus · Digital HMS-styring", 6 + logoW + 4, 15);
 
     // Dokument-ID
     const docId = `BN-SJA-${header.dato.replace(/-/g, "")}`;
