@@ -96,7 +96,7 @@ export function raderForMal(mal: Mal): SJARad[] {
 export function standardHeader(): SJAHeader {
   return {
     prosjekt: "", dato: new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */,
-    sted: "", ansvarlig: "Hamim Ihrari", leder: "",
+    sted: "", ansvarlig: "", leder: "",
   };
 }
 
@@ -108,7 +108,7 @@ export function dokumentId(dato: string): string {
 export function pdfMeta(header: SJAHeader): string[][] {
   return [
     ["Prosjekt:", header.prosjekt || "—", "Dato:", header.dato],
-    ["Sted:", header.sted || "—", "Ansvarlig:", header.ansvarlig],
+    ["Sted:", header.sted || "—", "Ansvarlig:", header.ansvarlig || "—"],
     ["Arbeidsleder:", header.leder || "—", "", ""],
   ];
 }

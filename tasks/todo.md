@@ -105,7 +105,7 @@
 - PDF testet: U-verdi, Varmetap, LCC, Overvann, PERT standard/avansert, Koordinat (areal), TG (2), ROS, SJA, SHA, Bow tie, WBS.
 - Beregningslogikk uendret (eneste endring i src/lib/beregninger: faste id-er for Bow tie-standardnoder). 148/148 tester.
 - Fikset underveis: hydreringsfeil i Bow tie, skjulte piler i sløyfediagram, ikoner som brøt linjer, λ/Δ/≤ i PDF, PDF-størrelser.
-- Åpne punkter: SJA «Ansvarlig» er forhåndsutfylt med «Hamim Ihrari»; Varmetap-grenser (se funn over); Om-siden: «pedagogisk verktøy» er fjernet (bestemt av eier). Varmetap-grensen beholdes som den er (bestemt av eier).
+- Åpne punkter: SJA «Ansvarlig» er nå tomt som standard (bestemt av eier); Varmetap-grenser (se funn over); Om-siden: «pedagogisk verktøy» er fjernet (bestemt av eier). Varmetap-grensen beholdes som den er (bestemt av eier).
 
 # Bygg uten Firebase-nøkler (2026-10-22)
 - Problem: alle Vercel-forhåndsvisninger feilet med `auth/invalid-api-key` under prerender, fordi `NEXT_PUBLIC_FIREBASE_*` ikke er satt for Preview-miljøet.
