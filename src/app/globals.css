@@ -18,11 +18,11 @@
   --color-blue: #3563F6;            /* lenker, sekundære aksenter, diagram */
   --color-blue-50: #EEF2FE;
   --color-paper: #FFFFFF;
-  --color-mist: #F3F6FA;            /* sidebakgrunn */
+  --color-mist: #F3F6F8;            /* sidebakgrunn */
   --color-steel: #64748B;           /* hjelpetekst, etiketter */
   --color-steel-700: #475569;
-  --color-line: #DFE6F0;            /* rammer og skillelinjer */
-  --color-line-strong: #C9D3E1;
+  --color-line: #DCE3EA;            /* rammer og skillelinjer */
+  --color-line-strong: #C3CDD8;
 
   /* Status */
   --color-ok: #0F7B4F;
@@ -36,9 +36,9 @@
   --color-primary: #071B33;
   --color-primary-container: #12325A;
   --color-on-primary: #ffffff;
-  --color-surface: #F3F6FA;
+  --color-surface: #F3F6F8;
   --color-surface-lowest: #ffffff;
-  --color-surface-low: #F3F6FA;
+  --color-surface-low: #F3F6F8;
   --color-surface-container: #E9EEF5;
   --color-surface-high: #DFE6F0;
   --color-surface-highest: #D3DCE8;
@@ -61,14 +61,14 @@
   --font-display: var(--font-manrope), "Manrope", var(--font-inter), sans-serif;
   --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
 
-  /* Form */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  /* Form — arkitektonisk: små radier, linjer bærer strukturen, skygger kun for flytende lag */
+  --radius-sm: 0.125rem;   /* 2 px — merker, chips */
+  --radius-md: 0.25rem;    /* 4 px — felt, knapper */
+  --radius-lg: 0.375rem;   /* 6 px — paneler, kort */
+  --radius-xl: 0.375rem;   /* 6 px — samme som lg (eldre bruk) */
 
-  --shadow-card: 0 1px 2px rgba(7, 27, 51, 0.04), 0 1px 1px rgba(7, 27, 51, 0.03);
-  --shadow-card-hover: 0 8px 24px rgba(7, 27, 51, 0.08), 0 2px 6px rgba(7, 27, 51, 0.04);
+  --shadow-card: none;
+  --shadow-card-hover: 0 6px 18px rgba(7, 27, 51, 0.07);
   --shadow-pop: 0 16px 48px rgba(7, 27, 51, 0.16), 0 4px 12px rgba(7, 27, 51, 0.06);
 }
 
@@ -215,24 +215,6 @@
     border-bottom: none;
   }
 
-  /* Material Symbols — eksplisitt ligatur-aktivering */
-  .material-symbols-outlined {
-    font-family: 'Material Symbols Outlined', sans-serif;
-    font-weight: normal;
-    font-style: normal;
-    font-size: 24px;
-    line-height: 1;
-    letter-spacing: normal;
-    text-transform: none;
-    display: inline-block;
-    white-space: nowrap;
-    direction: ltr;
-    font-feature-settings: 'liga' 1;
-    -webkit-font-feature-settings: 'liga' 1;
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-    -webkit-font-smoothing: antialiased;
-    user-select: none;
-  }
   /* Skjul KaTeX MathML-laget visuelt (kun skjermleser) for å unngå dobbel visning */
   .katex .katex-mathml {
     position: absolute;

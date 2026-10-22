@@ -8,8 +8,9 @@ import HeroVisual from "@/components/landing/HeroVisual";
 
 // ── Animasjon: kort og presist. Redusert bevegelse håndteres av MotionConfig (reducedMotion="user") ──
 const INN: Variants = {
-  skjult: { opacity: 0, y: 12 },
-  synlig: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } },
+  // Innholdet er alltid synlig (også uten JS): kun en kort, diskret bevegelse ved scroll
+  skjult: { opacity: 0.6, y: 8 },
+  synlig: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
 };
 const RAD: Variants = { skjult: {}, synlig: { transition: { staggerChildren: 0.08 } } };
 const VIS_VED_SCROLL = { initial: "skjult", whileInView: "synlig", viewport: { once: true, margin: "-80px" } } as const;
@@ -72,7 +73,7 @@ function DiagramSha() {
 }
 
 const UTVALGT: { k: Kalkulator; tekst: string; Diagram: () => React.JSX.Element }[] = [
-  { k: k("/u-verdi"), tekst: "Lag-for-lag beregning av varmegjennomgang med kontroll mot TEK17.", Diagram: DiagramUverdi },
+  { k: k("/u-verdi"), tekst: "Lag-for-lag beregning av varmegjennomgang, sammenlignet med TEK17-grenseverdier.", Diagram: DiagramUverdi },
   { k: k("/varmetap"), tekst: "Transmisjon, infiltrasjon og ventilasjon gir årlig energibehov og effektbehov.", Diagram: DiagramVarmetap },
   { k: k("/ros"), tekst: "Kartlegg farer, vurder sannsynlighet og konsekvens, og følg opp tiltak.", Diagram: DiagramRos },
   { k: k("/sha-plan"), tekst: "Strukturert SHA-plan med risikoforhold, tiltak og fremdrift — klar som PDF.", Diagram: DiagramSha },
@@ -80,7 +81,7 @@ const UTVALGT: { k: Kalkulator; tekst: string; Diagram: () => React.JSX.Element 
 
 const STEG = [
   { nr: "01", tittel: "Planlegg", Ikon: ClipboardList, tekst: "Bryt prosjektet ned, estimer varighet med usikkerhet og legg grunnlaget for SHA-arbeidet.", verktoy: ["/wbs", "/pert-standard", "/sha-plan"] },
-  { nr: "02", tittel: "Beregn", Ikon: Calculator, tekst: "Dimensjoner og kontroller med beregninger som følger norske standarder, steg for steg.", verktoy: ["/u-verdi", "/varmetap", "/overvann", "/lcc"] },
+  { nr: "02", tittel: "Beregn", Ikon: Calculator, tekst: "Beregn med åpne formler og forutsetninger, med referanse til norske standarder.", verktoy: ["/u-verdi", "/varmetap", "/overvann", "/lcc"] },
   { nr: "03", tittel: "Dokumenter", Ikon: FileText, tekst: "Vurder risiko, følg opp tiltak og eksporter ryddige rapporter til prosjektmappen.", verktoy: ["/ros", "/sja", "/skaderisiko"] },
 ];
 
@@ -123,7 +124,7 @@ export default function LandingPage() {
       <section aria-label="Hva ByggNexus tilbyr" className="border-b border-line bg-paper">
         <motion.ul {...VIS_VED_SCROLL} variants={RAD} className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-line">
           {[
-            { Ikon: Ruler, t: "Bygget på norske standarder", s: "NS 3031 · NS-EN ISO 6946 · NS 5814" },
+            { Ikon: Ruler, t: "Med referanse til norske standarder", s: "NS 3031 · NS-EN ISO 6946 · NS 5814" },
             { Ikon: Globe, t: "Rett i nettleseren", s: "Ingen installasjon" },
             { Ikon: FileText, t: "PDF-rapporter", s: "Fra de fleste verktøyene" },
             { Ikon: Unlock, t: "Gratis å bruke", s: "Innlogging er valgfritt" },

@@ -68,3 +68,28 @@
   - Logo: `<img>` → `next/image`
   - layout: Material Symbols-ikonfont beholdt med display=block (hindrer at ikonnavn vises som tekst), regel slått av med begrunnelse
 - [x] README skrevet om fra Next.js-mal til prosjektbeskrivelse
+
+# Fase 3 – Premium-redesign (2026-10-22)
+
+## Beslutninger (intervju)
+- 3D-hero: ny prosedyremodell i three.js (arkitektonisk snitt: vegglag, dekker, vindu, tak, målelinjer). SVG-reserve beholdes.
+- TEK17: nøytral sammenligning («Under/over grenseverdi»), merknad om at det er veiledende — ikke dokumentert oppfyllelse.
+- Ikoner: alt til Lucide, fjern Material Symbols-fonten.
+- Formspråk: skarpere (4–6 px), linjer i stedet for skygger, færre kort-i-kort.
+- Resultat: lyst panel, stort navy tall i mono, oransje aksentstrek.
+- PDF: felles rapportmal + nye eksporter for LCC, Overvann, TG, Trippelanslag avansert.
+- Målgruppe: fagfolk → kompakte skjema, hjelp i tooltip, avansert sammenleggbart.
+- U-verdi: 3D-snitt av veggen (desktop) + 2D-snitt med skravur (reserve og PDF). Synkron markering + R-andel.
+- Kun lyst tema. 5 kategorier beholdes. Dashbord: løft «Fortsett der du slapp».
+- Tekst: fjern påstander verktøyene ikke dekker (statikk, «fjerne menneskelige feil»).
+- Forside-animasjon: innhold alltid synlig, kun diskret bevegelse.
+- Levering: stopp for godkjenning etter U-verdi. Samme gren, PR etter godkjenning.
+
+## Steg
+- [x] 2. Designtokens + komponenter (Icon→Lucide, Card/Panel/Result/Field/Stat, tooltip)
+- [x] 3. Forside (3D-modell, animasjon, tekst)
+- [ ] 4. U-verdi som referanse (resultat, 3D/2D-snitt, kompakt skjema, TEK17-språk, felles PDF-mal)
+- [ ] ⏸ Godkjenning fra bruker
+- [ ] 5. Resten av kalkulatorene
+- [ ] 6. Oversikt, dashbord, PDF for alle + 4 nye eksporter
+- [ ] 7. QA

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { BlockMath } from "react-katex";
 import "katex/dist/katex.min.css";
 import { Panel, Button, Alert, Badge, EmptyState } from "@/components/ui";
+import Icon from "@/components/ui/Icon";
 import {
   cellColor, risikoScore, fase2Utregning, gyldigeKonsekvensTyper, gyldigeUsikkerhetsTyper,
   SANNSYNLIGHET_KLASSER, KONSEKVENS_KLASSER,
@@ -108,7 +109,7 @@ function UsikkerhetVelger({ h, typer, onToggle, radNavn }: { h: Hendelse; typer:
       >
         {h.usikkerhetsTyper.length === 0 && <span className="text-[0.75rem] text-steel">Velg…</span>}
         {h.usikkerhetsTyper.map((kode) => <Badge key={kode} tone="navy" mono>{kode}</Badge>)}
-        <span className="material-symbols-outlined ml-auto text-steel" style={{ fontSize: 16 }} aria-hidden>{open ? "expand_less" : "expand_more"}</span>
+        <Icon name={open ? "expand_less" : "expand_more"} size={16} className="ml-auto text-steel" />
       </button>
       <AnimatePresence initial={false}>
         {open && (

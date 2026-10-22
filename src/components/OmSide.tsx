@@ -24,12 +24,12 @@ export default function OmSide() {
         <Card className="p-6 sm:p-7">
           <p className="text-[0.9375rem] leading-relaxed text-steel-700">
             ByggNexus er en spesialisert digital verktøykasse utviklet for å forenkle og kvalitetssikre
-            komplekse ingeniøroppgaver. Plattformen fokuserer på kritiske fagområder som konstruksjon,
-            statikk, materiallære og risikostyring.
+            beregninger og analyser i byggfaget. Verktøyene dekker bygningsfysikk og energi, risikostyring
+            og HMS, prosjektstyring, tilstandsvurdering, overvann og oppmåling.
           </p>
           <p className="mt-4 text-[0.9375rem] leading-relaxed text-steel-700">
-            Målet er å fjerne menneskelige feil, øke effektiviteten og sikre full sporbarhet gjennom
-            profesjonelle beregninger og rapporter — alt samlet på ett sted, tilgjengelig for studenter
+            Målet er å gjøre beregningene raskere og mer oversiktlige, med synlige formler,
+            forutsetninger og ryddige rapporter — samlet på ett sted, tilgjengelig for studenter
             og fagfolk i en moderne byggehverdag.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
@@ -37,7 +37,7 @@ export default function OmSide() {
               { ikon: "calculate", label: "Ingeniørkalkulatorer" },
               { ikon: "health_and_safety", label: "NS 5814 / SJA" },
               { ikon: "layers", label: "U-verdi og TEK17" },
-              { ikon: "assignment", label: "SINTEF tilstandsgrad" },
+              { ikon: "assignment", label: "NS 3424 tilstandsgrad" },
               { ikon: "account_tree", label: "Prosjektstyring" },
               { ikon: "picture_as_pdf", label: "PDF-rapporter" },
             ].map(({ ikon, label }) => (
