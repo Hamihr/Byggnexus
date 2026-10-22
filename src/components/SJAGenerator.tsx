@@ -212,36 +212,30 @@ export default function SJAGenerator() {
   const eksporterPDF = useCallback(async () => {
     const { default: jsPDF } = await import("jspdf");
     const { default: autoTable } = await import("jspdf-autotable");
-    const { drawPDFLogo, PDF_FARGER } = await import("@/lib/pdfUtils");
+    const { drawPDFHeader, PDF_FARGER } = await import("@/lib/pdfUtils");
 
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     await brukInter(doc);
     const navy = PDF_FARGER.navy;
     const W = doc.internal.pageSize.getWidth();
 
-    // Header
-    doc.setFillColor(...navy);
-    doc.rect(0, 0, W, 22, "F");
-    const logoW = drawPDFLogo(doc, 6, 2, 14);
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(255, 255, 255);
-    doc.text("SIKKER JOBB ANALYSE (SJA)", 6 + logoW + 4, 9);
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
-    doc.text("ByggNexus · Digital HMS-styring", 6 + logoW + 4, 15);
-
-    // Dokument-ID
+    // Felles topptekst + tittelblokk
     const docId = dokumentId(header.dato);
+    drawPDFHeader(doc, "SJA", header.dato || "", W);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(...navy);
+    doc.text("Sikker jobbanalyse (SJA)", 14, 28);
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    doc.setTextColor(255, 255, 255);
-    doc.text(`Dok-ID: ${docId}`, W - 14, 9, { align: "right" });
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Dok-ID: ${docId}`, W - 14, 28, { align: "right" });
 
     // Metadata-blokk
     doc.setTextColor(30, 30, 30);
     doc.setFontSize(9);
     const meta = pdfMeta(header);
-    let y = 28;
+    let y = 37;
     meta.forEach((row) => {
       doc.setFont("helvetica", "bold"); doc.text(row[0], 14, y);
       doc.setFont("helvetica", "normal"); doc.text(row[1], 38, y);
