@@ -1,11 +1,11 @@
 "use client";
 
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useCallback, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { drawPDFLogo, PDF_FARGER } from "@/lib/pdfUtils";
-import { PDF_LOGO_RATIO } from "@/lib/pdfLogo";
+import { drawPDFHeader, PDF_FARGER } from "@/lib/pdfUtils";
 import {
   CalculatorLayout, Panel, Field, Input, Select, Textarea, FieldGrid, TABLE_CONTROL,
   Button, Stat, StatGrid, Badge, Alert, EmptyState, SectionLabel, Icon,
@@ -95,6 +95,8 @@ export default function SHAPlanGenerator() {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const d = JSON.parse(raw);
+        // Gjenoppretter fra sessionStorage etter hydrering; lazy init i useState ville gitt hydreringsfeil.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (d.prosjekt) setProsjekt(d.prosjekt);
         if (d.risikoer) setRisikoer(d.risikoer);
         if (d.fremdrift) setFremdrift(d.fremdrift);
@@ -145,29 +147,28 @@ export default function SHAPlanGenerator() {
   }, []);
 
   // PDF export
-  const genererPDF = useCallback(() => {
+  const genererPDF = useCallback(async () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    await brukInter(doc);
     const TW = 190;
     const pageW = 210;
     let y = 15;
 
-    // Header
-    doc.setFillColor(...PDF_FARGER.navy);
-    doc.rect(0, 0, pageW, 36, "F");
-    doc.setFillColor(...PDF_FARGER.orange);
-    doc.rect(0, 36 - 0.8, pageW, 0.8, "F");
-    drawPDFLogo(doc, pageW - 15 - 20 * PDF_LOGO_RATIO - 6, 5, 20);
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
+    // Felles topptekst + tittelblokk
+    drawPDFHeader(doc, "SHA-plan", new Date().toLocaleDateString("nb-NO"), pageW);
+    doc.setTextColor(...PDF_FARGER.navy);
+    doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
-    doc.text("SHA-PLAN", 15, 14);
+    doc.text("SHA-plan", 15, 29);
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.text("iht. Byggherreforskriften 2009 (FOR-2009-08-03-1028)", 15, 21);
+    doc.setTextColor(71, 85, 105);
+    doc.text("iht. Byggherreforskriften 2009 (FOR-2009-08-03-1028)", 15, 35);
     doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
-    doc.text(prosjekt.prosjektnavn || "(Prosjektnavn mangler)", 15, 30);
-    y = 45;
+    doc.setTextColor(...PDF_FARGER.navy);
+    doc.text(prosjekt.prosjektnavn || "(Prosjektnavn mangler)", 15, 42);
+    y = 52;
 
     // Project info table
     doc.setTextColor(30, 41, 59);

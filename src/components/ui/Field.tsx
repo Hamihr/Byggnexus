@@ -1,4 +1,6 @@
 "use client";
+import Icon from "./Icon";
+import InfoTip from "./InfoTip";
 import {
   Children,
   cloneElement,
@@ -12,7 +14,7 @@ import {
 } from "react";
 
 const CONTROL =
-  "w-full bg-paper text-navy text-sm rounded-md border border-line-strong px-3 h-10 " +
+  "w-full bg-paper text-navy text-sm rounded-md border border-line-strong px-3 h-9 " +
   "transition-[border-color,box-shadow] duration-150 outline-none " +
   "hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15 " +
   "placeholder:text-[#94A3B8] disabled:bg-mist disabled:text-steel " +
@@ -29,9 +31,12 @@ export function Field({
   children,
   className = "",
   optional,
+  tip,
 }: {
   label: ReactNode;
   hint?: ReactNode;
+  /** Forklaring bak en ⓘ-knapp ved etiketten (holder skjemaet kompakt). */
+  tip?: ReactNode;
   error?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -56,17 +61,20 @@ export function Field({
 
   return (
     <div className={`min-w-0 ${className}`}>
-      <label htmlFor={controlId} className="flex items-baseline justify-between gap-2 mb-1.5 text-[0.8125rem] font-medium text-navy">
-        <span>{label}</span>
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <div className="flex items-center gap-1 min-w-0">
+          <label htmlFor={controlId} className="text-[0.8125rem] font-medium text-navy">{label}</label>
+          {tip && <InfoTip label={`Om ${typeof label === "string" ? label : "feltet"}`}>{tip}</InfoTip>}
+        </div>
         {optional && <span className="text-[0.75rem] font-normal text-steel">Valgfritt</span>}
-      </label>
+      </div>
       {enhanced}
       {hint && !error && (
         <p id={hintId} className="mt-1.5 text-[0.75rem] leading-snug text-steel">{hint}</p>
       )}
       {error && (
         <p id={errId} role="alert" className="mt-1.5 flex items-start gap-1 text-[0.75rem] leading-snug text-danger">
-          <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden>error</span>
+          <Icon name="error" size={14} className="mt-px" />
           {error}
         </p>
       )}
@@ -97,9 +105,7 @@ export function Select({ className = "", children, ...rest }: SelectHTMLAttribut
       <select className={`${CONTROL} appearance-none pr-9 cursor-pointer ${className}`} {...rest}>
         {children}
       </select>
-      <span className="material-symbols-outlined pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-steel" style={{ fontSize: 18 }} aria-hidden>
-        expand_more
-      </span>
+      <Icon name="expand_more" size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-steel" />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon } from "
 import { GuideSection } from "@/components/layout/EngineeringLayout";
 import {
   type BTNode, type BowTieState,
-  lagNode, STANDARD_STATE, pilPath, safe, pdfNodeRader,
+  lagNode, STANDARD_STATE, safe, pdfNodeRader,
 } from "@/lib/beregninger/bowtie";
 
 /* Pilfarger som hex: SVG-en serialiseres av html2canvas til PDF, der CSS-variabler ikke løses opp. */
@@ -20,9 +20,11 @@ const PIL_KONSEKVENS = "#A15C00"; // warn
 /* ─── Pil-koordinater via DOM-måling ─────────────────────────────────────── */
 interface ArrowDef {
   id: string;
-  x1: number; y1: number;
-  x2: number; y2: number;
+  /** SVG-sti (ortogonale linjer) */
+  d: string;
   color: string;
+  /** Pilspiss i enden */
+  pil: boolean;
 }
 
 type KolonneNøkkel = keyof Omit<BowTieState, "topphendelse">;
@@ -239,7 +241,7 @@ export default function BowTieAnalyse() {
     try {
       const nodeRows = pdfNodeRader(state);
       await generateByggNexusPDF({
-        title: "Bow Tie-analyse",
+        title: "Bow tie-analyse",
         prosjekt: prosjektNavn || undefined,
         dato: prosjektDato,
         standard: "NS 5814:2021",
@@ -258,45 +260,59 @@ export default function BowTieAnalyse() {
 
   /* ── SVG pil-beregning via DOM-posisjoner ── */
   const beregnPiler = useCallback(() => {
-    if (!containerRef.current) return;
-    const cRect = containerRef.current.getBoundingClientRect();
-    const newArrows: ArrowDef[] = [];
-
-    const toppEl = containerRef.current.querySelector("[data-rolle='topphendelse']");
-    if (!toppEl) return;
-    const toppRect = toppEl.getBoundingClientRect();
-    const toppCX = toppRect.left - cRect.left + toppRect.width / 2;
-    const toppCY = toppRect.top - cRect.top + toppRect.height / 2;
-
-    /* Trusler → Topphendelse (venstre side) */
-    const truslerEls = containerRef.current.querySelectorAll("[data-rolle='trussel']");
-    truslerEls.forEach((el) => {
+    const c = containerRef.current;
+    if (!c) return;
+    const cRect = c.getBoundingClientRect();
+    const toppEl = c.querySelector("[data-rolle='topphendelse']");
+    const kolonner = c.querySelector(".grid")?.children;
+    if (!toppEl || !kolonner || kolonner.length < 5) return;
+    const rel = (el: Element) => {
       const r = el.getBoundingClientRect();
-      const x1 = r.right - cRect.left;
-      const y1 = r.top - cRect.top + r.height / 2;
-      const x2 = toppCX - toppRect.width / 2;
-      const y2 = toppCY;
-      newArrows.push({ id: `t-${Math.random()}`, x1, y1, x2, y2, color: PIL_TRUSSEL });
-    });
+      return { l: r.left - cRect.left, r: r.right - cRect.left, cy: r.top - cRect.top + r.height / 2 };
+    };
+    const topp = rel(toppEl);
+    const forebygg = rel(kolonner[1]);
+    const reaktive = rel(kolonner[3]);
+    const nye: ArrowDef[] = [];
 
-    /* Topphendelse → Konsekvenser (høyre side) */
-    const konsEls = containerRef.current.querySelectorAll("[data-rolle='konsekvens']");
-    konsEls.forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const x1 = toppCX + toppRect.width / 2;
-      const y1 = toppCY;
-      const x2 = r.left - cRect.left;
-      const y2 = r.top - cRect.top + r.height / 2;
-      newArrows.push({ id: `k-${Math.random()}`, x1, y1, x2, y2, color: PIL_KONSEKVENS });
-    });
+    /* Venstre: trusler → samleskinne → gjennom forebyggende barrierer → topphendelse */
+    const trusler = Array.from(c.querySelectorAll("[data-rolle='trussel']")).map((el) => ({ id: el.getAttribute("data-nodeid"), ...rel(el) }));
+    if (trusler.length) {
+      const busX = (trusler[0].r + forebygg.l) / 2;
+      trusler.forEach((t) => nye.push({ id: `t-${t.id}`, d: `M${t.r},${t.cy} H${busX}`, color: PIL_TRUSSEL, pil: false }));
+      const ys = [...trusler.map((t) => t.cy), topp.cy];
+      nye.push({ id: "t-skinne", d: `M${busX},${Math.min(...ys)} V${Math.max(...ys)} M${busX},${topp.cy} H${forebygg.r}`, color: PIL_TRUSSEL, pil: false });
+      nye.push({ id: "t-inn", d: `M${forebygg.r},${topp.cy} H${topp.l - 2}`, color: PIL_TRUSSEL, pil: true });
+    }
 
-    setArrows(newArrows);
+    /* Høyre: topphendelse → gjennom reaktive barrierer → samleskinne → konsekvenser */
+    const kons = Array.from(c.querySelectorAll("[data-rolle='konsekvens']")).map((el) => ({ id: el.getAttribute("data-nodeid"), ...rel(el) }));
+    if (kons.length) {
+      const busX = (reaktive.r + kons[0].l) / 2;
+      nye.push({ id: "k-ut", d: `M${topp.r},${topp.cy} H${busX}`, color: PIL_KONSEKVENS, pil: false });
+      const ys = [...kons.map((k) => k.cy), topp.cy];
+      nye.push({ id: "k-skinne", d: `M${busX},${Math.min(...ys)} V${Math.max(...ys)}`, color: PIL_KONSEKVENS, pil: false });
+      kons.forEach((k) => nye.push({ id: `k-${k.id}`, d: `M${busX},${k.cy} H${k.l - 2}`, color: PIL_KONSEKVENS, pil: true }));
+    }
+    setArrows(nye);
   }, []);
 
   /* Beregn piler etter render (også når en boks bytter til/fra redigering og endrer høyde) */
   useLayoutEffect(() => {
     beregnPiler();
+    // Boksene animeres inn og fontene kan lastes etter første måling: mål på nytt når de har satt seg
+    const t = setTimeout(beregnPiler, 350);
+    return () => clearTimeout(t);
   }, [state, editingId, beregnPiler]);
+
+  useEffect(() => {
+    let aktiv = true;
+    document.fonts?.ready.then(() => { if (aktiv) beregnPiler(); });
+    const el = containerRef.current;
+    const ro = el ? new ResizeObserver(() => beregnPiler()) : null;
+    if (el && ro) ro.observe(el);
+    return () => { aktiv = false; ro?.disconnect(); };
+  }, [beregnPiler]);
 
   useEffect(() => {
     const debouncedResize = () => {
@@ -455,12 +471,13 @@ export default function BowTieAnalyse() {
                     {arrows.map((a) => (
                       <path
                         key={a.id}
-                        d={pilPath(a.x1, a.y1, a.x2, a.y2)}
+                        d={a.d}
                         fill="none"
                         stroke={a.color}
                         strokeWidth="1.75"
-                        markerEnd={`url(#bt-pil-${a.color === PIL_TRUSSEL ? "trussel" : "konsekvens"})`}
-                        opacity={0.8}
+                        strokeLinejoin="round"
+                        markerEnd={a.pil ? `url(#bt-pil-${a.color === PIL_TRUSSEL ? "trussel" : "konsekvens"})` : undefined}
+                        opacity={0.85}
                       />
                     ))}
                   </svg>

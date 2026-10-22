@@ -56,10 +56,7 @@ export function useRecentTools(userId: string | null): RecentTool[] {
   const [tools, setTools] = useState<RecentTool[]>([]);
 
   useEffect(() => {
-    if (!userId) {
-      setTools([]);
-      return;
-    }
+    if (!userId) return;
     const ref = doc(db, "users", userId);
     const unsub = onSnapshot(
       ref,
@@ -69,5 +66,6 @@ export function useRecentTools(userId: string | null): RecentTool[] {
     return () => unsub();
   }, [userId]);
 
-  return tools;
+  // Uten bruker vises ingen liste, selv om forrige brukers data fortsatt ligger i state.
+  return userId ? tools : [];
 }

@@ -5,12 +5,9 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { AnimatePresence, motion } from "framer-motion";
 import { auth } from "@/lib/firebase";
 import { useFirestoreDraft } from "@/hooks/useFirestoreDraft";
-import {
-  PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer,
-} from "recharts";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { drawPDFHeader, PDF_FARGER } from "@/lib/pdfUtils";
+import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
+import Grensesammenligning, { GrenseRad } from "@/components/ui/Grensesammenligning";
+import Fordeling from "@/components/ui/Fordeling";
 import {
   CalculatorLayout, Panel, Field, Input, Select, FieldGrid, TABLE_CONTROL, Button,
   ResultPanel, ResultValue, ResultList, ResultRow, Badge, Alert, EmptyState, Segmented, Icon,
@@ -18,20 +15,14 @@ import {
 import {
   NORSKE_BYER, TEK17_U, TEK17_LABELS, pN, f0, f1, f2, f6, mkDel, mkBru, beregn,
   heatDaysForBy, infFaktorFraTekst, volBraForhold, volBraAdvarsel, uMaxFor, delH, kbProd,
-  harResultat, kakeTooltip,
+  harResultat,
   type Meta, type Klima, type BygningsDel, type KuldeBru, type Ventilasjon, type IndreLaster,
   type VarmetapResultat,
 } from "@/lib/beregninger/varmetap";
 
-// Rekkefølge: Transmisjon, Kuldebroer, Infiltrasjon, Ventilasjon — matcher tabell (designsystemets farger)
-const PIE_COLORS = ["#071B33", "#FF6500", "#3563F6", "#64748B"];
 
-// Lyse tabellflater i PDF (mist-toner i stedet for teal)
-const PDF_ALT: [number, number, number] = [248, 250, 252];
-const PDF_CALC = PDF_FARGER.mist;
-
-// ─── PDF Export ───────────────────────────────────────────────────────────────
-function exportVarmetapPDF(
+// ─── PDF-eksport (felles rapportmal) ─────────────────────────────────────────
+async function exportVarmetapPDF(
   meta: Meta, klima: Klima, deler: BygningsDel[],
   kuldebruModus: "sjablon" | "detaljert", kuldebroer: KuldeBru[],
   vent: Ventilasjon, indre: IndreLaster,
@@ -39,269 +30,128 @@ function exportVarmetapPDF(
   valgtBy: string, infiltrasjonFaktor: string,
 ) {
   if (!res || res.H_total === 0) return;
-
-  const NAVY = PDF_FARGER.navy;
-  const INK  = PDF_FARGER.orangeInk;
-  const doc  = new jsPDF({ orientation: "portrait", format: "a4" });
-  const W    = doc.internal.pageSize.getWidth();
-  const PH   = doc.internal.pageSize.getHeight();
-  const mg   = 14;
-  const dato = meta.dato
-    ? meta.dato.split("-").reverse().join(".")
-    : new Date().toLocaleDateString("nb-NO");
-
-  const hdr    = () => drawPDFHeader(doc, "Varmetap & Energibehov — TEK17", dato, W);
-  const footer = () => {
-    doc.setFontSize(7); doc.setTextColor(160, 160, 160);
-    doc.text("NS 3031 gradtallsmetode · TEK17 §14", mg, PH - 5);
-    doc.text("ByggNexus", W - mg, PH - 5, { align: "right" });
-  };
-
-  hdr();
-  let y = 25;
-
-  // ── Metadata ──
-  doc.setFontSize(8); doc.setTextColor(40, 40, 40);
-  const gtKorrStr = res.gt_korr !== 0
-    ? `${res.gt_base} Kd/år (ref.) ${res.gt_korr > 0 ? "+" : ""}${res.gt_korr} (korreksjon) = ${f0(res.gt)} Kd/år`
+  const dato = meta.dato ? meta.dato.split("-").reverse().join(".") : undefined;
+  const gtTekst = res.gt_korr !== 0
+    ? `${res.gt_base} Kd/år (referanse) ${res.gt_korr > 0 ? "+" : "−"} ${Math.abs(res.gt_korr)} (korreksjon) = ${f0(res.gt)} Kd/år`
     : `${f0(res.gt)} Kd/år`;
+  const komp = (navn: string, H: number, Q: number, pct: number) => [navn, f2(H), f0(Q), f2(pct) + " %"];
 
-  ([
-    ["Prosjekt:",        meta.prosjekt || "—"],
-    ["Ansvarlig:",       meta.ansvarlig || "—"],
-    ["BRA / Volum:",     `${klima.bra} m² / ${klima.volum} m³`],
-    ["By:",              valgtBy || "Manuelt"],
-    ["Ute / Inne temp:", `${klima.ute_temp} °C / ${klima.inne_temp} °C  (ΔT = ${res.dT} K)`],
-    ["Graddagtall Gt:",  gtKorrStr],
-  ] as [string, string][]).forEach(([k, v]) => {
-    doc.setFont("helvetica", "bold");   doc.text(k, mg, y);
-    doc.setFont("helvetica", "normal"); doc.text(v, 58, y);
-    y += 5;
-  });
-  y += 4;
-
-  // ── Varmetapskomponenter ──
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-  doc.text("Varmetapskomponenter", mg, y); y += 4;
-  autoTable(doc, {
-    startY: y,
-    head: [["Komponent", "H [W/K]", "Q [kWh/år]", "Andel [%]"]],
-    body: [
-      ["Transmisjon (U×A)",   f2(res.H_T),    f0(res.Q_T),    f2(res.pct_T)    + " %"],
-      ["Kuldebroer (ψ×l)",    f2(res.H_kb),   f0(res.Q_kb),   f2(res.pct_kb)   + " %"],
-      ["Infiltrasjon",         f2(res.H_inf),  f0(res.Q_inf),  f2(res.pct_inf)  + " %"],
-      ["Ventilasjon",          f2(res.H_vent), f0(res.Q_vent), f2(res.pct_vent) + " %"],
-      [
-        { content: "TOTAL", styles: { fontStyle: "bold" } },
-        { content: f2(res.H_total), styles: { fontStyle: "bold" } },
-        { content: f0(res.Q_heat),  styles: { fontStyle: "bold" } },
-        { content: "100 %",         styles: { fontStyle: "bold" } },
-      ],
+  await lagRapport({
+    tittel: "Varmetap og energibehov",
+    undertittel: "Varmetapstall, dimensjonerende effektbehov og årlig energibehov etter gradtallsmetoden.",
+    standard: "NS 3031 (gradtallsmetoden) · TEK17 § 14",
+    prosjekt: meta.prosjekt,
+    ansvarlig: meta.ansvarlig,
+    dato,
+    meta: [
+      { label: "BRA / oppvarmet volum", verdi: `${klima.bra} m² / ${klima.volum} m³` },
+      { label: "Klimasted", verdi: valgtBy || "Angitt manuelt" },
     ],
-    styles:            { fontSize: 8, cellPadding: 2.5 },
-    headStyles:        { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles:{ fillColor: PDF_ALT },
-    columnStyles:      { 0: { cellWidth: 65 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
-    margin:            { left: mg, right: mg },
-    didDrawPage:       () => { hdr(); footer(); },
-  });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 8;
-
-  // ── Bygningsdeler ──
-  if (y > PH - 50) { doc.addPage(); hdr(); footer(); y = 25; }
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-  doc.text("Bygningsdeler", mg, y); y += 4;
-  autoTable(doc, {
-    startY: y,
-    head: [["Type", "Navn", "Areal [m²]", "U [W/m²K]", "H [W/K]", "TEK17"]],
-    body: deler.map(d => {
-      const uMax = TEK17_U[d.type] ?? 0.22;
-      const u    = pN(d.u_verdi);
-      const h    = (pN(d.areal) !== null && u !== null) ? f2(pN(d.areal)! * u) : "—";
-      const ok   = u !== null ? (u <= uMax ? "✓" : `✗ max ${uMax}`) : "—";
-      return [TEK17_LABELS[d.type] ?? d.type, d.navn || "—", d.areal || "—", d.u_verdi || "—", h, ok];
-    }),
-    styles:            { fontSize: 7.5, cellPadding: 2 },
-    headStyles:        { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles:{ fillColor: PDF_ALT },
-    columnStyles:      { 0: { cellWidth: 30 }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "center" } },
-    margin:            { left: mg, right: mg },
-    didDrawPage:       () => { hdr(); footer(); },
-  });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 8;
-
-  // ── Kuldebroer (detaljert) ──
-  if (kuldebruModus === "detaljert" && kuldebroer.length > 0) {
-    if (y > PH - 50) { doc.addPage(); hdr(); footer(); y = 25; }
-    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-    doc.text("Kuldebroer — Detaljert (ψ × l)", mg, y); y += 4;
-    autoTable(doc, {
-      startY: y,
-      head: [["Navn / beskrivelse", "ψ [W/mK]", "Lengde l [m]", "ψ×l [W/K]"]],
-      body: [
-        ...kuldebroer.map(b => {
-          const prod = (pN(b.psi) ?? 0) * (pN(b.lengde) ?? 0);
-          return [b.navn || "—", b.psi || "—", b.lengde || "—", prod > 0 ? f2(prod) : "—"];
-        }),
-        [
-          { content: "TOTAL H_kb", styles: { fontStyle: "bold" } }, "", "",
-          { content: f2(res.H_kb) + " W/K", styles: { fontStyle: "bold" } },
+    hovedresultat: { label: "Dimensjonerende effektbehov P_dim", verdi: f1(res.P_dim / 1000), enhet: "kW" },
+    nokkeltall: [
+      { label: "Netto energibehov", verdi: f2(res.q_net), enhet: "kWh/m²·år" },
+      { label: "Brutto energibehov", verdi: f0(res.Q_heat), enhet: "kWh/år" },
+      { label: "H_total", verdi: f2(res.H_total), enhet: "W/K" },
+    ],
+    merknader: [
+      `Sammenligning med grenseverdien i verktøyet (${f2(res.q_limit)} kWh/m²·år): netto energibehov er ${res.passed ? "innenfor" : "over"} grenseverdien. Beregningen er forenklet og er ikke en energiberegning etter NS 3031 for dokumentasjon av energikravene i TEK17.`,
+      `Effektbehov per m² BRA: ${Math.round(res.p_dim)} W/m² ved ΔT = ${res.dT} K (${klima.inne_temp} °C inne, ${klima.ute_temp} °C ute).`,
+    ],
+    seksjoner: [
+      {
+        type: "tabell",
+        tittel: "Varmetap per komponent",
+        kolonner: ["Komponent", "H (W/K)", "Q (kWh/år)", "Andel"],
+        hoyrejuster: [1, 2, 3],
+        rader: [
+          komp("Transmisjon (ΣU·A)", res.H_T, res.Q_T, res.pct_T),
+          komp("Kuldebroer", res.H_kb, res.Q_kb, res.pct_kb),
+          komp("Infiltrasjon", res.H_inf, res.Q_inf, res.pct_inf),
+          komp("Ventilasjon", res.H_vent, res.Q_vent, res.pct_vent),
+          ["Totalt", f2(res.H_total), f0(res.Q_heat), "100 %"],
         ],
-      ],
-      styles:            { fontSize: 7.5, cellPadding: 2 },
-      headStyles:        { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-      alternateRowStyles:{ fillColor: PDF_ALT },
-      columnStyles:      { 0: { cellWidth: 85 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
-      margin:            { left: mg, right: mg },
-      didDrawPage:       () => { hdr(); footer(); },
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    y = (doc as any).lastAutoTable.finalY + 8;
-  }
-
-  // ── Infiltrasjon (spreadsheet-tabell) ──
-  if (y > PH - 55) { doc.addPage(); hdr(); footer(); y = 25; }
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-  doc.text("Infiltrasjon", mg, y); y += 4;
-  autoTable(doc, {
-    startY: y,
-    head: [["Parameter", "Symbol", "Verdi", "Enhet"]],
-    body: [
-      ["Tetthetstall",           "n₅₀",   klima.n50,              "h⁻¹"],
-      ["Romvolum",               "V",     klima.volum || "—",     "m³"],
-      ["Faktor (n₅₀ → n_inf)",  "÷",     infiltrasjonFaktor,      "—"],
-      [
-        { content: "Reelt infiltrasjonstall", styles: { fillColor: PDF_CALC } },
-        { content: "n_inf",   styles: { fillColor: PDF_CALC, fontStyle: "bold", textColor: INK } },
-        { content: res.n_inf > 0 ? res.n_inf.toFixed(6).replace(".", ",") : "—",
-          styles: { fillColor: PDF_CALC, halign: "right", fontStyle: "bold", textColor: INK } },
-        { content: "h⁻¹",    styles: { fillColor: PDF_CALC } },
-      ],
-      [
-        { content: "Varmetapskoeffisient for infiltrasjon", styles: { fillColor: PDF_CALC, fontStyle: "bold" } },
-        { content: "H_inf",  styles: { fillColor: PDF_CALC, fontStyle: "bold", textColor: INK } },
-        { content: res.H_inf > 0 ? f2(res.H_inf) : "—",
-          styles: { fillColor: PDF_CALC, halign: "right", fontStyle: "bold", textColor: INK } },
-        { content: "W/K",    styles: { fillColor: PDF_CALC, fontStyle: "bold" } },
-      ],
+        uthev: [4],
+      },
+      {
+        type: "tabell",
+        tittel: "Bygningsdeler",
+        kolonner: ["Type", "Navn", "Areal (m²)", "U (W/m²K)", "H (W/K)", "Grense (W/m²K)", "Sammenligning"],
+        hoyrejuster: [2, 3, 4, 5],
+        rader: deler.map((d) => {
+          const uMax = TEK17_U[d.type] ?? 0.22;
+          const u = pN(d.u_verdi);
+          const a = pN(d.areal);
+          return [
+            TEK17_LABELS[d.type] ?? d.type, d.navn || "—", d.areal ? d.areal.replace(".", ",") : "—", d.u_verdi ? d.u_verdi.replace(".", ",") : "—",
+            a !== null && u !== null ? f2(a * u) : "—",
+            `≤ ${String(uMax).replace(".", ",")}`,
+            u === null ? "—" : u <= uMax ? "Innenfor" : "Over",
+          ];
+        }),
+      },
+      ...(kuldebruModus === "detaljert" && kuldebroer.length > 0 ? [{
+        type: "tabell" as const,
+        tittel: "Kuldebroer (ψ · l)",
+        kolonner: ["Beskrivelse", "ψ (W/mK)", "Lengde (m)", "ψ · l (W/K)"],
+        hoyrejuster: [1, 2, 3],
+        rader: [
+          ...kuldebroer.map((b) => {
+            const prod = (pN(b.psi) ?? 0) * (pN(b.lengde) ?? 0);
+            return [b.navn || "—", b.psi || "—", b.lengde || "—", prod > 0 ? f2(prod) : "—"];
+          }),
+          ["H_kb totalt", "", "", f2(res.H_kb)],
+        ],
+        uthev: [kuldebroer.length],
+      }] : []),
+      {
+        type: "tabell",
+        tittel: "Infiltrasjon og ventilasjon",
+        kolonner: ["Størrelse", "Grunnlag", "Verdi"],
+        hoyrejuster: [2],
+        rader: [
+          ["Lekkasjetall n50", "Angitt", `${klima.n50} h⁻¹`],
+          ["Faktor n50 → n_inf", "Angitt", infiltrasjonFaktor],
+          ["Infiltrasjonstall n_inf", "n50 / faktor", `${f6(res.n_inf)} h⁻¹`],
+          ["H_inf", `0,33 · n_inf · V = 0,33 · ${f6(res.n_inf)} · ${klima.volum}`, `${f2(res.H_inf)} W/K`],
+          ["Luftmengde q_vent", "Angitt", `${vent.q_vent} m³/h`],
+          ["Varmegjenvinning η", "Angitt", `${vent.eta} %`],
+          ["H_vent", `0,33 · q_vent · (1 − η)`, `${f2(res.H_vent)} W/K`],
+        ],
+      },
+      {
+        type: "tabell",
+        tittel: "Indre laster og gratisvarme",
+        kolonner: ["Post", "Grunnlag", "Q (kWh/år)"],
+        hoyrejuster: [2],
+        rader: [
+          ["Personvarme", `${indre.antall_pers} pers · 80 W · ${indre.timer_dag} h/døgn · 365`, f0(res.Q_pers)],
+          ["Belysning og utstyr", `${indre.belysning} W/m² · ${klima.bra} m² · ${indre.timer_dag} h/døgn · 365`, f0(res.Q_equip)],
+          ["Solvarme gjennom glass", `${indre.sol_innstraling} kWh/m²·år · ${indre.glass_areal} m² · g = ${indre.g_verdi}`, f0(res.Q_sol)],
+          ["Gratisvarme, sum (95 % utnyttet)", "", `${f0(res.Q_gains)} → ${f0(res.Q_gains * 0.95)}`],
+        ],
+        uthev: [3],
+      },
     ],
-    styles:       { fontSize: 7.5, cellPadding: 2 },
-    headStyles:   { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-    columnStyles: { 1: { halign: "center", fontStyle: "italic" }, 2: { halign: "right" } },
-    margin:       { left: mg, right: mg },
-    didDrawPage:  () => { hdr(); footer(); },
-  });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 4;
-  doc.setFontSize(7.5); doc.setFont("helvetica", "italic"); doc.setTextColor(80, 80, 80);
-  doc.text(
-    `H_inf = 0,33 × n_inf × V = 0,33 × ${res.n_inf.toFixed(6).replace(".", ",")} × ${klima.volum} = ${f2(res.H_inf)} W/K`,
-    mg, y
-  );
-  y += 8;
-
-  // ── Ventilasjon ──
-  if (y > PH - 40) { doc.addPage(); hdr(); footer(); y = 25; }
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-  doc.text("Ventilasjon", mg, y); y += 4;
-  autoTable(doc, {
-    startY: y,
-    head: [["Parameter", "Verdi", "TEK17-krav"]],
-    body: [
-      ["Luftmengde q_vent",    `${vent.q_vent} m³/h`, "≥ 1,2 m³/h per m² BRA"],
-      ["Varmegjenvinning η",   `${vent.eta} %`,        "≥ 80 %"],
-      ["Varmetapstall H_vent", `${f2(res.H_vent)} W/K`, `= 0,33 × ${vent.q_vent} × (1 − ${vent.eta}%)`],
+    metode: [
+      "H_T = Σ(U·A). H_kb fra sjablong eller Σ(ψ·l). H_inf = 0,33 · n_inf · V. H_vent = 0,33 · q_vent · (1 − η).",
+      "P_dim = H_total · ΔT.  Q = H · Gt · 24 / 1000 (kWh/år).  Netto energibehov = brutto − utnyttet gratisvarme.",
     ],
-    styles:            { fontSize: 7.5, cellPadding: 2 },
-    headStyles:        { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles:{ fillColor: PDF_ALT },
-    margin:            { left: mg, right: mg },
-    didDrawPage:       () => { hdr(); footer(); },
-  });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 8;
-
-  // ── Indre laster & Gratisvarme ──
-  if (y > PH - 45) { doc.addPage(); hdr(); footer(); y = 25; }
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-  doc.text("Indre laster & Gratisvarme", mg, y); y += 4;
-  autoTable(doc, {
-    startY: y,
-    head: [["Post", "Grunnlag", "Q [kWh/år]"]],
-    body: [
-      ["Personvarme",        `${indre.antall_pers} pers × 80 W × ${indre.timer_dag} h/dag × 365`, f0(res.Q_pers)],
-      ["Belysning / utstyr", `${indre.belysning} W/m² × ${klima.bra} m² × ${indre.timer_dag} h/dag × 365`, f0(res.Q_equip)],
-      ["Solvarme (glass)",   `${indre.sol_innstraling} kWh/m²·år × ${indre.glass_areal} m² × g=${indre.g_verdi}`, f0(res.Q_sol)],
-      [
-        { content: "Total gratisvarme (95 % utnyttelse)", styles: { fontStyle: "bold" } }, "",
-        { content: `${f0(res.Q_gains)} → ${f0(res.Q_gains * 0.95)} kWh/år netto`, styles: { fontStyle: "bold" } },
-      ],
+    forutsetninger: [
+      `Graddagtall: ${gtTekst}.`,
+      `Dimensjonerende temperaturer: ${klima.inne_temp} °C inne og ${klima.ute_temp} °C ute.`,
+      `Kuldebroer: ${kuldebruModus === "detaljert" ? "detaljert (ψ · l)" : "sjablongverdi H_kb = 0,03 W/K per m² BRA"}.`,
+      "Gratisvarme: personer 80 W, utnyttelsesgrad 95 %.",
     ],
-    styles:            { fontSize: 7.5, cellPadding: 2 },
-    headStyles:        { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles:{ fillColor: PDF_ALT },
-    margin:            { left: mg, right: mg },
-    didDrawPage:       () => { hdr(); footer(); },
-  });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 8;
-
-  // ── Resultatboks ──
-  if (y > PH - 68) { doc.addPage(); hdr(); footer(); y = 25; }
-  const passed = res.q_net <= res.q_limit && res.q_net > 0;
-  doc.setFillColor(passed ? 240 : 255, passed ? 253 : 241, passed ? 244 : 242);
-  doc.roundedRect(mg, y, W - 2 * mg, 58, 3, 3, "F");
-  doc.setDrawColor(passed ? 22 : 239, passed ? 163 : 68, passed ? 74 : 68);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(mg, y, W - 2 * mg, 58, 3, 3, "S");
-
-  doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.setFontSize(13);
-  doc.text(`q_net = ${f2(res.q_net)} kWh/m²·år`, W / 2, y + 12, { align: "center" });
-  doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(60, 60, 60);
-  doc.text(`Netto: ${f0(res.Q_net)} kWh/år  |  Brutto: ${f0(res.Q_heat)} kWh/år  |  TEK17-grense: ${f2(res.q_limit)} kWh/m²·år`, W / 2, y + 20, { align: "center" });
-  doc.setFontSize(9.5); doc.setFont("helvetica", "bold");
-  doc.setTextColor(passed ? 21 : 185, passed ? 128 : 28, passed ? 61 : 28);
-  doc.text(passed ? "✓ Tilfredsstiller TEK17 §14-2" : "✗ Overskrider TEK17 §14-2-grensen", W / 2, y + 30, { align: "center" });
-  doc.setDrawColor(...PDF_FARGER.orange); doc.setLineWidth(0.2);
-  doc.line(mg + 4, y + 35, W - mg - 4, y + 35);
-  doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
-  doc.text(`P_dim = ${f0(res.P_dim)} W  (${f1(res.P_dim / 1000)} kW)`, W / 2, y + 44, { align: "center" });
-  doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(80, 80, 80);
-  doc.text(`${Math.round(res.p_dim)} W/m²  |  ΔT = ${res.dT} K (${klima.inne_temp} °C − ${klima.ute_temp} °C)`, W / 2, y + 52, { align: "center" });
-
-  // ── Oppsummering (slutt-tabell) ──
-  y += 66; // resultatboks-høyde (58) + margin (8)
-  if (y > PH - 70) { doc.addPage(); hdr(); y = 25; }
-  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-  doc.text("Oppsummering — Varmetapskomponenter", mg, y); y += 4;
-  autoTable(doc, {
-    startY: y,
-    head: [["Komponent", "H [W/K]", "Q [kWh/år]", "Andel [%]"]],
-    body: [
-      ["Transmisjon",  f2(res.H_T),    f0(res.Q_T),    f2(res.pct_T)    + " %"],
-      ["Kuldebroer",   f2(res.H_kb),   f0(res.Q_kb),   f2(res.pct_kb)   + " %"],
-      ["Infiltrasjon", f2(res.H_inf),  f0(res.Q_inf),  f2(res.pct_inf)  + " %"],
-      ["Ventilasjon",  f2(res.H_vent), f0(res.Q_vent), f2(res.pct_vent) + " %"],
-      [
-        { content: "TOTAL", styles: { fontStyle: "bold" } },
-        { content: f2(res.H_total), styles: { fontStyle: "bold" } },
-        { content: f0(res.Q_heat),  styles: { fontStyle: "bold" } },
-        { content: "100 %",         styles: { fontStyle: "bold" } },
-      ],
+    begrensninger: [
+      "Forenklet stasjonær gradtallsmetode. Ikke en energiberegning etter NS 3031 med timesoppløsning eller standardiserte brukerverdier.",
+      "Grenseverdiene er sammenligningsgrunnlag og dokumenterer ikke at energikravene i TEK17 er oppfylt.",
     ],
-    styles:            { fontSize: 8.5, cellPadding: 3 },
-    headStyles:        { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles:{ fillColor: PDF_ALT },
-    columnStyles:      { 0: { cellWidth: 68 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
-    margin:            { left: mg, right: mg },
-    didDrawPage:       () => { hdr(); footer(); },
+    referanser: [
+      "NS 3031 Beregning av bygningers energiytelse — Metode og data.",
+      "Byggteknisk forskrift (TEK17) kapittel 14 Energi.",
+    ],
+    filnavn: rapportFilnavn(meta.prosjekt, "Varmetap", dato),
   });
-
-  footer();
-  const safeName = (meta.prosjekt || "varmetap").replace(/[^a-zA-Z0-9æøåÆØÅ]/g, "_");
-  doc.save(`${safeName}_varmetap_${dato.replace(/\./g, "-")}.pdf`);
 }
 
 // ─── Små visningshjelpere ─────────────────────────────────────────────────────
@@ -311,21 +161,6 @@ const ROW_MOTION = {
   exit: { opacity: 0 },
   transition: { duration: 0.15 },
 } as const;
-
-/** Kravrad i TEK17-komponentsjekken: grønn = ok, rød = brudd, nøytral = ikke utfylt. */
-function KravRad({ label, verdi, ok, bad }: { label: string; verdi: string; ok: boolean; bad: boolean }) {
-  const box = bad ? "bg-danger-50 border-danger/25" : ok ? "bg-ok-50 border-ok/25" : "bg-mist border-line";
-  const txt = bad ? "text-danger" : ok ? "text-ok" : "text-steel";
-  return (
-    <li className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2 ${box}`}>
-      <span className="text-[0.8125rem] text-navy min-w-0 truncate">{label}</span>
-      <span className={`num text-[0.75rem] font-semibold whitespace-nowrap ${txt}`}>
-        <span className="sr-only">{bad ? "Ikke oppfylt: " : ok ? "Oppfylt: " : ""}</span>
-        {verdi}
-      </span>
-    </li>
-  );
-}
 
 // ─── Hoved-komponent ──────────────────────────────────────────────────────────
 export default function VarmetapsKalkulator() {
@@ -458,7 +293,9 @@ export default function VarmetapsKalkulator() {
     if (by) setKlima(kl => ({ ...kl, gt: String(by.gt) }));
   }, []);
 
-  const eksporter = () => exportVarmetapPDF(meta, klima, deler, kbModus, kuldebroer, vent, indre, res, valgtBy, infiltrasjonFaktor);
+  const eksporter = () =>
+    exportVarmetapPDF(meta, klima, deler, kbModus, kuldebroer, vent, indre, res, valgtBy, infiltrasjonFaktor)
+      .catch((err) => { console.error("[ByggNexus] PDF-feil:", err); });
 
   // ── Draft badge ──
   const draftBadge = draftStatus === "saving"
@@ -478,116 +315,52 @@ export default function VarmetapsKalkulator() {
   const valgtByData = NORSKE_BYER.find(b => b.navn === valgtBy);
 
   // ── Resultat (høyre kolonne) ──
+  const KOMP_FARGER = ["#071B33", "#FF6500", "#3563F6", "#94A3B8"]; // transmisjon, kuldebroer, infiltrasjon, ventilasjon
   const resultat = (
     <>
-      <ResultPanel
-        title="Resultat"
-        actions={hasResult ? <Badge tone={res.passed ? "ok" : "danger"} icon={res.passed ? "check_circle" : "cancel"}>TEK17 § 14</Badge> : undefined}
-      >
+      <ResultPanel title="Resultat">
         {hasResult ? (
           <div className="flex flex-col gap-5">
             <ResultValue
               label="Dimensjonerende effektbehov P_dim"
               value={f1(res.P_dim / 1000)}
               unit="kW"
-              tone="primary"
-              sub={<span className="num">{Math.round(res.p_dim)} W/m² · ΔT = {res.dT} K ({klima.inne_temp}°C − {klima.ute_temp}°C)</span>}
+              tone="default"
+              sub={<span className="num">{Math.round(res.p_dim)} W/m² · ΔT = {res.dT} K ({klima.inne_temp} °C − {klima.ute_temp} °C)</span>}
             />
-            <div className={`rounded-lg border px-3.5 py-3 ${res.passed ? "bg-ok-50 border-ok/25" : "bg-danger-50 border-danger/25"}`}>
-              <p className={`mb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] ${res.passed ? "text-ok" : "text-danger"}`}>
-                TEK17 §14 — {res.passed ? "TILFREDSSTILT" : "IKKE TILFREDSSTILT"}
-              </p>
-              <ResultValue
-                label="Netto energibehov"
-                value={f2(res.q_net)}
-                unit="kWh/m²·år"
-                tone={res.passed ? "ok" : "danger"}
-                size="md"
-                sub={<>Grense for enebolig: ≤ <span className="num">{f2(res.q_limit)}</span> kWh/m²·år</>}
-              />
-            </div>
             <ResultList>
-              <ResultRow label="Årlig energibehov, brutto (Q_brutto)" value={f0(res.Q_heat)} unit="kWh/år" strong />
-              <ResultRow label="Årlig energibehov, netto (Q_netto)" value={f0(res.Q_net)} unit="kWh/år" />
+              <ResultRow label="Netto energibehov" value={f2(res.q_net)} unit="kWh/m²·år" strong />
+              <ResultRow label="Årlig energibehov, brutto" value={f0(res.Q_heat)} unit="kWh/år" />
+              <ResultRow label="Årlig energibehov, netto" value={f0(res.Q_net)} unit="kWh/år" />
               <ResultRow label="Varmetapstall H_total" value={f2(res.H_total)} unit="W/K" />
               <ResultRow label="Gratisvarme" value={f0(res.Q_gains)} unit="kWh/år" />
             </ResultList>
             {res.gt_korr !== 0 && (
-              <p className="text-[0.75rem] text-steel italic">
-                Gt brukt: <span className="num">{f0(res.gt)}</span> Kd/år (korrigert fra {res.gt_base} for T_inne={klima.inne_temp}°C
+              <p className="text-[0.75rem] text-steel">
+                Gt brukt: <span className="num">{f0(res.gt)}</span> Kd/år (korrigert fra {res.gt_base} for T_inne = {klima.inne_temp} °C
                 med {heatDays} oppvarmingsdager{valgtBy ? "" : " — standardverdi når ingen by er valgt"})
               </p>
             )}
 
-            {/* Fordeling — kakediagram + tabell */}
-            <div>
-              <h3 className="text-[0.8125rem] font-semibold mb-2">Varmetap per komponent — Brutto</h3>
-              <div className="h-[240px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={res.pieData} dataKey="value" nameKey="name" cx="50%" cy="50%"
-                      outerRadius={80} innerRadius={40}
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      label={({ percent }: any) => `${((percent ?? 0) * 100).toFixed(0)}%`}
-                      labelLine={false}>
-                      {res.pieData.map((entry, idx) => {
-                        const colorMap: Record<string, string> = {
-                          Transmisjon: PIE_COLORS[0], Kuldebroer: PIE_COLORS[1],
-                          Infiltrasjon: PIE_COLORS[2], Ventilasjon: PIE_COLORS[3],
-                        };
-                        return <Cell key={idx} fill={colorMap[entry.name] ?? PIE_COLORS[idx % PIE_COLORS.length]} />;
-                      })}
-                    </Pie>
-                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                    <Tooltip formatter={(v: any) => [kakeTooltip(v, res.Q_heat), ""]} />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="overflow-x-auto mt-2">
-                <table className="bn-table">
-                  <caption className="sr-only">Varmetap per komponent</caption>
-                  <thead>
-                    <tr>
-                      {["Komponent", "H [W/K]", "Q [kWh/år]", "%"].map((h, i) => (
-                        <th key={i} scope="col" className={i > 0 ? "!text-right" : ""}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      ["Transmisjon", PIE_COLORS[0], res.H_T,    res.Q_T,    res.pct_T],
-                      ["Kuldebroer",  PIE_COLORS[1], res.H_kb,   res.Q_kb,   res.pct_kb],
-                      ["Infiltrasjon",PIE_COLORS[2], res.H_inf,  res.Q_inf,  res.pct_inf],
-                      ["Ventilasjon", PIE_COLORS[3], res.H_vent, res.Q_vent, res.pct_vent],
-                    ].map(([lbl, color, H, Q, pct], i) => (
-                      <tr key={i}>
-                        <td>
-                          <span className="flex items-center gap-1.5">
-                            <span className="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: color as string }} aria-hidden />
-                            {lbl as string}
-                          </span>
-                        </td>
-                        <td className="num text-right">{f2(H as number)}</td>
-                        <td className="num text-right">{f0(Q as number)}</td>
-                        <td className="num text-right">{f2(pct as number)}</td>
-                      </tr>
-                    ))}
-                    <tr className="bg-mist font-semibold">
-                      <td>TOTAL</td>
-                      <td className="num text-right">{f2(res.H_total)}</td>
-                      <td className="num text-right text-orange-ink">{f0(res.Q_heat)}</td>
-                      <td className="num text-right">100</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <Fordeling
+              tittel="Varmetap per komponent (brutto)"
+              kolonner={["H (W/K)", "Q (kWh/år)"]}
+              rader={[
+                { navn: "Transmisjon", farge: KOMP_FARGER[0], andel: res.pct_T, verdier: [f2(res.H_T), f0(res.Q_T)] },
+                { navn: "Kuldebroer", farge: KOMP_FARGER[1], andel: res.pct_kb, verdier: [f2(res.H_kb), f0(res.Q_kb)] },
+                { navn: "Infiltrasjon", farge: KOMP_FARGER[2], andel: res.pct_inf, verdier: [f2(res.H_inf), f0(res.Q_inf)] },
+                { navn: "Ventilasjon", farge: KOMP_FARGER[3], andel: res.pct_vent, verdier: [f2(res.H_vent), f0(res.Q_vent)] },
+              ]}
+              total={[f2(res.H_total), f0(res.Q_heat)]}
+            />
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-line">
-              {draftBadge}
-              <Button variant="primary" icon="picture_as_pdf" onClick={eksporter}>Eksporter PDF</Button>
-            </div>
+            <Grensesammenligning
+              tittel="Netto energibehov · grenseverdi i verktøyet"
+              verdi={res.q_net}
+              desimaler={1}
+              grenser={[{ navn: "Energiramme (forenklet)", verdi: res.q_limit, innenfor: res.passed, desimaler: 1 }]}
+              merknad="Forenklet gradtallsberegning. Sammenligningen er veiledende og er ikke en energiberegning etter NS 3031 for dokumentasjon av TEK17."
+            />
           </div>
         ) : (
           <EmptyState icon="thermostat" title="Ingen beregning ennå">
@@ -597,21 +370,20 @@ export default function VarmetapsKalkulator() {
       </ResultPanel>
 
       {hasResult && (
-        <Panel title="TEK17 §14 — Komponentkrav" icon="rule">
-          <ul className="flex flex-col gap-2">
+        <Panel title="Sammenligning med komponentkrav" icon="rule" description="Angitte verdier sammenlignet med grenseverdiene i verktøyet. Veiledende.">
+          <ul className="divide-y divide-line">
             {deler.map(d => {
               const u = pN(d.u_verdi); const uMax = TEK17_U[d.type] ?? 0.22;
-              const ok = u !== null && u <= uMax; const bad = u !== null && u > uMax;
-              return <KravRad key={d.uid} label={d.navn || TEK17_LABELS[d.type]} ok={ok} bad={bad}
-                verdi={u !== null ? `${u} / ≤${uMax}` : `— / ≤${uMax}`} />;
+              return <GrenseRad key={d.uid} navn={d.navn || TEK17_LABELS[d.type]} verdi={u !== null ? String(u).replace(".", ",") : "—"}
+                grense={`≤ ${String(uMax).replace(".", ",")}`} innenfor={u === null ? null : u <= uMax} />;
             })}
             {(() => {
-              const n = pN(klima.n50); const ok = n !== null && n <= 1.5; const bad = n !== null && n > 1.5;
-              return <KravRad label="Lufttetthet n50" ok={ok} bad={bad} verdi={n !== null ? `${n} h⁻¹ / ≤1,5 h⁻¹` : "— / ≤1,5 h⁻¹"} />;
+              const n = pN(klima.n50);
+              return <GrenseRad navn="Lekkasjetall n50" verdi={n !== null ? `${String(n).replace(".", ",")} h⁻¹` : "—"} grense="≤ 1,5" innenfor={n === null ? null : n <= 1.5} />;
             })()}
             {(() => {
-              const e = pN(vent.eta); const ok = e !== null && e >= 80; const bad = e !== null && e < 80;
-              return <KravRad label="Varmegjenvinning" ok={ok} bad={bad} verdi={e !== null ? `${e}% / ≥80%` : "— / ≥80%"} />;
+              const e = pN(vent.eta);
+              return <GrenseRad navn="Varmegjenvinning" verdi={e !== null ? `${e} %` : "—"} grense="≥ 80 %" innenfor={e === null ? null : e >= 80} />;
             })()}
           </ul>
         </Panel>
@@ -666,6 +438,13 @@ export default function VarmetapsKalkulator() {
             </>
           }
           result={resultat}
+          mobilSammendrag={hasResult ? (
+            <>
+              <span className="text-[0.75rem] text-steel-700 whitespace-nowrap">P_dim</span>
+              <span className="num text-[1.25rem] font-semibold">{f1(res.P_dim / 1000)}</span>
+              <span className="num text-[0.75rem] text-steel">kW · {f2(res.q_net)} kWh/m²·år</span>
+            </>
+          ) : undefined}
         >
           {/* ── Prosjektinformasjon ── */}
           <Panel title="Prosjektinformasjon" icon="folder">
@@ -715,7 +494,7 @@ export default function VarmetapsKalkulator() {
               {pN(klima.inne_temp) !== null && pN(klima.inne_temp) !== 17 && pN(klima.gt) !== null && (
                 <Alert tone="info" title={`Gt-korreksjon for T_inne = ${klima.inne_temp} °C`}>
                   <span className="num">{klima.gt}</span> (ref. 17°C) {res.gt_korr >= 0 ? "+" : ""}<span className="num">{f0(res.gt_korr)}</span> ={" "}
-                  <strong className="num text-orange-ink">{f0(res.gt)} Kd/år</strong> (brukes i beregningen)
+                  <strong className="num text-navy">{f0(res.gt)} Kd/år</strong> (brukes i beregningen)
                 </Alert>
               )}
 
@@ -730,8 +509,8 @@ export default function VarmetapsKalkulator() {
 
           {/* ── Bygningsdeler (transmisjon) ── */}
           <Panel title="Bygningsdeler (transmisjon)" icon="home"
-            description="Røde U-verdier overskrider TEK17-krav."
-            actions={<span className="num text-[0.8125rem] font-semibold text-orange-ink whitespace-nowrap">H_T = {f2(res.H_T)} W/K</span>}>
+            description="U-verdier over grenseverdien i verktøyet markeres i gult."
+            actions={<span className="num text-[0.8125rem] font-semibold text-navy whitespace-nowrap">H_T = {f2(res.H_T)} W/K</span>}>
             <div className="overflow-x-auto -mx-4 sm:-mx-5 px-4 sm:px-5">
               <table className="bn-table min-w-[620px]">
                 <caption className="sr-only">Bygningsdeler med areal og U-verdi</caption>
@@ -768,13 +547,13 @@ export default function VarmetapsKalkulator() {
                             <input aria-label={`Areal for ${rad} [m²]`} inputMode="decimal" className={`${TABLE_CONTROL} num text-right`} value={d.areal} onChange={e => updateDel(i, "areal", e.target.value)} placeholder="0.0" />
                           </td>
                           <td>
-                            <input aria-label={`U-verdi for ${rad} [W/m²K]`} inputMode="decimal" aria-invalid={uOver || undefined}
+                            <input aria-label={`U-verdi for ${rad} [W/m²K]`} inputMode="decimal"
                               aria-describedby={uOver ? `vt-u-${d.uid}` : undefined}
-                              className={`${TABLE_CONTROL} num text-right ${uOver ? "!border-danger" : ""}`}
+                              className={`${TABLE_CONTROL} num text-right ${uOver ? "!border-warn" : ""}`}
                               value={d.u_verdi} onChange={e => updateDel(i, "u_verdi", e.target.value)} placeholder={`≤${uMax}`} />
-                            {uOver && <p id={`vt-u-${d.uid}`} className="mt-0.5 text-[0.6875rem] text-danger text-right">Maks {uMax} W/m²K</p>}
+                            {uOver && <p id={`vt-u-${d.uid}`} className="mt-0.5 text-[0.6875rem] text-warn text-right">Over grenseverdi ≤ {String(uMax).replace(".", ",")}</p>}
                           </td>
-                          <td className="num text-right font-semibold text-orange-ink">
+                          <td className="num text-right font-semibold text-navy">
                             {hti > 0 ? f2(hti) : "—"}
                           </td>
                           <td className="text-center !px-1">
@@ -797,7 +576,7 @@ export default function VarmetapsKalkulator() {
 
           {/* ── Kuldebroer ── */}
           <Panel title="Kuldebroer" icon="ac_unit"
-            actions={<span className="num text-[0.8125rem] font-semibold text-orange-ink whitespace-nowrap">H_kb = {f2(res.H_kb)} W/K</span>}>
+            actions={<span className="num text-[0.8125rem] font-semibold text-navy whitespace-nowrap">H_kb = {f2(res.H_kb)} W/K</span>}>
             <Segmented
               label="Metode for kuldebroer"
               value={kbModus}
@@ -814,7 +593,7 @@ export default function VarmetapsKalkulator() {
                   <div className="rounded-lg bg-mist border border-line px-3.5 py-3 text-[0.8125rem]">
                     <span className="font-semibold text-navy">Sjablonverdi:</span>
                     <span className="ml-2 text-steel-700">
-                      H_kb = 0,03 × BRA = 0,03 × <span className="num font-semibold text-navy">{pN(klima.bra) ?? "—"}</span> = <span className="num font-semibold text-orange-ink">{f2(res.H_kb)} W/K</span>
+                      H_kb = 0,03 × BRA = 0,03 × <span className="num font-semibold text-navy">{pN(klima.bra) ?? "—"}</span> = <span className="num font-semibold text-navy">{f2(res.H_kb)} W/K</span>
                     </span>
                     <p className="mt-1 text-[0.75rem] text-steel">Forenklet metode iht. TEK17 §14-3 — bytt til Detaljert for nøyaktig beregning per kuldebru.</p>
                   </div>
@@ -841,7 +620,7 @@ export default function VarmetapsKalkulator() {
                                   <td className="min-w-[10rem]"><input aria-label={`Navn, kuldebru ${i + 1}`} className={TABLE_CONTROL} value={b.navn} onChange={e => updateKb(i, "navn", e.target.value)} placeholder="Fundamentkant, hjørne…" /></td>
                                   <td><input aria-label={`ψ-verdi, kuldebru ${i + 1} [W/mK]`} inputMode="decimal" className={`${TABLE_CONTROL} num text-right`} value={b.psi} onChange={e => updateKb(i, "psi", e.target.value)} placeholder="0.000" /></td>
                                   <td><input aria-label={`Lengde, kuldebru ${i + 1} [m]`} inputMode="decimal" className={`${TABLE_CONTROL} num text-right`} value={b.lengde} onChange={e => updateKb(i, "lengde", e.target.value)} placeholder="0.0" /></td>
-                                  <td className="num text-right font-semibold text-orange-ink">{prod > 0 ? f2(prod) : "—"}</td>
+                                  <td className="num text-right font-semibold text-navy">{prod > 0 ? f2(prod) : "—"}</td>
                                   <td className="text-center !px-1">
                                     <button type="button" onClick={() => removeKb(b.uid)} aria-label={`Slett kuldebru ${i + 1}`}
                                       className="grid place-items-center w-10 h-10 rounded-md text-steel hover:text-danger hover:bg-danger-50 transition-colors">
@@ -883,11 +662,11 @@ export default function VarmetapsKalkulator() {
                     <td className="num font-semibold">n₅₀</td>
                     <td className="text-right">
                       <input id="vt-n50" inputMode="decimal" aria-invalid={n50Over || undefined} aria-describedby={n50Over ? "vt-n50-err" : undefined}
-                        className={`${TABLE_CONTROL} num text-right max-w-[120px] ml-auto block ${n50Over ? "!border-danger" : ""}`}
+                        className={`${TABLE_CONTROL} num text-right max-w-[120px] ml-auto block ${n50Over ? "!border-warn" : ""}`}
                         value={klima.n50}
                         onChange={e => setKlima(kl => ({ ...kl, n50: e.target.value }))}
                         placeholder="1.5" />
-                      {n50Over && <p id="vt-n50-err" className="mt-0.5 text-[0.6875rem] text-danger">↑ TEK17-krav ≤ 1,5</p>}
+                      {n50Over && <p id="vt-n50-err" className="mt-0.5 text-[0.6875rem] text-warn">Over grenseverdi ≤ 1,5 h⁻¹</p>}
                     </td>
                     <td className="num">h⁻¹</td>
                   </tr>
@@ -915,13 +694,13 @@ export default function VarmetapsKalkulator() {
                   <tr className="bg-orange-50">
                     <td>Reelt infiltrasjonstall</td>
                     <td className="num font-bold">n_inf</td>
-                    <td className="num text-right font-bold text-orange-ink">{nInfDisplay}</td>
+                    <td className="num text-right font-bold text-navy">{nInfDisplay}</td>
                     <td className="num">h⁻¹</td>
                   </tr>
                   <tr className="bg-orange-50">
                     <td className="font-semibold">Varmetapskoeffisient for infiltrasjon</td>
                     <td className="num font-bold">H_inf</td>
-                    <td className="num text-right font-bold text-orange-ink text-[0.9375rem]">{res.H_inf > 0 ? f2(res.H_inf) : "—"}</td>
+                    <td className="num text-right font-bold text-navy text-[0.9375rem]">{res.H_inf > 0 ? f2(res.H_inf) : "—"}</td>
                     <td className="num font-semibold">W/K</td>
                   </tr>
                 </tbody>
@@ -933,7 +712,7 @@ export default function VarmetapsKalkulator() {
               {res.H_inf > 0 && (
                 <span className="text-navy">
                   {" "}{nInfFormel}
-                  <span className="font-semibold text-orange-ink">{f2(res.H_inf)} W/K</span>
+                  <span className="font-semibold text-navy">{f2(res.H_inf)} W/K</span>
                 </span>
               )}
             </p>
@@ -945,13 +724,13 @@ export default function VarmetapsKalkulator() {
               <Field label="Luftmengde q_vent" hint="TEK17: ≥ 1,2 m³/h per m² BRA for bolig">
                 <Input inputMode="decimal" unit="m³/h" value={vent.q_vent} onChange={e => setVent(v => ({ ...v, q_vent: e.target.value }))} placeholder="f.eks. 120" />
               </Field>
-              <Field label="Varmegjenvinning η" error={etaUnder ? "Under TEK17-krav (≥ 80 %)" : undefined}>
+              <Field label="Varmegjenvinning η" hint={etaUnder ? "Under grenseverdien i TEK17 (≥ 80 %)" : undefined}>
                 <Input inputMode="decimal" unit="%" value={vent.eta} onChange={e => setVent(v => ({ ...v, eta: e.target.value }))} placeholder="80" />
               </Field>
             </FieldGrid>
             {res.H_vent > 0 && (
               <p className="mt-3 num text-[0.8125rem] text-steel break-words">
-                H_vent = 0,33 × {vent.q_vent} × (1 − {vent.eta}%) = <span className="font-semibold text-orange-ink">{f2(res.H_vent)} W/K</span>
+                H_vent = 0,33 × {vent.q_vent} × (1 − {vent.eta}%) = <span className="font-semibold text-navy">{f2(res.H_vent)} W/K</span>
               </p>
             )}
           </Panel>
@@ -977,7 +756,7 @@ export default function VarmetapsKalkulator() {
               <div className="mt-4 rounded-lg bg-mist border border-line px-3.5 py-3 text-[0.8125rem] text-steel-700">
                 <span className="font-semibold text-navy">Gratisvarme: </span>
                 Personvarme <span className="num">{f0(res.Q_pers)}</span> + Belysning/utstyr <span className="num">{f0(res.Q_equip)}</span> + Sol <span className="num">{f0(res.Q_sol)}</span> ={" "}
-                <span className="num font-semibold text-orange-ink">{f0(res.Q_gains)} kWh/år</span>
+                <span className="num font-semibold text-navy">{f0(res.Q_gains)} kWh/år</span>
                 <span className="ml-2">(utnyttelse 95%)</span>
               </div>
             )}

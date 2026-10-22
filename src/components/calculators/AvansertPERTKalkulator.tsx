@@ -12,6 +12,7 @@ const AVANSERT: PERTOppsett = {
   kolonner: ["TILTAK / ELEMENT", "P₁ (1-PERSENTIL)", "M (MODUS)", "P₉₉ (99-PERSENTIL)"],
   korte: ["P₁", "M", "P₉₉"],
   formel: "T_e = \\frac{P_1 + 2{,}9M + P_{99}}{4{,}9}",
+  formelTekst: "Tₑ = (P₁ + 2,9 · M + P₉₉) / 4,9",
   pdfTitle: "Trippelanslag Avansert P₁/P₉₉",
   pdfStandard: "NS-EN ISO 21500:2021 · NS 5815 · P1/P99 ±3σ",
   pdfFilnavn: "ByggNexus_PERT_Avansert_",

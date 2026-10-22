@@ -1,4 +1,5 @@
 "use client";
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useProjectSync } from "@/hooks/useProjectSync";
@@ -7,13 +8,12 @@ import BegrepTooltip from "@/components/Tooltip";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
-import { PieChart, Pie, Cell, Tooltip as ChartTooltip, ResponsiveContainer } from "recharts";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { drawPDFHeader, PDF_FARGER } from "@/lib/pdfUtils";
 import {
   CalculatorLayout, Panel, Card, Field, Input, FieldGrid, TABLE_CONTROL, Button,
-  StatGrid, Stat, EmptyState, Segmented, Icon, SectionLabel,
+  Stat, EmptyState, Segmented, Icon, SectionLabel,
 } from "@/components/ui";
 import {
   type ROSRad, type StatusType, type FilterType,
@@ -53,10 +53,11 @@ const STATUS_BAR: Record<StatusType, string> = {
 const CELL_CONTROL = `${TABLE_CONTROL} max-sm:h-10`;
 
 /* ─── PDF-eksport ────────────────────────────────────────────────────────── */
-function eksporterROSPDF(
+async function eksporterROSPDF(
   rader: ROSRad[], prosjektNavn: string, prosjektDato: string, ansvarlig: string
 ) {
   const doc = new jsPDF({ orientation: "landscape", format: "a4" });
+  await brukInter(doc);
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const margin = 14;
@@ -124,13 +125,13 @@ function eksporterROSPDF(
     alternateRowStyles: { fillColor: MIST_RGB },
     columnStyles: {
       0:  { halign: "center", cellWidth: 8  },
-      1:  { cellWidth: 27 },
-      2:  { cellWidth: 27 },
+      1:  { cellWidth: 40 },
+      2:  { cellWidth: 40 },
       3:  { halign: "center", cellWidth: 7  },
       4:  { halign: "center", cellWidth: 7  },
       5:  { halign: "center", cellWidth: 11 },
-      6:  { cellWidth: 45 },
-      7:  { cellWidth: 20 },
+      6:  { cellWidth: 66 },
+      7:  { cellWidth: 26 },
       8:  { halign: "center", cellWidth: 16 },
       9:  { halign: "center", cellWidth: 16 },
       10: { halign: "center", cellWidth: 7  },
@@ -319,46 +320,36 @@ export default function ROSAnalyse() {
   );
 
   /* ── Nøkkeltall + fordeling (over tabellen) ── */
+  const totalRisiko = pieData.reduce((sum, d) => sum + d.value, 0);
   const nøkkeltall = (
-    <section aria-label="Nøkkeltall" className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_15rem] gap-3 items-stretch">
-      <StatGrid className="sm:grid-cols-3 xl:grid-cols-5">
-        <Stat label="Totalt fareforhold"  value={rader.length} icon="list" />
-        <Stat label="HØY risiko (R ≥ 15)" value={høyRisiko}    tone="danger" />
-        <Stat label="MIDDELS risiko"      value={middelRisiko} tone="warn" />
-        <Stat label="LAV risiko (R ≤ 7)"  value={lavRisiko}    tone="ok" />
-        <Stat label="Tiltak gjennomført"  value={gjennomført}  icon="task_alt" />
-      </StatGrid>
-
-      {/* Donut chart */}
-      {pieData.length > 0 && (
-        <Card className="px-4 py-3">
-          <SectionLabel>Fordeling</SectionLabel>
-          <div className="flex items-center gap-3 lg:block">
-            <div className="w-[120px] shrink-0 lg:w-full" role="img"
+    <section aria-label="Nøkkeltall" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+      <Stat label="Totalt fareforhold"  value={rader.length} icon="list" />
+      <Stat label="HØY risiko (R ≥ 15)" value={høyRisiko}    tone="danger" />
+      <Stat label="MIDDELS risiko"      value={middelRisiko} tone="warn" />
+      <Stat label="LAV risiko (R ≤ 7)"  value={lavRisiko}    tone="ok" />
+      <Stat label="Tiltak gjennomført"  value={gjennomført}  icon="task_alt" />
+      <Card className="px-4 py-3 col-span-2 sm:col-span-1">
+        <SectionLabel>Fordeling før tiltak</SectionLabel>
+        {totalRisiko > 0 ? (
+          <>
+            <div className="mt-2 flex h-2.5 overflow-hidden rounded-sm bg-mist" role="img"
               aria-label={`Fordeling: ${pieData.map(d => `${d.name} ${d.value}`).join(", ")}`}>
-              <ResponsiveContainer width="100%" height={120}>
-                <PieChart>
-                  <Pie data={pieData} dataKey="value" cx="50%" cy="50%"
-                    innerRadius={30} outerRadius={52} paddingAngle={2} isAnimationActive={false}>
-                    {pieData.map(d => <Cell key={d.name} fill={RISIKO_HEX[d.name]} />)}
-                  </Pie>
-                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  <ChartTooltip formatter={(v: any) => [v, ""]} />
-                </PieChart>
-              </ResponsiveContainer>
+              {pieData.map(d => <span key={d.name} style={{ width: `${(d.value / totalRisiko) * 100}%`, background: RISIKO_HEX[d.name] }} />)}
             </div>
-            <ul className="flex flex-1 flex-col gap-1 mt-1">
+            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5">
               {pieData.map(d => (
-                <li key={d.name} className="flex items-center gap-1.5 text-[0.75rem]">
+                <li key={d.name} className="flex items-center gap-1 text-[0.6875rem]">
                   <span aria-hidden className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: RISIKO_HEX[d.name] }} />
                   <span className="text-steel">{d.name}</span>
-                  <span className={`num ml-auto font-semibold ${RISIKO_TEKST[d.name]}`}>{d.value}</span>
+                  <span className={`num font-semibold ${RISIKO_TEKST[d.name]}`}>{d.value}</span>
                 </li>
               ))}
             </ul>
-          </div>
-        </Card>
-      )}
+          </>
+        ) : (
+          <p className="mt-2 text-[0.75rem] text-steel">Ingen vurderte rader.</p>
+        )}
+      </Card>
     </section>
   );
 
@@ -431,7 +422,7 @@ export default function ROSAnalyse() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="bn-table min-w-[1200px]">
+            <table className="bn-table min-w-[1400px]">
               <thead>
                 <tr>
                   <th rowSpan={2} className="w-[13%] align-middle">Aktivitet</th>

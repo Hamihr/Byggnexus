@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, signInWithPopup, signOut, User } from "firebase/auth";
-import { auth, googleProvider } from "@/lib/firebase";
+import { onAuthStateChanged, signOut, User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { loggInnMedGoogle } from "@/lib/innlogging";
+import toast from "react-hot-toast";
 
-function GoogleIkon() {
+export function GoogleIkon() {
   return (
     <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true">
       <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
@@ -29,16 +31,8 @@ export default function LoginButton({ full = false }: { full?: boolean }) {
   }, []);
 
   async function handleSignIn() {
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
-      // Ignorer stille hvis brukeren lukker popup-vinduet
-      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
-      console.error("[ByggNexus Auth] Innloggingsfeil:", err);
-      console.error("[ByggNexus Auth] Feilkode:", code);
-      console.error("[ByggNexus Auth] Melding:", (err as Error)?.message);
-    }
+    const feil = await loggInnMedGoogle();
+    if (feil) toast.error(feil);
   }
 
   async function handleSignOut() {

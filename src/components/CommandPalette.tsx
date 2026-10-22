@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { KALKULATORER, kategoriNavn, sokKalkulatorer, type Kalkulator } from "@/lib/kalkulatorer";
 import { APNE_SOK, useSistBrukt } from "@/lib/sistBrukt";
+import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "@/components/ui/Icon";
 
 /** Søkepalett (Ctrl/⌘ + K) over de faktiske kalkulatorene. */
@@ -141,7 +142,7 @@ export default function CommandPalette() {
                       className={`mx-1.5 flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer ${aktiv ? "bg-navy-100" : ""}`}
                     >
                       <span className={`grid place-items-center w-8 h-8 rounded-md shrink-0 ${aktiv ? "bg-navy text-white" : "bg-mist text-steel-700 border border-line"}`}>
-                        <Icon name={k.ikon} size={17} />
+                        <KalkulatorIkon href={k.href} size={17} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[0.875rem] font-semibold text-navy truncate">{k.navn}</span>

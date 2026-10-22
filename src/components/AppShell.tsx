@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import TopNav from "./TopNav";
 import SiteFooter from "./SiteFooter";
 import CommandPalette from "./CommandPalette";
+import Snarveier from "./Snarveier";
 import { registrerBesok } from "@/lib/sistBrukt";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -27,6 +28,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       <SiteFooter />
       <CommandPalette />
+      <Snarveier />
     </div>
   );
 }

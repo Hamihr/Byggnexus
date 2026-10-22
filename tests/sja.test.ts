@@ -84,10 +84,10 @@ test("oppsummering for malene (regnet for hånd)", () => {
     { antall: 2, hoyInitial: 0, maksRest: 25, alarp: 2 });
 });
 
-test("standardHeader: dato i ISO-format (UTC) og fast ansvarlig", () => {
+test("standardHeader: dato i ISO-format (UTC) og tom ansvarlig", () => {
   const h = standardHeader();
   assert.match(h.dato, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(h.ansvarlig, "Hamim Ihrari");
+  assert.equal(h.ansvarlig, "");
   assert.equal(h.prosjekt, "");
   assert.equal(h.sted, "");
   assert.equal(h.leder, "");

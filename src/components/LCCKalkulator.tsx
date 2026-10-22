@@ -1,7 +1,8 @@
 "use client";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { BlockMath } from "react-katex";
-import { generateStandardPDF } from "@/lib/pdfUtils";
+import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
+import Vannfall from "@/components/ui/Vannfall";
 import EngineeringLayout, {
   GuideSection,
   GuideFormula,
@@ -42,7 +43,7 @@ function BeregningSteg({ steg, formel, resultat, notat }: {
     <div className="rounded-lg border border-line bg-mist px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-steel">{steg}</p>
-        <p className="num font-semibold text-[0.875rem] text-orange-ink text-right">{resultat}</p>
+        <p className="num font-semibold text-[0.875rem] text-navy text-right">{resultat}</p>
       </div>
       <div className="text-[0.8rem] text-navy overflow-x-auto">
         <BlockMath math={formel} />
@@ -105,56 +106,74 @@ export default function LCCKalkulator() {
     if (!res) return;
     const { I, B, r, p, n, V, RV } = lesInndataPDF(inp);
 
-    generateStandardPDF({
-      title: "LCC-Analyse",
-      standard: "NS-EN 15459 · Finansdepartementet",
-      prosjekt: prosjektnavn || undefined,
-      ansvarlig: ansvarlig || undefined,
-      orientation: "portrait",
-      keyResults: [
-        { label: "Netto nåverdi (NNV)", value: fmtKr(res.NNV) },
-        { label: "NV besparelser",       value: fmtKr(res.NV_B) },
-        ...(res.tilbakebetalingstid !== null
-          ? [{ label: "Tilbakebetaling (nom.)", value: fmt(res.tilbakebetalingstid, 1) + " år" }]
-          : []),
+    lagRapport({
+      tittel: "LCC-kalkulator",
+      undertittel: "Lønnsomhetsvurdering av et energitiltak med nåverdimetoden.",
+      standard: "Nåverdimetoden · NS-EN 15459",
+      prosjekt: prosjektnavn,
+      ansvarlig,
+      hovedresultat: { label: "Netto nåverdi (NNV)", verdi: fmt(res.NNV, 0), enhet: "kr" },
+      nokkeltall: [
+        { label: "NV besparelser", verdi: fmt(res.NV_B, 0), enhet: "kr" },
+        { label: "Effektiv rente", verdi: fmt(res.rEff * 100, 2), enhet: "%" },
+        ...(res.tilbakebetalingstid !== null ? [{ label: "Tilbakebetaling (nominell)", verdi: fmt(res.tilbakebetalingstid, 1), enhet: "år" }] : []),
       ],
-      tables: [
+      merknader: [
+        res.NNV >= 0
+          ? "NNV ≥ 0: tiltaket er lønnsomt med de angitte forutsetningene."
+          : "NNV < 0: tiltaket er ikke lønnsomt med de angitte forutsetningene.",
+      ],
+      seksjoner: [
         {
-          title: "Inndata",
-          columns: ["Parameter", "Verdi"],
-          rows: [
+          type: "tabell",
+          tittel: "Inndata",
+          kolonner: ["Parameter", "Verdi"],
+          hoyrejuster: [1],
+          rader: [
             ["Investeringskostnad (I)", fmtKr(I)],
             ["Årlig besparelse (B)", fmtKr(B) + "/år"],
             ["Kalkulasjonsrente (r)", fmt(r, 2) + " %"],
             ["Energiprisvekst (p)", fmt(p, 2) + " %"],
             ["Analyseperiode (n)", fmt(n, 0) + " år"],
-            ["Vedlikehold/år (V)", fmtKr(V) + "/år"],
+            ["Vedlikehold per år (V)", fmtKr(V) + "/år"],
             ["Restverdi (RV)", fmtKr(RV)],
           ],
-          columnStyles: {
-            0: { halign: "left" as const },
-            1: { halign: "right" as const },
-          },
         },
         {
-          title: "Beregningsresultater",
-          columns: ["Størrelse", "Formel", "Verdi"],
-          rows: [
-            ["Effektiv rente r_eff", `r - p = ${fmt(r,2)}% - ${fmt(p,2)}%`, fmt(res.rEff * 100, 2) + " %"],
-            ["Annuitetsfaktor (AF)", `((1+r_eff)^n - 1) / (r_eff × (1+r_eff)^n)`, fmt(res.AF, 3)],
-            ["NV besparelser (NV_B)", `B × AF = ${fmtKr(B)} × ${fmt(res.AF,3)}`, fmtKr(res.NV_B)],
-            ...(V > 0 ? [["NV vedlikehold (NV_V)", `V × AF = ${fmtKr(V)} × ${fmt(res.AF,3)}`, fmtKr(res.NV_V)]] : []),
-            ...(RV > 0 ? [["NV restverdi (NV_RV)", `RV / (1+r_eff)^n`, fmtKr(res.NV_RV)]] : []),
-            ["Netto nåverdi (NNV)", `NV_B - I${V > 0 ? " - NV_V" : ""}${RV > 0 ? " + NV_RV" : ""}`, fmtKr(res.NNV)],
-          ] as [string, string, string][],
-          columnStyles: {
-            0: { halign: "left" as const },
-            1: { halign: "left" as const },
-            2: { halign: "right" as const },
-          },
+          type: "tabell",
+          tittel: "Nåverdiregnskap",
+          kolonner: ["Størrelse", "Uttrykk", "Verdi"],
+          hoyrejuster: [2],
+          rader: [
+            ["Effektiv rente r_eff", `r − p = ${fmt(r, 2)} % − ${fmt(p, 2)} %`, fmt(res.rEff * 100, 2) + " %"],
+            ["Annuitetsfaktor AF", "((1 + r_eff)ⁿ − 1) / (r_eff · (1 + r_eff)ⁿ)", fmt(res.AF, 3)],
+            ["NV besparelser NV_B", `B · AF = ${fmtKr(B)} · ${fmt(res.AF, 3)}`, fmtKr(res.NV_B)],
+            ["Investering I", "", "− " + fmtKr(I)],
+            ...(V > 0 ? [["NV vedlikehold NV_V", `V · AF = ${fmtKr(V)} · ${fmt(res.AF, 3)}`, "− " + fmtKr(res.NV_V)]] : []),
+            ...(RV > 0 ? [["NV restverdi NV_RV", "RV / (1 + r_eff)ⁿ", fmtKr(res.NV_RV)]] : []),
+            ["Netto nåverdi NNV", `NV_B − I${V > 0 ? " − NV_V" : ""}${RV > 0 ? " + NV_RV" : ""}`, fmtKr(res.NNV)],
+          ],
+          uthev: [4 + (V > 0 ? 1 : 0) + (RV > 0 ? 1 : 0)],
         },
       ],
-    });
+      metode: [
+        "Effektiv kalkulasjonsrente r_eff = r − p (energiprisvekst trekkes fra kalkulasjonsrenten).",
+        "Jevne årlige beløp neddiskonteres med annuitetsfaktoren AF; restverdien neddiskonteres med (1 + r_eff)ⁿ.",
+        "Lønnsomhetskriterium: NNV = NV_B − I − NV_V + NV_RV ≥ 0.",
+      ],
+      forutsetninger: [
+        "Besparelse og vedlikehold antas like store hvert år i hele analyseperioden (i dagens kroneverdi).",
+        "Nominell tilbakebetalingstid er I / B uten diskontering.",
+      ],
+      begrensninger: [
+        "Skatt, finansiering, reinvesteringer og variasjon i energipris fra år til år er ikke medregnet.",
+      ],
+      referanser: [
+        "NS-EN 15459-1 Bygningers energiytelse — Økonomisk evalueringsmetode for energisystemer i bygninger.",
+        "Finansdepartementet: Rundskriv R-109 om prinsipper og krav ved samfunnsøkonomiske analyser (kalkulasjonsrente).",
+      ],
+      filnavn: rapportFilnavn(prosjektnavn, "LCC"),
+    }).catch((err) => console.error("[ByggNexus] PDF-feil:", err));
   }
 
   const guide = (
@@ -219,8 +238,7 @@ export default function LCCKalkulator() {
           <ResultValue
             label="Netto nåverdi (NNV)"
             value={fmtKr(res.NNV)}
-            tone={lonnsom ? "ok" : "danger"}
-            size="md"
+            tone="default"
           />
           <div className="mt-3">
             <Badge tone={lonnsom ? "ok" : "danger"} icon={lonnsom ? "check_circle" : "cancel"}>
@@ -232,7 +250,19 @@ export default function LCCKalkulator() {
                 : "Tiltaket er ikke lønnsomt med disse forutsetningene."}
             </p>
           </div>
-          <ResultList className="mt-3">
+          <div className="mt-5">
+            <Vannfall
+              tittel="Nåverdiregnskap"
+              steg={[
+                { navn: "NV besparelser", verdi: res.NV_B, visning: fmtKr(res.NV_B) },
+                { navn: "Investering", verdi: -(parseFloat(inp.investering) || 0), visning: "− " + fmtKr(parseFloat(inp.investering) || 0) },
+                ...(res.NV_V > 0 ? [{ navn: "NV vedlikehold", verdi: -res.NV_V, visning: "− " + fmtKr(res.NV_V) }] : []),
+                ...(res.NV_RV > 0 ? [{ navn: "NV restverdi", verdi: res.NV_RV, visning: fmtKr(res.NV_RV) }] : []),
+              ]}
+              resultat={{ navn: "NNV", verdi: res.NNV, visning: fmtKr(res.NNV) }}
+            />
+          </div>
+          <ResultList className="mt-4">
             <ResultRow label="Effektiv rente" value={fmt(res.rEff * 100, 2) + " %"} />
             <ResultRow label="Annuitetsfaktor" value={fmt(res.AF, 3)} />
             <ResultRow label="NV besparelser" value={fmtKr(res.NV_B)} />
@@ -255,7 +285,7 @@ export default function LCCKalkulator() {
 
   return (
     <EngineeringLayout
-      title="LCC-Kalkulator"
+      title="LCC-kalkulator"
       subtitle="Lønnsomhetsvurdering av energitiltak med nåverdimetoden"
       standard="NS-EN 15459 · Finansdepartementet"
       category="ENØK & Bygningsfysikk"
@@ -263,6 +293,12 @@ export default function LCCKalkulator() {
       guide={guide}
       result={result}
       actions={actions}
+      mobilSammendrag={res ? (
+        <>
+          <span className="text-[0.75rem] text-steel-700 whitespace-nowrap">NNV</span>
+          <span className="num text-[1.125rem] font-semibold">{fmtKr(res.NNV)}</span>
+        </>
+      ) : undefined}
     >
       {/* ── Prosjekt ── */}
       <Panel

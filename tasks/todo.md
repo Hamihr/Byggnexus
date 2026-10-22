@@ -11,7 +11,7 @@
 ## Review
 - `npm run build` OK, 24 ruter. Alle 23 interne lenker gir 200. Gamle URL-er → 308 til /kalkulatorer.
 - 0 konsollfeil på 18 kalkulatorsider + forside + dashboard. PERT: a=4, m=6, b=14 → tₑ = 7,00 ✔.
-- ESLint: 31 gjenstående funn er eksisterende (setState i effect, <img>); ingen nye.
+- ESLint: 31 gjenstående funn er eksisterende (setState i effect, <img>); ingen nye. (Ryddet 2026-10-22, se «Opprydding» nederst.)
 - Ikke committet/deployet.
 
 # Fase 1b – Fjern 4 kalkulatorer (2026-10-22)
@@ -60,3 +60,56 @@
   skjulte innhold til JS lastet (nå CSS), doble sidetitler, NS 5814→5815 for Risikovurdering,
   dashbord viste lagrede U-verdier alltid som «ikke TEK17», feil «fordrøyningsvolum»-påstand i registeret.
 - Eksisterende feil i beregninger funnet av arbeiderne — IKKE rettet (krever brukers beslutning), se sluttrapport.
+
+# Opprydding – ESLint og README (2026-10-22)
+- [x] ESLint 7 → 0 funn
+  - useRecentTools, SavedProjects: fjernet setState i effect (avledet verdi / satt i auth-callback)
+  - Overvann, SHA-plan: gjenoppretting fra sessionStorage beholdt i effect (unngår hydreringsfeil), regel slått av med begrunnelse
+  - Logo: `<img>` → `next/image`
+  - layout: Material Symbols-ikonfont beholdt med display=block (hindrer at ikonnavn vises som tekst), regel slått av med begrunnelse
+- [x] README skrevet om fra Next.js-mal til prosjektbeskrivelse
+
+# Fase 3 – Premium-redesign (2026-10-22)
+
+## Beslutninger (intervju)
+- 3D-hero: ny prosedyremodell i three.js (arkitektonisk snitt: vegglag, dekker, vindu, tak, målelinjer). SVG-reserve beholdes.
+- TEK17: nøytral sammenligning («Under/over grenseverdi»), merknad om at det er veiledende — ikke dokumentert oppfyllelse.
+- Ikoner: alt til Lucide, fjern Material Symbols-fonten.
+- Formspråk: skarpere (4–6 px), linjer i stedet for skygger, færre kort-i-kort.
+- Resultat: lyst panel, stort navy tall i mono, oransje aksentstrek.
+- PDF: felles rapportmal + nye eksporter for LCC, Overvann, TG, Trippelanslag avansert.
+- Målgruppe: fagfolk → kompakte skjema, hjelp i tooltip, avansert sammenleggbart.
+- U-verdi: 3D-snitt av veggen (desktop) + 2D-snitt med skravur (reserve og PDF). Synkron markering + R-andel.
+- Kun lyst tema. 5 kategorier beholdes. Dashbord: løft «Fortsett der du slapp».
+- Tekst: fjern påstander verktøyene ikke dekker (statikk, «fjerne menneskelige feil»).
+- Forside-animasjon: innhold alltid synlig, kun diskret bevegelse.
+- Levering: stopp for godkjenning etter U-verdi. Samme gren, PR etter godkjenning.
+
+## Steg
+- [x] 2. Designtokens + komponenter (Icon→Lucide, Card/Panel/Result/Field/Stat, tooltip)
+- [x] 3. Forside (3D-modell, animasjon, tekst)
+- [x] 4. U-verdi som referanse (resultat, 3D/2D-snitt, kompakt skjema, TEK17-språk, felles PDF-mal)
+- [x] 4b. easyui.site-komponenter tilpasset: megameny (morphing-mekanikk), innloggingskort (kun Google), skrivemaskin (CSS)
+- [x] ⏸ Godkjenning fra bruker
+- [x] 5. Resten av kalkulatorene
+- [x] 6. Oversikt, dashbord, PDF for alle (TG var eneste uten eksport — har nå to)
+- [x] 7. QA
+
+## Funn i beregningslogikk (ikke endret — krever faglig avklaring)
+- Varmetap (`src/lib/beregninger/varmetap.ts`): `q_limit = bra <= 250 ? 95 : 95 + 1400/bra`. TEK17 § 14-2 energiramme for småhus er etter vår forståelse 100 + 1600/m² oppvarmet BRA. Vises nå som «grenseverdi i verktøyet», ikke som TEK17-oppfyllelse.
+- Varmetap: `TEK17_U.vindu = 0.80` (tiltaksmodellen); minstekravet i § 14-3 er 1,2 W/m²K.
+
+## Review (fase 3)
+- 18 ruter × desktop/mobil: 0 konsollfeil, én H1 per side, ingen vannrett rulling, 0 døde lenker.
+- 3D-reserve verifisert: redusert bevegelse, uten WebGL og mobil → stillbilde (forside) / 2D-snitt (U-verdi).
+- PDF testet: U-verdi, Varmetap, LCC, Overvann, PERT standard/avansert, Koordinat (areal), TG (2), ROS, SJA, SHA, Bow tie, WBS.
+- Beregningslogikk uendret (eneste endring i src/lib/beregninger: faste id-er for Bow tie-standardnoder). 148/148 tester.
+- Fikset underveis: hydreringsfeil i Bow tie, skjulte piler i sløyfediagram, ikoner som brøt linjer, λ/Δ/≤ i PDF, PDF-størrelser.
+- Åpne punkter: SJA «Ansvarlig» er nå tomt som standard (bestemt av eier); Varmetap-grenser (se funn over); Om-siden: «pedagogisk verktøy» er fjernet (bestemt av eier). Varmetap-grensen beholdes som den er (bestemt av eier).
+
+# Bygg uten Firebase-nøkler (2026-10-22)
+- Problem: alle Vercel-forhåndsvisninger feilet med `auth/invalid-api-key` under prerender, fordi `NEXT_PUBLIC_FIREBASE_*` ikke er satt for Preview-miljøet.
+- Løsning: `src/lib/firebase.ts` bruker en plassholder-nøkkel når nøkkelen mangler og eksporterer `firebaseKonfigurert`. `loggInnMedGoogle()` gir da en norsk melding i stedet for å prøve å logge inn. U-verdi bruker nå samme innloggingsfunksjon.
+- Med nøkler (produksjon) er oppførselen uendret.
+- Verifisert: `next build` uten nøkler → 24/24 sider; 18 ruter × PC/mobil uten feil; innloggingsmeldingen vises. tsc, eslint og 148/148 tester grønne.
+- Fortsatt anbefalt: huk av «Preview» for Firebase-variablene i Vercel (begge prosjekter), så innlogging også virker i forhåndsvisninger.

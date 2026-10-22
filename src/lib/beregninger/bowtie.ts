@@ -19,16 +19,17 @@ export interface BowTieState {
 export function lagId() {
   return Math.random().toString(36).slice(2, 9);
 }
-export function lagNode(tekst = ""): BTNode {
-  return { id: lagId(), tekst };
+export function lagNode(tekst = "", id: string = lagId()): BTNode {
+  return { id, tekst };
 }
 
+// Faste id-er for standardinnholdet: server og nettleser må rendre samme HTML (ellers hydreringsfeil)
 export const STANDARD_STATE: BowTieState = {
   topphendelse: "Kran mister last",
-  trusler: [lagNode("Defekt løfteutstyr"), lagNode("Sterk vind")],
-  forebyggende: [lagNode("Sertifisering og sjekkliste"), lagNode("Vindmåler med stopp-grense")],
-  reaktive: [lagNode("Avsperret løftesone"), lagNode("Bruk av hjelm og verneutstyr")],
-  konsekvenser: [lagNode("Alvorlig personskade"), lagNode("Materiell skade")],
+  trusler: [lagNode("Defekt løfteutstyr", "std-t1"), lagNode("Sterk vind", "std-t2")],
+  forebyggende: [lagNode("Sertifisering og sjekkliste", "std-f1"), lagNode("Vindmåler med stopp-grense", "std-f2")],
+  reaktive: [lagNode("Avsperret løftesone", "std-r1"), lagNode("Bruk av hjelm og verneutstyr", "std-r2")],
+  konsekvenser: [lagNode("Alvorlig personskade", "std-k1"), lagNode("Materiell skade", "std-k2")],
 };
 
 /** Kubisk bezier-path */

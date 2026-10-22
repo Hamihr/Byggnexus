@@ -43,7 +43,7 @@ export default function KalkulatorHub() {
         description={`${KALKULATORER.length} kalkulatorer for bygg og anlegg, gruppert etter fagområde. Søk på navn, standard eller emne.`}
       />
 
-      <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-6">
           <div className="relative w-full md:max-w-sm">
             <Icon name="search" size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel pointer-events-none" />
@@ -61,14 +61,22 @@ export default function KalkulatorHub() {
             value={filter}
             onChange={setFilter}
             size="sm"
-            options={[{ value: "alle", label: "Alle" }, ...KATEGORIER.map((k) => ({ value: k.id, label: k.navn }))]}
+            options={[
+              { value: "alle", label: <>Alle <span className="num text-steel">{KALKULATORER.length}</span></> },
+              ...KATEGORIER.map((k) => ({
+                value: k.id,
+                label: <>{k.navn} <span className="num text-steel">{KALKULATORER.filter((x) => x.kategori === k.id).length}</span></>,
+              })),
+            ]}
           />
         </div>
 
-        <p className="sr-only" aria-live="polite">{treff.length} kalkulatorer vises</p>
+        <p className={søk.trim() || filter !== "alle" ? "mb-4 text-[0.8125rem] text-steel-700" : "sr-only"} aria-live="polite">
+          {treff.length} {treff.length === 1 ? "kalkulator" : "kalkulatorer"} vises
+        </p>
 
         {treff.length === 0 ? (
-          <div className="bg-paper border border-line rounded-xl">
+          <div className="bg-paper border border-line rounded-lg">
             <EmptyState
               title={`Ingen kalkulatorer passer «${søk}»`}
               action={<Button variant="secondary" icon="close" onClick={() => { setSøk(""); setFilter("alle"); }}>Nullstill søk og filter</Button>}
@@ -89,14 +97,14 @@ export default function KalkulatorHub() {
                     <p className="text-[0.8125rem] text-steel mt-0.5">{kat.beskrivelse}</p>
                   </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   {KALKULATORER.filter((k) => k.kategori === kat.id).map((k) => <KalkulatorKort key={k.href} k={k} />)}
                 </div>
               </section>
             ))}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             <AnimatePresence mode="popLayout">
               {treff.map((k) => <KalkulatorKort key={k.href} k={k} visKategori />)}
             </AnimatePresence>
@@ -104,7 +112,7 @@ export default function KalkulatorHub() {
         )}
 
         <Alert tone="info" className="mt-10">
-          Beregningene bygger på norske standarder og er ment som støtteverktøy. Kritiske beregninger skal kontrolleres av ansvarlig prosjekterende.
+          Verktøyene har referanse til norske standarder og er ment som støtteverktøy. Beregninger i reelle prosjekter skal kontrolleres av ansvarlig prosjekterende.
         </Alert>
       </div>
     </div>

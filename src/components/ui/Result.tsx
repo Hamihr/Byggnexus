@@ -24,11 +24,11 @@ export function ResultPanel({
   return (
     <section
       aria-label={typeof title === "string" ? title : "Resultat"}
-      className={`bg-paper border border-line rounded-xl shadow-card overflow-hidden min-w-0 ${className}`}
+      className={`relative bg-paper border border-line rounded-lg overflow-hidden min-w-0 ${className}`}
     >
-      <header className="flex items-center gap-2 px-4 sm:px-5 h-11 bg-navy text-white">
-        <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden />
-        <h2 className="text-[0.8125rem] font-semibold tracking-wide text-white uppercase">{title}</h2>
+      <span className="absolute inset-x-0 top-0 h-[3px] bg-orange" aria-hidden />
+      <header className="flex items-center gap-2 px-4 sm:px-5 pt-4 pb-1">
+        <h2 className="text-[0.6875rem] font-semibold tracking-[0.1em] text-steel-700 uppercase font-sans">{title}</h2>
         {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
       </header>
       <div className="p-4 sm:p-5" aria-live="polite">
@@ -47,7 +47,7 @@ type Tone = "default" | "primary" | "ok" | "warn" | "danger";
 
 const VALUE_TONE: Record<Tone, string> = {
   default: "text-navy",
-  primary: "text-orange-ink",
+  primary: "text-navy",
   ok: "text-ok",
   warn: "text-warn",
   danger: "text-danger",
@@ -74,20 +74,20 @@ export function ResultValue({
 }) {
   return (
     <div className="min-w-0">
-      <p className="text-[0.75rem] font-medium text-steel mb-1">{label}</p>
-      <div className="flex items-baseline gap-1.5 min-w-0">
+      <p className="text-[0.75rem] font-medium text-steel-700 mb-1.5">{label}</p>
+      <div className={`flex items-baseline gap-2 min-w-0 ${size === "lg" ? "border-l-[3px] border-orange pl-3" : ""}`}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={String(value)}
             initial={{ opacity: 0.35 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.18 }}
-            className={`num font-semibold leading-none break-all ${size === "lg" ? "text-[2rem]" : "text-[1.375rem]"} ${VALUE_TONE[tone]}`}
+            className={`num font-semibold leading-none tracking-[-0.03em] break-all ${size === "lg" ? "text-[2.5rem]" : "text-[1.375rem]"} ${VALUE_TONE[tone]}`}
           >
             {value}
           </motion.span>
         </AnimatePresence>
-        {unit && <span className="num text-[0.875rem] text-steel">{unit}</span>}
+        {unit && <span className="num text-[0.9375rem] text-steel-700">{unit}</span>}
       </div>
       {sub && <p className="mt-1.5 text-[0.75rem] text-steel leading-snug">{sub}</p>}
     </div>
@@ -149,7 +149,7 @@ export function Stat({
     danger: "before:bg-danger",
   };
   return (
-    <div className={`relative bg-paper border border-line rounded-lg px-4 py-3 shadow-card overflow-hidden before:absolute before:left-0 before:top-0 before:bottom-0 before:w-[3px] ${accent[tone]}`}>
+    <div className={`relative bg-paper border border-line rounded-md px-4 py-3 overflow-hidden before:absolute before:left-0 before:top-0 before:bottom-0 before:w-[3px] ${accent[tone]}`}>
       <p className="flex items-center gap-1.5 text-[0.75rem] font-medium text-steel">
         {icon && <Icon name={icon} size={14} />}
         {label}

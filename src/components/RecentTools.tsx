@@ -6,6 +6,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useRecentTools } from "@/hooks/useRecentTools";
 import { Panel } from "@/components/ui/Card";
+import { finnKalkulator } from "@/lib/kalkulatorer";
+import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "@/components/ui/Icon";
 
 function timeAgo(ms: number): string {
@@ -33,13 +35,13 @@ export default function RecentTools() {
   if (!userId || tools.length === 0) return null;
 
   return (
-    <Panel title="Fortsett der du slapp" description="Synkronisert med kontoen din" icon="history" bodyClassName="p-2">
+    <Panel title="Sist brukt på tvers av enheter" description="Synkronisert med kontoen din" icon="cloud" bodyClassName="p-2">
       <ul>
         {tools.map((tool) => (
           <li key={tool.href}>
             <Link href={tool.href} className="group flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-mist">
-              <Icon name={tool.icon} size={18} className="text-navy" />
-              <span className="flex-1 min-w-0 text-[0.875rem] font-medium text-navy truncate">{tool.label}</span>
+              <KalkulatorIkon href={tool.href} size={18} className="text-navy" />
+              <span className="flex-1 min-w-0 text-[0.875rem] font-medium text-navy truncate">{finnKalkulator(tool.href)?.navn ?? tool.label}</span>
               <span className="text-[0.75rem] text-steel whitespace-nowrap">{timeAgo(tool.visitedAt)}</span>
               <Icon name="arrow_forward" size={16} className="text-line-strong group-hover:text-navy transition-colors" />
             </Link>

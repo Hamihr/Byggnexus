@@ -1,4 +1,5 @@
 "use client";
+import Icon from "./Icon";
 import { motion } from "framer-motion";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
@@ -64,9 +65,7 @@ export default function Segmented<T extends string>({
               />
             )}
             {o.icon && (
-              <span className="material-symbols-outlined relative" style={{ fontSize: 16 }} aria-hidden>
-                {o.icon}
-              </span>
+              <Icon name={o.icon} size={16} className="relative" />
             )}
             <span className="relative">{o.label}</span>
           </button>

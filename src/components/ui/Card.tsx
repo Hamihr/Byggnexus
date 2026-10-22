@@ -4,7 +4,7 @@ import Icon from "./Icon";
 /** Hvit flate med diskret ramme. */
 export function Card({ className = "", children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`bg-paper border border-line rounded-xl shadow-card ${className}`} {...rest}>
+    <div className={`bg-paper border border-line rounded-lg ${className}`} {...rest}>
       {children}
     </div>
   );
@@ -34,13 +34,11 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={`bg-paper border border-line rounded-xl shadow-card min-w-0 ${className}`}>
+    <section id={id} className={`bg-paper border border-line rounded-lg min-w-0 ${className}`}>
       {(title || actions) && (
-        <header className="flex items-start gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-line">
+        <header className="flex items-start gap-2.5 px-4 sm:px-5 pt-4 pb-3 border-b border-line">
           {icon && (
-            <span className="mt-0.5 grid place-items-center w-7 h-7 rounded-md bg-navy-100 text-navy">
-              <Icon name={icon} size={16} />
-            </span>
+            <Icon name={icon} size={18} className="mt-0.5 text-steel-700" />
           )}
           <div className="min-w-0 flex-1">
             {title && <h2 className="text-[0.9375rem] font-bold leading-snug">{title}</h2>}
