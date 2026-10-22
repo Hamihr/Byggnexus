@@ -27,11 +27,19 @@ export const normU = (v: number, u: Unit) => {
   return ((v % f) + f) % f;
 };
 export const pN = (s: string): number | null => {
-  const n = parseFloat(s);
+  // Norsk desimalkomma godtas («12,5» → 12.5); før ble alt etter kommaet stille kuttet bort
+  const n = parseFloat(s.replace(",", "."));
   return isNaN(n) || !isFinite(n) ? null : n;
 };
-export const f4 = (v: number) => v.toFixed(4);
-export const f3 = (v: number) => v.toFixed(3);
+// Flyttallsrester under visningspresisjonen skal ikke gi «-0.000»
+const utenMinusNull = (s: string) => (/^-0\.0+$/.test(s) ? s.slice(1) : s);
+export const f4 = (v: number) => utenMinusNull(v.toFixed(4));
+export const f3 = (v: number) => utenMinusNull(v.toFixed(3));
+/** Retningsvinkel med 4 desimaler; en verdi som runder til full sirkel (400 gon / 360° / 2π) vises som 0. */
+export const fVinkel = (v: number, u: Unit) => {
+  const full = u === "gon" ? 400 : u === "deg" ? 360 : TWOPI;
+  return Math.abs(parseFloat(v.toFixed(4)) - parseFloat(full.toFixed(4))) < 1e-9 ? (0).toFixed(4) : f4(v);
+};
 export const ul = (u: Unit) => u === "gon" ? "gon" : u === "deg" ? "°" : "rad";
 
 export interface Derived { rv: string; lh: string; xb: string; yb: string; dx: string; dy: string; }
@@ -51,14 +59,14 @@ export function deriveRow(row: Row, XA: number, YA: number, u: Unit): Partial<De
     const dx = xb - XA, dy = yb - YA;
     const lh = Math.sqrt(dx * dx + dy * dy);
     const rv = normU(fromRad(normRad(Math.atan2(dy, dx)), u), u);
-    return { dx: f3(dx), dy: f3(dy), lh: f3(lh), rv: f4(rv) };
+    return { dx: f3(dx), dy: f3(dy), lh: f3(lh), rv: fVinkel(rv, u) };
   }
   if (row.lastSource === "dx_dy") {
     const dx = pN(row.dx), dy = pN(row.dy);
     if (dx === null || dy === null) return {};
     const lh = Math.sqrt(dx * dx + dy * dy);
     const rv = normU(fromRad(normRad(Math.atan2(dy, dx)), u), u);
-    return { lh: f3(lh), rv: f4(rv), xb: f3(XA + dx), yb: f3(YA + dy) };
+    return { lh: f3(lh), rv: fVinkel(rv, u), xb: f3(XA + dx), yb: f3(YA + dy) };
   }
   return {};
 }

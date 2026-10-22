@@ -169,13 +169,16 @@ test("risikoScore: R = S × Kmax, 0 når S eller K mangler", () => {
   assert.equal(risikoScore(H({ sannsynlighet: 3 })), 0);
 });
 
-test("fase2Utregning: R og KaTeX-tekst; farge/etikett bruker S + K (eksisterende oppførsel)", () => {
+test("fase2Utregning: R og KaTeX-tekst; farge/etikett klassifiseres på R", () => {
   const u = fase2Utregning(a, KT);
   assert.equal(u.kMaxVal, 5);
   assert.equal(u.r, 20);
-  assert.equal(u.sum, 9);                    // 4 + 5
-  assert.equal(u.label, "Moderat");          // klassifisert på sum 9, ikke R 20
-  assert.equal(u.color, "#FFC000");
+  assert.equal(u.label, "Høy risiko");       // R = 20 ≥ 15
+  assert.equal(u.color, "#FF0000");
+  const m = fase2Utregning(H({ sannsynlighet: 3, kVerdier: { P: 3 } }), KT);
+  assert.equal(m.r, 9); assert.equal(m.label, "Moderat"); assert.equal(m.color, "#FFC000");
+  const l = fase2Utregning(H({ sannsynlighet: 1, kVerdier: { P: 5 } }), KT);
+  assert.equal(l.r, 5); assert.equal(l.label, "Lav risiko");
   assert.equal(u.textColor, "#fff");         // riskTextColor(R = 20)
   assert.equal(u.kValuesStr, "K_{P} = 5, K_{M} = 2, K_{Ø} = 0, K_{YM} = 0");
   assert.equal(u.steg1, "K = \\max(5,\\,2,\\,0,\\,0) = 5");
@@ -285,7 +288,8 @@ test("PDF: fot, hoder, rader og fargeceller", () => {
   assert.equal(rader[1][11], "–");
   assert.deepEqual(fase2PdfRCelle(a), { fillColor: "#FF0000", textColor: "#ffffff" });
   assert.deepEqual(fase2PdfRCelle(b), { fillColor: "#FFC000", textColor: "#000000" });   // 9
-  assert.deepEqual(fase2PdfRCelle(H({ sannsynlighet: 13, kVerdier: { P: 1 } })), { fillColor: "#FFC000", textColor: "#ffffff" }); // 13 > 12
+  assert.deepEqual(fase2PdfRCelle(H({ sannsynlighet: 13, kVerdier: { P: 1 } })), { fillColor: "#FFC000", textColor: "#000000" }); // 13 ≤ 14: samme som siden
+  assert.deepEqual(fase2PdfRCelle(H({ sannsynlighet: 15, kVerdier: { P: 1 } })), { fillColor: "#FF0000", textColor: "#ffffff" });
   assert.equal(fase2PdfRCelle(d), null);
   assert.deepEqual(hexTilRgb("#FFC000"), [255, 192, 0]);
   assert.deepEqual(pdfCellLabels(SETT), { "4-5": ["1:1"], "3-3": ["1:2"], "1-1": ["2:1"] });
@@ -307,6 +311,8 @@ test("PDF Fase 4: rader, R'-kolonne og farge", () => {
   assert.deepEqual(fase4PdfRFarge(r[0], KT), [0, 176, 80]);
   assert.deepEqual(fase4PdfRFarge(r[1], KT), [255, 0, 0]);
   assert.equal(fase4PdfRFarge(r[2], KT), null);
-  // 13 havner i rødt i PDF-en (grense 12), men «Moderat» på siden (grense 14) — eksisterende avvik
-  assert.deepEqual(fase4PdfRFarge(["", "", "", "1", "13"], []), [255, 0, 0]);
+  // Samme grense som siden: 13–14 gul, 15 rød
+  assert.deepEqual(fase4PdfRFarge(["", "", "", "1", "13"], []), [255, 192, 0]);
+  assert.deepEqual(fase4PdfRFarge(["", "", "", "1", "14"], []), [255, 192, 0]);
+  assert.deepEqual(fase4PdfRFarge(["", "", "", "1", "15"], []), [255, 0, 0]);
 });

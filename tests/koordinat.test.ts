@@ -23,7 +23,8 @@ test("pN: parseFloat-semantikk, ugyldig → null", () => {
   assert.equal(pN(""), null);
   assert.equal(pN("abc"), null);
   assert.equal(pN("Infinity"), null);
-  assert.equal(pN("12,5"), 12); // parseFloat stopper ved komma (eksisterende oppførsel)
+  assert.equal(pN("12,5"), 12.5); // norsk desimalkomma
+  assert.equal(pN("-0,25"), -0.25);
 });
 
 test("vinkelenheter: toRad/fromRad/normRad/normU/ul", () => {
@@ -48,8 +49,8 @@ test("polar → rettvinklet: kvadrantgrenser 0/100/200/300/400 gon", () => {
   // Kontrolltesten fra veiledningen: rv = 100 gon, Lh = 100 m → ΔX = 0.000, ΔY = 100.000
   assert.deepEqual(d("100", "100"), { dx: "0.000", dy: "100.000", xb: "100.000", yb: "300.000" });
   assert.deepEqual(d("200", "10"), { dx: "-10.000", dy: "0.000", xb: "90.000", yb: "200.000" });
-  // cos(300 gon) ≈ -1.8e-16 → toFixed gir "-0.000" (eksisterende visningsdetalj)
-  assert.deepEqual(d("300", "10"), { dx: "-0.000", dy: "-10.000", xb: "100.000", yb: "190.000" });
+  // cos(300 gon) ≈ -1.8e-16 → vises som "0.000", ikke "-0.000"
+  assert.deepEqual(d("300", "10"), { dx: "0.000", dy: "-10.000", xb: "100.000", yb: "190.000" });
   assert.deepEqual(d("400", "50"), d("0", "50"));
   assert.deepEqual(d("-100", "10"), d("300", "10")); // negativ vinkel normaliseres
 });
@@ -91,8 +92,10 @@ test("ΔX/ΔY → polar og koordinater", () => {
     { lh: "50.000", rv: "140.9666", xb: "970.000", yb: "2040.000" });
   assert.equal(deriveRow(row({ dx: "-30", dy: "40", lastSource: "dx_dy" }), 0, 0, "deg").rv, "126.8699");
   assert.equal(deriveRow(row({ dx: "-30", dy: "40", lastSource: "dx_dy" }), 0, 0, "rad").rv, "2.2143");
-  // Liten negativ ΔY gir 399.99999… gon → vises som "400.0000" (ikke 0.0000) — eksisterende avrunding
-  assert.equal(deriveRow(row({ dx: "100", dy: "-0.00001", lastSource: "dx_dy" }), 0, 0, "gon").rv, "400.0000");
+  // Liten negativ ΔY gir 399.99999… gon → runder til full sirkel og vises som 0.0000
+  assert.equal(deriveRow(row({ dx: "100", dy: "-0.00001", lastSource: "dx_dy" }), 0, 0, "gon").rv, "0.0000");
+  // Like under full sirkel som ikke runder til 400, beholdes
+  assert.equal(deriveRow(row({ dx: "100", dy: "-0.1", lastSource: "dx_dy" }), 0, 0, "gon").rv, "399.9363");
 });
 
 test("ufullstendige/ugyldige rader gir ingen avledning", () => {

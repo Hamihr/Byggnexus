@@ -102,13 +102,36 @@ test("import: felt mappes, K = maks av positive kVerdier", () => {
   assert.deepEqual({ ...a, id: "" }, { id: "", arbeidsfase: "Stillas", farekilder: "", risikobeskrivelse: "Fall", s: 4, k: 5, tiltak: "", ansvarlig: "Ola", frist: "2026-11-01", status: "åpen" });
   assert.equal(b.s, 3);
   assert.equal(b.k, 3);
-  // kVerdier som objekt (dagens Risikovurdering-format) gir standard K = 3
+  // kVerdier som objekt (dagens Risikovurdering-format) gir høyeste K
   const obj = tolkSkaderisikoImport(JSON.stringify([{ kVerdier: { H: 5 } }]));
-  assert.equal(obj.ok && obj.importerte[0].k, 3);
+  assert.equal(obj.ok && obj.importerte[0].k, 5);
   assert.equal(obj.ok && obj.melding, "✓ Importerte 1 hendelse fra Risikovurdering.");
-  // bare ikke-positive kVerdier: Math.max() av tom liste = -Infinity
+  // bare ikke-positive kVerdier: standard K = 3 (før: -Infinity)
   const neg = tolkSkaderisikoImport(JSON.stringify([{ kVerdier: [0, -2] }]));
-  assert.equal(neg.ok && neg.importerte[0].k, -Infinity);
+  assert.equal(neg.ok && neg.importerte[0].k, 3);
+});
+
+test("import: data slik Risikovurdering faktisk lagrer dem (skaderisiko-v3)", () => {
+  const lagret = {
+    grunnlag: {}, fase3: {}, fase4Data: [], prosjektInfo: {},
+    hendelser: [{
+      id: "x", prosessNr: "1", prosessNavn: "Riving", hendelseNr: "1", arsak: "Asbest i plater",
+      usikkerhetsTyper: ["F"], sannsynlighet: 4, konsBesk: "Helseskade ved innånding",
+      kVerdier: { P: 5, M: 2, Ø: 0, YM: 0 }, naermereBesk: "", tiltak: "Kartlegging og sanering",
+      ansvarlig: "Kari", frist: "2026-12-01", visUtregning: false,
+    }],
+  };
+  const res = tolkSkaderisikoImport(JSON.stringify(lagret));
+  assert.equal(res.ok, true);
+  if (!res.ok) return;
+  assert.deepEqual({ ...res.importerte[0], id: "" }, {
+    id: "", arbeidsfase: "Riving", farekilder: "Asbest i plater", risikobeskrivelse: "Helseskade ved innånding",
+    s: 4, k: 5, tiltak: "Kartlegging og sanering", ansvarlig: "Kari", frist: "2026-12-01", status: "åpen",
+  });
+  // sannsynlighet 0 (ikke satt) → standard S = 3
+  const tom = tolkSkaderisikoImport(JSON.stringify({ hendelser: [{ sannsynlighet: 0, kVerdier: {} }] }));
+  assert.equal(tom.ok && tom.importerte[0].s, 3);
+  assert.equal(tom.ok && tom.importerte[0].k, 3);
 });
 
 test("slaSammenImport beholder bare rader med arbeidsfase eller beskrivelse", () => {

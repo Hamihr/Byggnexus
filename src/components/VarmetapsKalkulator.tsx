@@ -514,7 +514,8 @@ export default function VarmetapsKalkulator() {
             </ResultList>
             {res.gt_korr !== 0 && (
               <p className="text-[0.75rem] text-steel italic">
-                Gt brukt: <span className="num">{f0(res.gt)}</span> Kd/år (korrigert fra {res.gt_base} for T_inne={klima.inne_temp}°C)
+                Gt brukt: <span className="num">{f0(res.gt)}</span> Kd/år (korrigert fra {res.gt_base} for T_inne={klima.inne_temp}°C
+                med {heatDays} oppvarmingsdager{valgtBy ? "" : " — standardverdi når ingen by er valgt"})
               </p>
             )}
 

@@ -121,21 +121,24 @@ export function tolkSkaderisikoImport(raw: string | null): ImportResultat {
     if (!Array.isArray(hendelser) || hendelser.length === 0) {
       return { ok: false, melding: "Ingen hendelser funnet i Risikovurdering-data." };
     }
+    // Feltene slik Risikovurdering (SkaderisikoKalkulator) faktisk lagrer dem; eldre navn beholdes som reserve.
     const importerte: SHARisiko[] = hendelser.map((h: {
-      type?: string; beskrivelse?: string; sVerdi?: number; kVerdier?: number[];
-      sVerdiNy?: number; kVerdierNy?: number[]; ansvarlig?: string; frist?: string;
+      prosessNavn?: string; arsak?: string; konsBesk?: string; naermereBesk?: string; tiltak?: string;
+      sannsynlighet?: number; kVerdier?: Record<string, number> | number[];
+      type?: string; beskrivelse?: string; sVerdi?: number;
+      ansvarlig?: string; frist?: string;
     }) => {
-      const s = h.sVerdi ?? 3;
-      const k = Array.isArray(h.kVerdier) && h.kVerdier.length > 0
-        ? Math.max(...h.kVerdier.filter((x: number) => x > 0))
-        : 3;
+      const sRå = h.sannsynlighet ?? h.sVerdi;
+      const s = typeof sRå === "number" && sRå > 0 ? sRå : 3;
+      const kListe = (h.kVerdier ? Object.values(h.kVerdier) : []).filter((x) => typeof x === "number" && x > 0);
+      const k = kListe.length > 0 ? Math.max(...kListe) : 3;
       return {
         id: uid(),
-        arbeidsfase: h.type ?? "",
-        farekilder: "",
-        risikobeskrivelse: h.beskrivelse ?? "",
+        arbeidsfase: h.prosessNavn ?? h.type ?? "",
+        farekilder: h.arsak ?? "",
+        risikobeskrivelse: h.konsBesk || h.naermereBesk || h.beskrivelse || "",
         s, k,
-        tiltak: "",
+        tiltak: h.tiltak ?? "",
         ansvarlig: h.ansvarlig ?? "",
         frist: h.frist ?? "",
         status: "åpen" as const,

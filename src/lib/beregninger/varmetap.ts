@@ -184,8 +184,9 @@ export function beregn(
 export type VarmetapResultat = ReturnType<typeof beregn>;
 
 /** Resultat vises når H_total > 0, BRA > 0 og Gt > 0 */
+/** Resultat krever også oppgitt graddagstall: korreksjonen alene (f.eks. 750 ved 20 °C) er ikke klimadata. */
 export const harResultat = (res: VarmetapResultat, bra: string) =>
-  res.H_total > 0 && (pN(bra) ?? 0) > 0 && res.gt > 0;
+  res.H_total > 0 && (pN(bra) ?? 0) > 0 && res.gt > 0 && res.gt_base > 0;
 
 /** Tooltip-tekst i kakediagrammet: [% — kWh/år] */
 export const kakeTooltip = (v: number, Q_heat: number) => {

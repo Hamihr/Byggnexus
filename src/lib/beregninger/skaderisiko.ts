@@ -348,15 +348,15 @@ export function fase2Utregning(h: Hendelse, gyldigeKTyper: GrunnlagRad[]) {
   const kMaxVal = kMax(h.kVerdier);
   const s = h.sannsynlighet || 0;
   const r = s > 0 && kMaxVal > 0 ? s * kMaxVal : 0;
-  const sum = s + kMaxVal;
-  const color = sum > 0 ? riskSumColor(sum) : "#eee";
-  const label = sum > 0 ? riskSumLabel(sum) : "–";
+  // Klassifiseres på R (som risikotabellen), ikke på S + K
+  const color = r > 0 ? riskSumColor(r) : "#eee";
+  const label = r > 0 ? riskSumLabel(r) : "–";
 
   const kValuesStr = gyldigeKTyper.map(kt => `K_{${kt.kode}} = ${h.kVerdier[kt.kode] || 0}`).join(", ");
   const kMaxFormula = `K = \\max(${gyldigeKTyper.map(kt => h.kVerdier[kt.kode] || 0).join(",\\,")})`;
 
   return {
-    kMaxVal, s, r, sum, color, label, kValuesStr,
+    kMaxVal, s, r, color, label, kValuesStr,
     steg1: `${kMaxFormula} = ${kMaxVal}`,
     steg2: `R = S \\times K = ${s} \\times ${kMaxVal} = ${r}`,
     steg3: `R = ${r} \\Rightarrow \\text{${label}}`,
@@ -563,7 +563,7 @@ export function fase2PdfRCelle(h: Hendelse): { fillColor: string; textColor: str
   const rVal = h.sannsynlighet * kMaxVal;
   if (rVal > 0) {
     const col = riskSumColor(rVal);
-    return { fillColor: col, textColor: rVal <= 12 && rVal > 5 ? "#000000" : "#ffffff" };
+    return { fillColor: col, textColor: rVal <= 14 && rVal > 5 ? "#000000" : "#ffffff" };
   }
   return null;
 }
@@ -658,7 +658,7 @@ export function fase4PdfRFarge(rowData: string[], kTyper: GrunnlagRad[]): number
   const k = parseFloat(rowData[kIdx] as string);
   if (!isNaN(s) && !isNaN(k) && s > 0) {
     const rProd = s * k;
-    const color = rProd <= 5 ? [0, 176, 80] : rProd <= 12 ? [255, 192, 0] : [255, 0, 0];
+    const color = rProd <= 5 ? [0, 176, 80] : rProd <= 14 ? [255, 192, 0] : [255, 0, 0];
     return color;
   }
   return null;

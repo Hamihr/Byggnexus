@@ -75,6 +75,8 @@ test("0 m² / tomme felt: ingen resultat, ingen deling på null", () => {
   assert.equal(r.pct_T, 0); assert.equal(r.passed, false); assert.equal(r.q_limit, 95);
   assert.equal(r.t_inne, 20); assert.equal(r.t_ute, -15); // standardverdier ved tomt felt
   near(r.gt, 750); // Gt tom (0) + (20−17)·250
+  // Korreksjonen alene er ikke klimadata: uten oppgitt Gt skal det ikke vises resultat
+  assert.equal(harResultat({ ...r, H_total: 100 }, "150"), false);
   assert.deepEqual(r.pieData, []);
   assert.equal(harResultat(r, "0"), false);
 });

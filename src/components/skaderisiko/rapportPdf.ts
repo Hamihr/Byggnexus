@@ -210,7 +210,8 @@ export async function genererRisikoPdf({
     styles: { fontSize: 7, cellPadding: 2 },
     headStyles: { fillColor: navy, textColor: [255, 255, 255] as [number, number, number] },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    didDrawCell: (data: any) => {
+    didParseCell: (data: any) => {
+      // Farge må settes før cellen tegnes (didDrawCell kom for sent og ble aldri synlig)
       if (data.section === "body" && data.column.index === f4RColIndex) {
         const color = fase4PdfRFarge(f4TableData[data.row.index], kTyper);
         if (color) data.cell.styles.fillColor = color;
