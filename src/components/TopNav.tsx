@@ -17,7 +17,7 @@ import {
 const LENKER = [
   { href: "/kalkulatorer", label: "Alle kalkulatorer" },
   { href: "/dashboard", label: "Dashbord" },
-  { href: "/om", label: "Om" },
+  { href: "/om", label: "Om ByggNexus" },
 ];
 
 function SokKnapp({ kompakt = false }: { kompakt?: boolean }) {
@@ -206,7 +206,7 @@ export default function TopNav() {
             Kalkulatorer
             <Icon name="expand_more" size={18} className={`transition-transform duration-200 ${megaÅpen ? "rotate-180" : ""}`} />
           </button>
-          {LENKER.slice(0, 1).map((l) => {
+          {LENKER.slice(1).map((l) => {
             const aktiv = pathname === l.href;
             return (
               <Link key={l.href} href={l.href} aria-current={aktiv ? "page" : undefined}
@@ -223,6 +223,9 @@ export default function TopNav() {
         <div className="ml-auto flex items-center gap-2">
           <div className="hidden md:block"><SokKnapp /></div>
           <div className="md:hidden"><SokKnapp kompakt /></div>
+          <Link href="/kalkulatorer" className="hidden lg:inline-flex items-center h-9 px-4 rounded-md bg-orange text-navy text-[0.875rem] font-semibold hover:bg-orange-600 transition-colors">
+            Alle kalkulatorer
+          </Link>
           <div className="hidden lg:block"><LoginButton /></div>
           <button
             type="button"

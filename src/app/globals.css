@@ -262,6 +262,10 @@
 .side-inn {
   animation: side-inn 200ms ease-out both;
 }
+/* Hero-inngang i CSS: synlig innhold i server-HTML (ingen opacity:0 før JS) */
+.inn {
+  animation: side-inn 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
 /* ── Steg-for-steg reveal-animasjon (VisBeregning steps-modus) ── */
 @keyframes fadeInStep {
