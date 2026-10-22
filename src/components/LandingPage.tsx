@@ -5,6 +5,7 @@ import { motion, type Variants } from "framer-motion";
 import { ArrowRight, BookOpenCheck, Calculator, ClipboardList, FileText, Globe, Ruler, Unlock } from "lucide-react";
 import { KALKULATORER, finnKalkulator, type Kalkulator } from "@/lib/kalkulatorer";
 import HeroVisual from "@/components/landing/HeroVisual";
+import Skrivemaskin from "@/components/ui/Skrivemaskin";
 
 // ── Animasjon: kort og presist. Redusert bevegelse håndteres av MotionConfig (reducedMotion="user") ──
 const INN: Variants = {
@@ -94,7 +95,7 @@ export default function LandingPage() {
         <div className="relative mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
           <div className="max-w-xl">
             <p style={{ animationDelay: "0ms" }} className="inn inline-flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-orange-ink">
-              <span className="h-px w-8 bg-orange" aria-hidden /> Fagverktøy for bygg og anlegg
+              <span className="h-px w-8 bg-orange" aria-hidden /> <Skrivemaskin tekst="Fagverktøy for bygg og anlegg" />
             </p>
             <h1 id="hero-tittel" style={{ animationDelay: "80ms" }} className="inn mt-5 text-[2.5rem] sm:text-[3.5rem] lg:text-[4rem] font-extrabold leading-[1.02] tracking-[-0.04em]">
               Presisjon i hvert prosjekt.

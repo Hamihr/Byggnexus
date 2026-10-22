@@ -88,7 +88,8 @@
 ## Steg
 - [x] 2. Designtokens + komponenter (Icon→Lucide, Card/Panel/Result/Field/Stat, tooltip)
 - [x] 3. Forside (3D-modell, animasjon, tekst)
-- [ ] 4. U-verdi som referanse (resultat, 3D/2D-snitt, kompakt skjema, TEK17-språk, felles PDF-mal)
+- [x] 4. U-verdi som referanse (resultat, 3D/2D-snitt, kompakt skjema, TEK17-språk, felles PDF-mal)
+- [x] 4b. easyui.site-komponenter tilpasset: megameny (morphing-mekanikk), innloggingskort (kun Google), skrivemaskin (CSS)
 - [ ] ⏸ Godkjenning fra bruker
 - [ ] 5. Resten av kalkulatorene
 - [ ] 6. Oversikt, dashbord, PDF for alle + 4 nye eksporter

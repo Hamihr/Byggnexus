@@ -8,7 +8,7 @@ import { finnKalkulator, KALKULATORER, type Kalkulator } from "@/lib/kalkulatore
 import { useSistBrukt } from "@/lib/sistBrukt";
 import RecentTools from "@/components/RecentTools";
 import SavedProjects from "@/components/SavedProjects";
-import LoginButton from "@/components/LoginButton";
+import InnloggingKort from "@/components/InnloggingKort";
 import { Panel } from "@/components/ui/Card";
 import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { ButtonLink } from "@/components/ui/Button";
@@ -101,9 +101,15 @@ export default function HomeDashboard() {
           </Panel>
 
           {innlogget === false ? (
-            <Panel title="Lagre og synkroniser" icon="cloud" description="Logg inn for å lagre U-verdiberegninger og se historikk på tvers av enheter.">
-              <div className="max-w-xs"><LoginButton full /></div>
-            </Panel>
+            <InnloggingKort
+              tittel="Lagre og synkroniser"
+              beskrivelse="Logg inn for å ta vare på arbeidet ditt. Alle kalkulatorene kan fortsatt brukes uten konto."
+              fordeler={[
+                "Lagre U-verdiberegninger og åpne dem igjen senere",
+                "Kladder lagres automatisk i skyen mens du jobber",
+                "«Fortsett der du slapp» på tvers av enheter",
+              ]}
+            />
           ) : (
             <RecentTools />
           )}

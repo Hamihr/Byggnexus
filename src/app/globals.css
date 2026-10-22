@@ -299,3 +299,28 @@
     break-inside: avoid;
   }
 }
+
+/* ── Skrivemaskin (components/ui/Skrivemaskin.tsx) ── */
+.skriv-tegn {
+  opacity: 0;
+  animation: skriv-inn 1ms linear forwards;
+}
+@keyframes skriv-inn { to { opacity: 1; } }
+.skriv-markor {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.12em;
+  background: currentColor;
+  opacity: 0;
+  animation: skriv-blink 600ms steps(1) var(--skriv-runder, 4) forwards;
+}
+@keyframes skriv-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skriv-tegn { opacity: 1; animation: none; }
+  .skriv-markor { display: none; }
+}

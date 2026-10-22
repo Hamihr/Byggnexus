@@ -3,14 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import Logo from "@/components/Logo";
 import LoginButton from "@/components/LoginButton";
 import Icon from "@/components/ui/Icon";
 import { KALKULATORER, KATEGORIER, finnKalkulator } from "@/lib/kalkulatorer";
 import { apneSok } from "@/lib/sistBrukt";
 import { ArrowRight } from "lucide-react";
+import { EASE_UT } from "@/lib/bevegelse";
 import KalkulatorIkon from "@/components/KalkulatorIkon";
+
+/* Bevegelse (etter MorphingMegaMenu fra easyui.site): kraftig ease-out, kort lukkeforsinkelse */
+const LUKK_ETTER = 120; // ms — pekeren kan krysse gapet mellom knapp og panel
+const GAP = 10;          // «hover-bro» over panelet
+const PIL = 12;
 
 const LENKER = [
   { href: "/kalkulatorer", label: "Alle kalkulatorer" },
@@ -47,39 +53,67 @@ const MENY: { tittel: string; hrefs: string[] }[] = [
   { tittel: "Tekniske beregninger", hrefs: ["/u-verdi", "/overvann", "/varmetap", "/lcc", "/koordinat"] },
 ];
 
-function Megameny({ id, onLukk }: { id: string; onLukk: () => void }) {
+function Megameny({
+  id, onLukk, opprinnelse, pilX, lenkeRef, onPekerInn, onPekerUt,
+}: {
+  id: string;
+  onLukk: () => void;
+  /** Knappens midtpunkt relativt til panelets venstre kant (px) — panelet vokser ut herfra */
+  opprinnelse: number;
+  pilX: ReturnType<typeof useTransform<number, number>>;
+  lenkeRef: (el: HTMLAnchorElement | null) => void;
+  onPekerInn: () => void;
+  onPekerUt: () => void;
+}) {
+  const redusert = useReducedMotion();
   return (
     <motion.div
       id={id}
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.16, ease: "easeOut" }}
-      className="absolute left-4 lg:left-8 top-full mt-1 w-[min(60rem,calc(100%-4rem))] rounded-xl border border-line bg-paper shadow-pop overflow-hidden"
+      className="absolute left-4 lg:left-8 top-full w-[min(60rem,calc(100%-4rem))] z-50"
+      style={{ paddingTop: GAP, transformOrigin: `${opprinnelse}px 0px` }}
+      initial={{ opacity: 0, scale: redusert ? 1 : 0.97 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: redusert ? 1 : 0.98, transition: { duration: 0.12, ease: EASE_UT } }}
+      transition={{ duration: 0.18, ease: EASE_UT }}
+      onPointerEnter={onPekerInn}
+      onPointerLeave={(e) => e.pointerType !== "touch" && onPekerUt()}
     >
-      <div className="grid grid-cols-3 divide-x divide-line">
-        {MENY.map((kol) => (
-          <div key={kol.tittel} className="px-5 py-5">
-            <p className="px-3 mb-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel-700">{kol.tittel}</p>
-            <ul className="flex flex-col">
-              {kol.hrefs.map((href) => (
-                <li key={href}>
-                  <Link href={href} onClick={onLukk}
-                    className="group flex items-center gap-3 px-3 h-11 rounded-md text-[1rem] text-navy hover:bg-mist focus-visible:bg-mist">
-                    <KalkulatorIkon href={href} size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 group-hover:text-orange group-focus-visible:text-orange transition-colors" />
-                    {finnKalkulator(href)?.navn}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center justify-between px-6 h-14 border-t border-line bg-mist text-[0.9375rem]">
-        <span className="text-steel-700">{KALKULATORER.length} verktøy basert på norske standarder</span>
-        <Link href="/kalkulatorer" onClick={onLukk} className="inline-flex items-center gap-2 font-semibold text-navy hover:text-orange-ink">
-          Se alle kalkulatorer <ArrowRight size={18} aria-hidden />
-        </Link>
+      {/* Pil som følger pekeren langs knappen */}
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute z-10 block rounded-tl-[3px] border-l border-t border-line bg-paper"
+        style={{ width: PIL, height: PIL, x: pilX, rotate: 45, top: GAP - PIL / 2 + 1, left: 0 }}
+      />
+      <div className="relative rounded-lg border border-line bg-paper shadow-pop overflow-hidden">
+        <div className="grid grid-cols-3 divide-x divide-line">
+          {MENY.map((kol, ki) => (
+            <div key={kol.tittel} className="px-5 py-5">
+              <p className="px-3 mb-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel-700">{kol.tittel}</p>
+              <ul className="flex flex-col">
+                {kol.hrefs.map((href, hi) => (
+                  <motion.li
+                    key={href}
+                    initial={{ opacity: 0, y: redusert ? 0 : 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: EASE_UT, delay: redusert ? 0 : 0.03 * ki + 0.015 * hi }}
+                  >
+                    <Link href={href} onClick={onLukk} ref={ki === 0 && hi === 0 ? lenkeRef : undefined}
+                      className="group flex items-center gap-3 px-3 h-11 rounded-md text-[1rem] text-navy outline-none transition-colors duration-150 hover:bg-mist focus-visible:bg-mist focus-visible:ring-2 focus-visible:ring-blue/40">
+                      <KalkulatorIkon href={href} size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 transition-colors group-hover:text-orange group-focus-visible:text-orange" />
+                      {finnKalkulator(href)?.navn}
+                    </Link>
+                  </motion.li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between px-6 h-14 border-t border-line bg-mist text-[0.9375rem]">
+          <span className="text-steel-700">{KALKULATORER.length} verktøy med referanse til norske standarder</span>
+          <Link href="/kalkulatorer" onClick={onLukk} className="group inline-flex items-center gap-2 font-semibold text-navy hover:text-orange-ink">
+            Se alle kalkulatorer <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        </div>
       </div>
     </motion.div>
   );
@@ -144,13 +178,50 @@ export default function TopNav() {
   const setMegaÅpen = (v: boolean) => setMegaSti(v ? pathname : null);
   const setMobilÅpen = (v: boolean) => setMobilSti(v ? pathname : null);
   const headerRef = useRef<HTMLElement>(null);
+  const knappRef = useRef<HTMLButtonElement>(null);
+  const forsteLenke = useRef<HTMLAnchorElement | null>(null);
+  const lukkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [opprinnelse, setOpprinnelse] = useState(0);
+  // Pilen følger pekeren langs knappen (fjær), låst innenfor knappens bredde
+  const pilRaa = useMotionValue(0);
+  const pilFjaer = useSpring(pilRaa, { stiffness: 600, damping: 45, mass: 0.6 });
+  const pilX = useTransform(pilFjaer, (v) => v - PIL / 2);
   const megaId = useId();
+
+  /** Knappens geometri relativt til panelets venstre kant */
+  const knappGeometri = () => {
+    const k = knappRef.current, h = headerRef.current?.firstElementChild as HTMLElement | null;
+    if (!k || !h) return null;
+    const kr = k.getBoundingClientRect(), hr = h.getBoundingClientRect();
+    const panelVenstre = hr.left + (window.innerWidth >= 1024 ? 32 : 16);
+    return { midt: kr.left + kr.width / 2 - panelVenstre, venstre: kr.left - panelVenstre, bredde: kr.width };
+  };
+  const apneMega = () => {
+    clearTimeout(lukkTimer.current);
+    const g = knappGeometri();
+    if (g) {
+      setOpprinnelse(g.midt);
+      pilRaa.set(g.midt);
+      if (!megaÅpen) pilFjaer.jump(g.midt);
+    }
+    setMegaÅpen(true);
+  };
+  const planleggLukk = () => {
+    clearTimeout(lukkTimer.current);
+    lukkTimer.current = setTimeout(() => setMegaSti(null), LUKK_ETTER);
+  };
+  useEffect(() => () => clearTimeout(lukkTimer.current), []);
   const mobilId = useId();
 
   // Esc og klikk utenfor lukker megamenyen
   useEffect(() => {
     if (!megaÅpen && !mobilÅpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMegaSti(null); setMobilSti(null); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (megaÅpen) knappRef.current?.focus(); // fokus tilbake til knappen
+      setMegaSti(null);
+      setMobilSti(null);
+    };
     const onClick = (e: MouseEvent) => {
       if (megaÅpen && headerRef.current && !headerRef.current.contains(e.target as Node)) setMegaSti(null);
     };
@@ -176,10 +247,27 @@ export default function TopNav() {
 
         <nav aria-label="Hovedmeny" className="hidden lg:flex items-center gap-1 ml-4">
           <button
+            ref={knappRef}
             type="button"
             aria-expanded={megaÅpen}
             aria-controls={megaId}
-            onClick={() => setMegaÅpen(!megaÅpen)}
+            onClick={() => (megaÅpen ? setMegaÅpen(false) : apneMega())}
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") apneMega(); }}
+            onPointerLeave={(e) => { if (e.pointerType === "mouse") planleggLukk(); }}
+            onPointerMove={(e) => {
+              const g = knappGeometri();
+              if (!g || !megaÅpen) return;
+              const kr = e.currentTarget.getBoundingClientRect();
+              const x = g.venstre + Math.min(Math.max(e.clientX - kr.left, 10), kr.width - 10);
+              pilRaa.set(x);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                apneMega();
+                setTimeout(() => forsteLenke.current?.focus(), 30);
+              }
+            }}
             className={`inline-flex items-center gap-1 h-9 px-3 rounded-md text-[0.875rem] font-medium transition-colors ${
               megaÅpen || erKalkulator ? "text-navy bg-mist" : "text-steel-700 hover:text-navy hover:bg-mist"
             }`}
@@ -220,7 +308,17 @@ export default function TopNav() {
           </button>
         </div>
         <AnimatePresence>
-          {megaÅpen && <Megameny id={megaId} onLukk={() => setMegaÅpen(false)} />}
+          {megaÅpen && (
+            <Megameny
+              id={megaId}
+              onLukk={() => setMegaÅpen(false)}
+              opprinnelse={opprinnelse}
+              pilX={pilX}
+              lenkeRef={(el) => { forsteLenke.current = el; }}
+              onPekerInn={() => clearTimeout(lukkTimer.current)}
+              onPekerUt={planleggLukk}
+            />
+          )}
         </AnimatePresence>
       </div>
 
