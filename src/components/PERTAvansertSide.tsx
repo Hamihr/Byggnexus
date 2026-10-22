@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { BlockMath } from "react-katex";
-import EngineeringLayout, {
+import {
   GuideSection,
   GuideFormula,
   GuideExampleButton,
@@ -47,16 +47,6 @@ export default function PERTAvansertSide() {
     </>
   );
 
-  return (
-    <EngineeringLayout
-      title="Trippelanslag Avansert P1/P99"
-      subtitle=""
-      standard="NS-ISO 21500"
-      category="Prosjektstyring"
-      categoryHref="/kalkulatorer"
-      guide={guide}
-    >
-      <AvansertPERTKalkulator key={exampleKey} />
-    </EngineeringLayout>
-  );
+  // Layouten (tittel fra kalkulatorregisteret) rendres av kalkulatoren, som eier resultatene.
+  return <AvansertPERTKalkulator key={exampleKey} guide={guide} />;
 }

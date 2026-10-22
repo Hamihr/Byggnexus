@@ -1,217 +1,82 @@
 "use client";
 
-import { useState, useCallback, useEffect, type ReactNode } from "react";
+import { useState, useCallback, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { drawPDFLogo } from "@/lib/pdfUtils";
+import { drawPDFLogo, PDF_FARGER } from "@/lib/pdfUtils";
 import { PDF_LOGO_RATIO } from "@/lib/pdfLogo";
+import {
+  CalculatorLayout, Panel, Field, Input, Select, Textarea, FieldGrid, TABLE_CONTROL,
+  Button, Stat, StatGrid, Badge, Alert, EmptyState, SectionLabel, Icon,
+} from "@/components/ui";
+import { GuideSection, GuideFormula } from "@/components/layout/EngineeringLayout";
+import {
+  type SHAProsjekt, type SHARisiko, type SHAFremdrift,
+  STORAGE_KEY, SKADERISIKO_KEY, DEFAULT_PROSJEKT,
+  riskLabel, newRisiko, newFremdrift, erFase1Gyldig, maksApenFase, antallHoyrisiko,
+  tolkSkaderisikoImport, slaSammenImport,
+  pdfInfoRader, pdfRisikoRader, pdfTiltakRader, pdfFremdriftRader, pdfProduktUtheving, pdfFilnavn,
+} from "@/lib/beregninger/shaPlan";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// Semantisk risikofarge per nivå (samme terskler som riskLabel: Lav ≤ 5, Moderat ≤ 14, Høy ≥ 15)
+const NIVA_TONE: Record<string, "ok" | "warn" | "danger"> = { Lav: "ok", Moderat: "warn", Høy: "danger" };
+const NIVA_CELLE: Record<string, string> = { Lav: "bg-ok-50 text-ok", Moderat: "bg-warn-50 text-warn", Høy: "bg-danger-50 text-danger" };
+const NIVA_KANT: Record<string, string> = { Lav: "border-l-ok", Moderat: "border-l-[#E59400]", Høy: "border-l-danger" };
 
-interface SHAProsjekt {
-  prosjektnavn: string;
-  adresse: string;
-  byggherre: string;
-  byggherreOrgnr: string;
-  byggherreKontakt: string;
-  byggherreEpost: string;
-  shaKoordProsjektering: string;
-  shaKoordProsjekteringTlf: string;
-  shaKoordProsjekteringEpost: string;
-  shaKoordUtforelse: string;
-  shaKoordUtforelseTlf: string;
-  shaKoordUtforeseEpost: string;
-  oppstart: string;
-  ferdigstillelse: string;
-  kontrakttype: string;
-  prosjektbeskrivelse: string;
-  utarbeidetAv: string;
-  utarbeidetDato: string;
-}
+const FASER = ["Prosjektinfo", "Risikoanalyse", "Vernetiltak", "Fremdrift & PDF"];
 
-interface SHARisiko {
-  id: string;
-  arbeidsfase: string;
-  farekilder: string;
-  risikobeskrivelse: string;
-  s: number;   // Sannsynlighet 1-5
-  k: number;   // Konsekvens 1-5
-  tiltak: string;
-  ansvarlig: string;
-  frist: string;
-  status: "åpen" | "pågår" | "lukket";
-}
-
-interface SHAFremdrift {
-  id: string;
-  arbeidsfase: string;
-  startdato: string;
-  sluttdato: string;
-  ansvarlig: string;
-  notat: string;
-}
-
-const STORAGE_KEY = "sha-plan-v1";
-
-const DEFAULT_PROSJEKT: SHAProsjekt = {
-  prosjektnavn: "",
-  adresse: "",
-  byggherre: "",
-  byggherreOrgnr: "",
-  byggherreKontakt: "",
-  byggherreEpost: "",
-  shaKoordProsjektering: "",
-  shaKoordProsjekteringTlf: "",
-  shaKoordProsjekteringEpost: "",
-  shaKoordUtforelse: "",
-  shaKoordUtforelseTlf: "",
-  shaKoordUtforeseEpost: "",
-  oppstart: "",
-  ferdigstillelse: "",
-  kontrakttype: "",
-  prosjektbeskrivelse: "",
-  utarbeidetAv: "",
-  utarbeidetDato: new Date().toISOString().slice(0, 10),
+const ROW_ANIM = {
+  initial: { opacity: 0, y: -4 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0 },
+  transition: { duration: 0.15 },
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-const uid = () => Math.random().toString(36).slice(2, 9);
-
-function riskColor(r: number): string {
-  if (r <= 5) return "#16a34a";
-  if (r <= 14) return "#d97706";
-  return "#dc2626";
-}
-function riskLabel(r: number): string {
-  if (r <= 5) return "Lav";
-  if (r <= 14) return "Moderat";
-  return "Høy";
-}
-function riskBg(r: number): string {
-  if (r <= 5) return "#d1fae5";
-  if (r <= 14) return "#fef3c7";
-  return "#fee2e2";
-}
-
-function newRisiko(): SHARisiko {
-  return { id: uid(), arbeidsfase: "", farekilder: "", risikobeskrivelse: "", s: 3, k: 3, tiltak: "", ansvarlig: "", frist: "", status: "åpen" };
-}
-
-function newFremdrift(): SHAFremdrift {
-  return { id: uid(), arbeidsfase: "", startdato: "", sluttdato: "", ansvarlig: "", notat: "" };
-}
+const SLETT_KNAPP = "grid place-items-center w-10 h-10 mx-auto rounded-md text-steel hover:text-danger hover:bg-danger-50 transition-colors";
 
 // ─── Step indicator ───────────────────────────────────────────────────────────
 
 function FaseIndikator({ fase, setFase, maxUnlocked }: { fase: number; setFase: (f: number) => void; maxUnlocked: number }) {
-  const faser = ["Prosjektinfo", "Risikoanalyse", "Vernetiltak", "Fremdrift & PDF"];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 0, marginBottom: "2rem", overflowX: "auto", paddingBottom: "0.25rem" }}>
-      {faser.map((label, i) => {
-        const n = i + 1;
-        const active = fase === n;
-        const done = n < fase;
-        const locked = n > maxUnlocked;
-        return (
-          <div key={n} style={{ display: "flex", alignItems: "center" }}>
-            <button
-              onClick={() => !locked && setFase(n)}
-              disabled={locked}
-              style={{
-                display: "flex", alignItems: "center", gap: "0.5rem",
-                padding: "0.6rem 1rem", borderRadius: "0.625rem", border: "none", cursor: locked ? "not-allowed" : "pointer",
-                background: active ? "#005147" : done ? "#d1fae5" : "#f1f5f9",
-                color: active ? "#fff" : done ? "#005147" : locked ? "#94a3b8" : "#334155",
-                fontWeight: active ? 700 : 500, fontSize: "0.8125rem",
-                transition: "all 150ms", whiteSpace: "nowrap",
-              }}
-            >
-              <span style={{
-                width: "1.375rem", height: "1.375rem", borderRadius: "50%",
-                background: active ? "rgba(255,255,255,0.25)" : done ? "#005147" : locked ? "#cbd5e1" : "#94a3b8",
-                color: active ? "#fff" : done ? "#fff" : "#fff",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: "0.7rem", fontWeight: 800, flexShrink: 0,
-              }}>
-                {done ? "✓" : n}
-              </span>
-              {label}
-            </button>
-            {i < faser.length - 1 && (
-              <div style={{ width: "2rem", height: "2px", background: done ? "#5eead4" : "#e2e8f0", flexShrink: 0 }} />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ─── Input helpers ────────────────────────────────────────────────────────────
-
-function Field({ label, value, onChange, placeholder, required, type = "text", span }: {
-  label: string; value: string; onChange: (v: string) => void;
-  placeholder?: string; required?: boolean; type?: string; span?: number;
-}) {
-  return (
-    <div style={{ gridColumn: span ? `span ${span}` : undefined }}>
-      <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 600, color: "#475569", marginBottom: "0.375rem" }}>
-        {label}{required && <span style={{ color: "#ef4444" }}> *</span>}
-      </label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        style={{
-          width: "100%", padding: "0.5625rem 0.75rem", borderRadius: "0.5rem",
-          border: required && !value ? "1.5px solid #fca5a5" : "1.5px solid #e2e8f0",
-          fontSize: "0.875rem", color: "#1e293b", background: "#fff",
-          outline: "none", boxSizing: "border-box",
-          transition: "border-color 150ms",
-        }}
-        onFocus={(e) => (e.target.style.borderColor = "#0d9488")}
-        onBlur={(e) => (e.target.style.borderColor = required && !value ? "#fca5a5" : "#e2e8f0")}
-      />
-    </div>
-  );
-}
-
-function TextArea({ label, value, onChange, placeholder, rows = 3 }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string; rows?: number;
-}) {
-  return (
-    <div>
-      <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 600, color: "#475569", marginBottom: "0.375rem" }}>{label}</label>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        rows={rows}
-        style={{
-          width: "100%", padding: "0.5625rem 0.75rem", borderRadius: "0.5rem",
-          border: "1.5px solid #e2e8f0", fontSize: "0.875rem", color: "#1e293b", background: "#fff",
-          outline: "none", resize: "vertical", fontFamily: "inherit", boxSizing: "border-box",
-        }}
-        onFocus={(e) => (e.target.style.borderColor = "#0d9488")}
-        onBlur={(e) => (e.target.style.borderColor = "#e2e8f0")}
-      />
-    </div>
-  );
-}
-
-// ─── Section card ─────────────────────────────────────────────────────────────
-
-function SeksjonKort({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
-  return (
-    <div style={{ background: "#fff", borderRadius: "1rem", border: "1px solid #e2e8f0", padding: "1.5rem", marginBottom: "1.25rem" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "1.25rem" }}>
-        <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "#0d9488" }}>{icon}</span>
-        <h3 style={{ fontSize: "0.9375rem", fontWeight: 700, color: "#1e293b", margin: 0 }}>{title}</h3>
-      </div>
-      {children}
-    </div>
+    <nav aria-label="Faser i SHA-planen" className="overflow-x-auto -mx-1 px-1 pb-1">
+      <ol className="flex items-center min-w-max">
+        {FASER.map((label, i) => {
+          const n = i + 1;
+          const active = fase === n;
+          const done = n < fase;
+          const locked = n > maxUnlocked;
+          return (
+            <li key={n} className="flex items-center">
+              <button
+                type="button"
+                onClick={() => !locked && setFase(n)}
+                disabled={locked}
+                aria-current={active ? "step" : undefined}
+                className={`flex items-center gap-2 h-10 px-3.5 rounded-lg text-[0.8125rem] whitespace-nowrap transition-colors border ${
+                  active
+                    ? "bg-navy text-white border-navy font-semibold"
+                    : locked
+                      ? "bg-mist text-steel border-line cursor-not-allowed"
+                      : "bg-paper text-navy border-line hover:border-navy font-medium"
+                }`}
+              >
+                <span
+                  className={`grid place-items-center w-5 h-5 rounded-full text-[0.6875rem] font-bold num shrink-0 ${
+                    active ? "bg-orange text-navy" : done ? "bg-ok text-white" : "bg-line-strong text-white"
+                  }`}
+                >
+                  {done ? <Icon name="check" size={13} /> : n}
+                </span>
+                {label}
+                {locked && <Icon name="lock" size={14} label="Låst" />}
+              </button>
+              {i < FASER.length - 1 && <span className={`w-6 h-0.5 shrink-0 ${done ? "bg-ok" : "bg-line"}`} aria-hidden />}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
@@ -244,8 +109,8 @@ export default function SHAPlanGenerator() {
   }, [prosjekt, risikoer, fremdrift]);
 
   // Validation
-  const fase1Gyldig = !!(prosjekt.prosjektnavn && prosjekt.adresse && prosjekt.shaKoordUtforelse);
-  const maxUnlocked = fase1Gyldig ? 4 : 1;
+  const fase1Gyldig = erFase1Gyldig(prosjekt);
+  const maxUnlocked = maksApenFase(fase1Gyldig);
 
   // Prosjekt field updater
   const updP = useCallback(<K extends keyof SHAProsjekt>(key: K, val: SHAProsjekt[K]) => {
@@ -264,40 +129,19 @@ export default function SHAPlanGenerator() {
 
   // Import from Skaderisikovurdering (sessionStorage key: "skaderisiko-v3")
   const importerFraSkaderisiko = useCallback(() => {
+    let raw: string | null;
     try {
-      const raw = sessionStorage.getItem("skaderisiko-v3");
-      if (!raw) { setImportStatus("Ingen data funnet i Risikovurdering-verktøyet. Fyll ut Risikovurdering først."); return; }
-      const data = JSON.parse(raw);
-      const hendelser = data?.hendelser ?? data;
-      if (!Array.isArray(hendelser) || hendelser.length === 0) {
-        setImportStatus("Ingen hendelser funnet i Risikovurdering-data."); return;
-      }
-      const importerte: SHARisiko[] = hendelser.map((h: {
-        type?: string; beskrivelse?: string; sVerdi?: number; kVerdier?: number[];
-        sVerdiNy?: number; kVerdierNy?: number[]; ansvarlig?: string; frist?: string;
-      }) => {
-        const s = h.sVerdi ?? 3;
-        const k = Array.isArray(h.kVerdier) && h.kVerdier.length > 0
-          ? Math.max(...h.kVerdier.filter((x: number) => x > 0))
-          : 3;
-        return {
-          id: uid(),
-          arbeidsfase: h.type ?? "",
-          farekilder: "",
-          risikobeskrivelse: h.beskrivelse ?? "",
-          s, k,
-          tiltak: "",
-          ansvarlig: h.ansvarlig ?? "",
-          frist: h.frist ?? "",
-          status: "åpen" as const,
-        };
-      });
-      setRisikoer((prev) => [...prev.filter((r) => r.arbeidsfase || r.risikobeskrivelse), ...importerte]);
-      setImportStatus(`✓ Importerte ${importerte.length} hendelse${importerte.length !== 1 ? "r" : ""} fra Risikovurdering.`);
+      raw = sessionStorage.getItem(SKADERISIKO_KEY);
     } catch {
       setImportStatus("Feil ved import — kontroller at data er gyldig JSON.");
+      setTimeout(() => setImportStatus(null), 4000);
+      return;
     }
-    setTimeout(() => setImportStatus(null), 4000);
+    const res = tolkSkaderisikoImport(raw);
+    setImportStatus(res.melding);
+    if (res.ok) setRisikoer((prev) => slaSammenImport(prev, res.importerte));
+    // Som før: «ingen data/hendelser» blir stående, import og parse-feil skjules etter 4 s
+    if (res.ok || res.melding.startsWith("Feil")) setTimeout(() => setImportStatus(null), 4000);
   }, []);
 
   // PDF export
@@ -308,8 +152,10 @@ export default function SHAPlanGenerator() {
     let y = 15;
 
     // Header
-    doc.setFillColor(0, 81, 71);
+    doc.setFillColor(...PDF_FARGER.navy);
     doc.rect(0, 0, pageW, 36, "F");
+    doc.setFillColor(...PDF_FARGER.orange);
+    doc.rect(0, 36 - 0.8, pageW, 0.8, "F");
     drawPDFLogo(doc, pageW - 15 - 20 * PDF_LOGO_RATIO - 6, 5, 20);
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(16);
@@ -330,19 +176,7 @@ export default function SHAPlanGenerator() {
     doc.text("1. PROSJEKTINFORMASJON", 15, y);
     y += 5;
 
-    const infoRows: [string, string][] = [
-      ["Prosjektnavn", prosjekt.prosjektnavn],
-      ["Adresse", prosjekt.adresse],
-      ["Byggherre", prosjekt.byggherre + (prosjekt.byggherreOrgnr ? ` (org.nr: ${prosjekt.byggherreOrgnr})` : "")],
-      ["Byggherre kontakt", `${prosjekt.byggherreKontakt}${prosjekt.byggherreEpost ? " · " + prosjekt.byggherreEpost : ""}`],
-      ["SHA-koordinator (prosjektering)", `${prosjekt.shaKoordProsjektering}${prosjekt.shaKoordProsjekteringTlf ? " · " + prosjekt.shaKoordProsjekteringTlf : ""}`],
-      ["SHA-koordinator (utførelse)", `${prosjekt.shaKoordUtforelse}${prosjekt.shaKoordUtforelseTlf ? " · " + prosjekt.shaKoordUtforelseTlf : ""}`],
-      ["Planlagt oppstart", prosjekt.oppstart],
-      ["Planlagt ferdigstillelse", prosjekt.ferdigstillelse],
-      ["Kontrakttype", prosjekt.kontrakttype],
-      ["Utarbeidet av", prosjekt.utarbeidetAv],
-      ["Dato", prosjekt.utarbeidetDato],
-    ];
+    const infoRows = pdfInfoRader(prosjekt);
     autoTable(doc, {
       startY: y, margin: { left: 15, right: 15 },
       head: [],
@@ -371,16 +205,13 @@ export default function SHAPlanGenerator() {
     doc.text("2. RISIKOANALYSE (SHA-risiko)", 15, y); y += 4;
 
     const risikoHead = [["Arbeidsfase", "Farekilder", "Risikobeskrivelse", "S", "K", "R", "Risikonivå"]];
-    const risikoBody = risikoer.map((r) => {
-      const prod = r.s * r.k;
-      return [r.arbeidsfase, r.farekilder, r.risikobeskrivelse, String(r.s), String(r.k), String(prod), riskLabel(prod)];
-    });
+    const risikoBody = pdfRisikoRader(risikoer);
     autoTable(doc, {
       startY: y, margin: { left: 15, right: 15 },
       head: risikoHead,
       body: risikoBody,
       theme: "grid",
-      headStyles: { fillColor: [0, 81, 71], textColor: 255, fontSize: 8, fontStyle: "bold" },
+      headStyles: { fillColor: [...PDF_FARGER.navy], textColor: 255, fontSize: 8, fontStyle: "bold" },
       styles: { fontSize: 7.5, cellPadding: 2 },
       columnStyles: {
         0: { cellWidth: 30 }, 1: { cellWidth: 28 }, 2: { cellWidth: 72 },
@@ -395,9 +226,9 @@ export default function SHAPlanGenerator() {
           else { data.cell.styles.fillColor = [209, 250, 229]; data.cell.styles.textColor = [5, 95, 70]; }
         }
         if (data.section === "body" && data.column.index === 5) {
-          const prod = Number(data.cell.raw);
-          if (prod >= 15) { data.cell.styles.fontStyle = "bold"; data.cell.styles.textColor = [185, 28, 28]; }
-          else if (prod >= 6) { data.cell.styles.fontStyle = "bold"; data.cell.styles.textColor = [146, 64, 14]; }
+          const utheving = pdfProduktUtheving(Number(data.cell.raw));
+          if (utheving === "høy") { data.cell.styles.fontStyle = "bold"; data.cell.styles.textColor = [185, 28, 28]; }
+          else if (utheving === "moderat") { data.cell.styles.fontStyle = "bold"; data.cell.styles.textColor = [146, 64, 14]; }
         }
       },
     });
@@ -410,13 +241,13 @@ export default function SHAPlanGenerator() {
     doc.text("3. VERNETILTAK OG RUTINER", 15, y); y += 4;
 
     const tiltakHead = [["Risikobeskrivelse", "Vernetiltak", "Ansvarlig", "Frist", "Status"]];
-    const tiltakBody = risikoer.map((r) => [r.risikobeskrivelse, r.tiltak, r.ansvarlig, r.frist, r.status]);
+    const tiltakBody = pdfTiltakRader(risikoer);
     autoTable(doc, {
       startY: y, margin: { left: 15, right: 15 },
       head: tiltakHead,
       body: tiltakBody,
       theme: "grid",
-      headStyles: { fillColor: [0, 81, 71], textColor: 255, fontSize: 8, fontStyle: "bold" },
+      headStyles: { fillColor: [...PDF_FARGER.navy], textColor: 255, fontSize: 8, fontStyle: "bold" },
       styles: { fontSize: 7.5, cellPadding: 2 },
       columnStyles: {
         0: { cellWidth: 60 }, 1: { cellWidth: 62 }, 2: { cellWidth: 28 },
@@ -432,13 +263,13 @@ export default function SHAPlanGenerator() {
     doc.text("4. FREMDRIFTSPLAN", 15, y); y += 4;
 
     const fremdriftHead = [["Arbeidsfase / aktivitet", "Oppstart", "Ferdig", "Ansvarlig", "Notat"]];
-    const fremdriftBody = fremdrift.map((f) => [f.arbeidsfase, f.startdato, f.sluttdato, f.ansvarlig, f.notat]);
+    const fremdriftBody = pdfFremdriftRader(fremdrift);
     autoTable(doc, {
       startY: y, margin: { left: 15, right: 15 },
       head: fremdriftHead,
       body: fremdriftBody,
       theme: "grid",
-      headStyles: { fillColor: [0, 81, 71], textColor: 255, fontSize: 8, fontStyle: "bold" },
+      headStyles: { fillColor: [...PDF_FARGER.navy], textColor: 255, fontSize: 8, fontStyle: "bold" },
       styles: { fontSize: 7.5, cellPadding: 2 },
       columnStyles: {
         0: { cellWidth: 55 }, 1: { cellWidth: 22 }, 2: { cellWidth: 22 },
@@ -457,8 +288,7 @@ export default function SHAPlanGenerator() {
       doc.text(`Side ${i} av ${pageCount}`, pageW - 15, 287, { align: "right" });
     }
 
-    const filnavn = `sha-plan-${(prosjekt.prosjektnavn || "ukjent").replace(/\s+/g, "-").toLowerCase()}.pdf`;
-    doc.save(filnavn);
+    doc.save(pdfFilnavn(prosjekt.prosjektnavn));
   }, [prosjekt, risikoer, fremdrift]);
 
   const nullstill = useCallback(() => {
@@ -469,455 +299,430 @@ export default function SHAPlanGenerator() {
     setFase(1);
   }, []);
 
+  const hoyrisiko = antallHoyrisiko(risikoer);
+
   // ── Render ────────────────────────────────────────────────────────────────
 
-  return (
-    <div style={{ maxWidth: "56rem", margin: "0 auto", padding: "1.5rem 1rem 4rem", fontFamily: "var(--font-sans)" }}>
+  const actions = (
+    <>
+      <Button variant="primary" icon="picture_as_pdf" onClick={genererPDF} disabled={!fase1Gyldig}>
+        Eksporter PDF
+      </Button>
+      <Button variant="danger" icon="delete_sweep" onClick={nullstill}>
+        Nullstill
+      </Button>
+    </>
+  );
 
-      {/* Top bar */}
-      <div style={{
-        display: "flex", alignItems: "center", gap: "0.625rem", flexWrap: "wrap",
-        background: "#fff", border: "1px solid #e2e8f0", borderRadius: "0.875rem",
-        padding: "0.75rem 1rem", marginBottom: "1.5rem",
-        position: "sticky", top: 0, zIndex: 10,
-        boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flex: 1 }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "#0d9488" }}>gavel</span>
-          <span style={{ fontWeight: 700, fontSize: "0.9375rem", color: "#1e293b" }}>SHA-Plan Generator</span>
-          <span style={{ background: "#d1fae5", color: "#005147", fontSize: "0.6rem", fontWeight: 700, padding: "0.2rem 0.5rem", borderRadius: "9999px", textTransform: "uppercase" }}>
-            Byggherreforskriften 2009
-          </span>
-        </div>
-        <button
-          onClick={genererPDF}
-          disabled={!fase1Gyldig}
-          style={{
-            display: "flex", alignItems: "center", gap: "0.375rem",
-            background: fase1Gyldig ? "#005147" : "#94a3b8", color: "#fff",
-            border: "none", borderRadius: "0.5rem", padding: "0.5rem 0.875rem",
-            fontSize: "0.8rem", fontWeight: 700, cursor: fase1Gyldig ? "pointer" : "not-allowed",
-          }}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>
-          Eksporter PDF
-        </button>
-        <button
-          onClick={nullstill}
-          style={{
-            display: "flex", alignItems: "center", gap: "0.375rem",
-            background: "#fee2e2", color: "#b91c1c",
-            border: "none", borderRadius: "0.5rem", padding: "0.5rem 0.875rem",
-            fontSize: "0.8rem", fontWeight: 700, cursor: "pointer",
-          }}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>delete_sweep</span>
-          Nullstill
-        </button>
+  const status = (
+    <StatGrid>
+      <Stat label="Påkrevde felt (fase 1)" icon="fact_check" value={fase1Gyldig ? "Utfylt" : "Mangler"} tone={fase1Gyldig ? "ok" : "warn"} />
+      <Stat label="SHA-risikoer" icon="warning" value={risikoer.length} />
+      <Stat label="Høyrisikoer (R ≥ 15)" icon="report" value={hoyrisiko} tone={hoyrisiko > 0 ? "danger" : "default"} />
+      <Stat label="Fremdriftsfaser" icon="calendar_today" value={fremdrift.length} />
+    </StatGrid>
+  );
+
+  const guide = (
+    <div className="grid gap-x-8 md:grid-cols-2">
+      <div>
+        <GuideSection title="Arbeidsflyt">
+          Fyll ut prosjektinformasjon (fase 1), kartlegg SHA-risikoer (fase 2), beskriv vernetiltak med ansvarlig og frist
+          (fase 3), og legg inn fremdriftsplan før du laster ned PDF (fase 4). Utkastet lagres i nettleseren så lenge fanen er åpen.
+        </GuideSection>
+        <GuideSection title="Krav for å gå videre">
+          Prosjektnavn, adresse og SHA-koordinator for utførelsesfasen (KU) må fylles ut før fase 2–4 og PDF-eksport låses opp.
+        </GuideSection>
       </div>
-
-      {/* Phase tabs */}
-      <FaseIndikator fase={fase} setFase={setFase} maxUnlocked={maxUnlocked} />
-
-      {/* ── FASE 1: Prosjektinformasjon ───────────────────────────────────── */}
-      {fase === 1 && (
-        <div>
-          <SeksjonKort title="Prosjektinformasjon" icon="business">
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "1rem" }}>
-              <Field label="Prosjektnavn" value={prosjekt.prosjektnavn} onChange={(v) => updP("prosjektnavn", v)} placeholder="f.eks. Nybygg Storgata 12" required />
-              <Field label="Adresse / lokasjon" value={prosjekt.adresse} onChange={(v) => updP("adresse", v)} placeholder="Gateadresse, postnummer, sted" required />
-              <Field label="Kontrakttype" value={prosjekt.kontrakttype} onChange={(v) => updP("kontrakttype", v)} placeholder="f.eks. NS 8405 / NS 8406 / NS 8407" />
-              <Field label="Planlagt oppstart" value={prosjekt.oppstart} onChange={(v) => updP("oppstart", v)} type="date" />
-              <Field label="Planlagt ferdigstillelse" value={prosjekt.ferdigstillelse} onChange={(v) => updP("ferdigstillelse", v)} type="date" />
-            </div>
-          </SeksjonKort>
-
-          <SeksjonKort title="Byggherre" icon="account_circle">
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "1rem" }}>
-              <Field label="Byggherre (navn / firma)" value={prosjekt.byggherre} onChange={(v) => updP("byggherre", v)} placeholder="Firma AS eller Fornavn Etternavn" />
-              <Field label="Org.nr (valgfritt)" value={prosjekt.byggherreOrgnr} onChange={(v) => updP("byggherreOrgnr", v)} placeholder="999 999 999" />
-              <Field label="Kontaktperson" value={prosjekt.byggherreKontakt} onChange={(v) => updP("byggherreKontakt", v)} placeholder="Navn + telefon" />
-              <Field label="E-post byggherre" value={prosjekt.byggherreEpost} onChange={(v) => updP("byggherreEpost", v)} type="email" placeholder="post@firma.no" />
-            </div>
-          </SeksjonKort>
-
-          <SeksjonKort title="SHA-koordinatorer" icon="supervisor_account">
-            <div style={{ marginBottom: "0.75rem" }}>
-              <p style={{ fontSize: "0.8rem", color: "#64748b", margin: "0 0 0.875rem" }}>
-                <strong>§ 13 Byggherreforskriften:</strong> Byggherre skal utpeke SHA-koordinator for prosjekteringsfasen og utførelsesfasen.
-              </p>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "1rem", marginBottom: "1rem" }}>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#0d9488", margin: "0 0 0.5rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Prosjekteringsfasen (KP)
-                </p>
-              </div>
-              <Field label="Navn" value={prosjekt.shaKoordProsjektering} onChange={(v) => updP("shaKoordProsjektering", v)} placeholder="Fornavn Etternavn" />
-              <Field label="Telefon" value={prosjekt.shaKoordProsjekteringTlf} onChange={(v) => updP("shaKoordProsjekteringTlf", v)} placeholder="+47 xxx xx xxx" />
-              <Field label="E-post" value={prosjekt.shaKoordProsjekteringEpost} onChange={(v) => updP("shaKoordProsjekteringEpost", v)} type="email" placeholder="post@firma.no" />
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "1rem" }}>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#0d9488", margin: "0 0 0.5rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Utførelsesfasen (KU) <span style={{ color: "#ef4444" }}>*</span>
-                </p>
-              </div>
-              <Field label="Navn" value={prosjekt.shaKoordUtforelse} onChange={(v) => updP("shaKoordUtforelse", v)} placeholder="Fornavn Etternavn" required />
-              <Field label="Telefon" value={prosjekt.shaKoordUtforelseTlf} onChange={(v) => updP("shaKoordUtforelseTlf", v)} placeholder="+47 xxx xx xxx" />
-              <Field label="E-post" value={prosjekt.shaKoordUtforeseEpost} onChange={(v) => updP("shaKoordUtforeseEpost", v)} type="email" placeholder="post@firma.no" />
-            </div>
-          </SeksjonKort>
-
-          <SeksjonKort title="Prosjektbeskrivelse og utarbeidelse" icon="description">
-            <div style={{ display: "grid", gap: "1rem" }}>
-              <TextArea
-                label="Prosjektbeskrivelse"
-                value={prosjekt.prosjektbeskrivelse}
-                onChange={(v) => updP("prosjektbeskrivelse", v)}
-                placeholder="Beskriv prosjektet, omfang, arbeidsoperasjoner og eventuelle spesielle risikoforhold..."
-                rows={4}
-              />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "1rem" }}>
-                <Field label="Utarbeidet av" value={prosjekt.utarbeidetAv} onChange={(v) => updP("utarbeidetAv", v)} placeholder="Navn på utarbeider" />
-                <Field label="Dato" value={prosjekt.utarbeidetDato} onChange={(v) => updP("utarbeidetDato", v)} type="date" />
-              </div>
-            </div>
-          </SeksjonKort>
-
-          {/* Valideringsstatus */}
-          {!fase1Gyldig && (
-            <div style={{ background: "#fef3c7", border: "1px solid #fbbf24", borderRadius: "0.625rem", padding: "0.75rem 1rem", marginBottom: "1rem", fontSize: "0.8125rem", color: "#92400e" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "15px", verticalAlign: "middle", marginRight: "0.375rem" }}>warning</span>
-              Fyll ut <strong>Prosjektnavn</strong>, <strong>Adresse</strong> og <strong>SHA-koordinator (utførelse)</strong> for å låse opp neste fase.
-            </div>
-          )}
-
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button
-              onClick={() => fase1Gyldig && setFase(2)}
-              disabled={!fase1Gyldig}
-              style={{
-                display: "flex", alignItems: "center", gap: "0.5rem",
-                background: fase1Gyldig ? "#005147" : "#94a3b8", color: "#fff",
-                border: "none", borderRadius: "0.625rem", padding: "0.75rem 1.5rem",
-                fontSize: "0.9rem", fontWeight: 700, cursor: fase1Gyldig ? "pointer" : "not-allowed",
-              }}
-            >
-              Neste: Risikoanalyse
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── FASE 2: Risikoanalyse ─────────────────────────────────────────── */}
-      {fase === 2 && (
-        <div>
-          <SeksjonKort title="SHA-risikoer" icon="warning">
-            {/* Import button */}
-            <div style={{ display: "flex", gap: "0.75rem", marginBottom: "1.25rem", flexWrap: "wrap", alignItems: "center" }}>
-              <button
-                onClick={importerFraSkaderisiko}
-                style={{
-                  display: "flex", alignItems: "center", gap: "0.5rem",
-                  background: "#d1fae5", color: "#005147", border: "1px solid #5eead4",
-                  borderRadius: "0.5rem", padding: "0.5rem 0.875rem",
-                  fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>download</span>
-                Importer fra Risikovurdering (NS 5815:2006)
-              </button>
-              {importStatus && (
-                <span style={{ fontSize: "0.8rem", color: importStatus.startsWith("✓") ? "#005147" : "#b91c1c", fontWeight: 600 }}>
-                  {importStatus}
-                </span>
-              )}
-            </div>
-
-            {/* Risk legend */}
-            <div style={{ display: "flex", gap: "0.875rem", marginBottom: "1rem", flexWrap: "wrap" }}>
-              {[{ label: "Lav R≤5", bg: "#d1fae5", color: "#065f46" }, { label: "Moderat R 6–14", bg: "#fef3c7", color: "#92400e" }, { label: "Høy R≥15", bg: "#fee2e2", color: "#b91c1c" }].map((l) => (
-                <div key={l.label} style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-                  <div style={{ width: "10px", height: "10px", borderRadius: "3px", background: l.bg, border: `1.5px solid ${l.color}` }} />
-                  <span style={{ fontSize: "0.73rem", color: "#64748b", fontWeight: 600 }}>{l.label}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Risk table */}
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem" }}>
-                <thead>
-                  <tr style={{ background: "#f8fafc" }}>
-                    {["Arbeidsfase", "Farekilder", "Risikobeskrivelse", "S", "K", "R", ""].map((h) => (
-                      <th key={h} style={{ padding: "0.5rem 0.5rem", textAlign: "left", fontWeight: 700, color: "#475569", fontSize: "0.73rem", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "2px solid #e2e8f0", whiteSpace: "nowrap" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {risikoer.map((r) => {
-                    const prod = r.s * r.k;
-                    return (
-                      <tr key={r.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                        <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                          <input value={r.arbeidsfase} onChange={(e) => updR(r.id, "arbeidsfase", e.target.value)}
-                            placeholder="Graving, stillas…"
-                            style={{ width: "100%", minWidth: "7rem", padding: "0.375rem 0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                        </td>
-                        <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                          <input value={r.farekilder} onChange={(e) => updR(r.id, "farekilder", e.target.value)}
-                            placeholder="Fall, klem…"
-                            style={{ width: "100%", minWidth: "7rem", padding: "0.375rem 0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                        </td>
-                        <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                          <input value={r.risikobeskrivelse} onChange={(e) => updR(r.id, "risikobeskrivelse", e.target.value)}
-                            placeholder="Beskriv risikoen…"
-                            style={{ width: "100%", minWidth: "10rem", padding: "0.375rem 0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                        </td>
-                        <td style={{ padding: "0.375rem 0.25rem", verticalAlign: "middle", textAlign: "center" }}>
-                          <select value={r.s} onChange={(e) => updR(r.id, "s", Number(e.target.value))}
-                            style={{ padding: "0.375rem 0.25rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem", width: "3rem" }}>
-                            {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
-                          </select>
-                        </td>
-                        <td style={{ padding: "0.375rem 0.25rem", verticalAlign: "middle", textAlign: "center" }}>
-                          <select value={r.k} onChange={(e) => updR(r.id, "k", Number(e.target.value))}
-                            style={{ padding: "0.375rem 0.25rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem", width: "3rem" }}>
-                            {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
-                          </select>
-                        </td>
-                        <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle", textAlign: "center" }}>
-                          <span style={{
-                            display: "inline-flex", alignItems: "center", justifyContent: "center",
-                            width: "2rem", height: "2rem", borderRadius: "0.375rem",
-                            background: riskBg(prod), color: riskColor(prod),
-                            fontWeight: 800, fontSize: "0.875rem",
-                          }}>{prod}</span>
-                        </td>
-                        <td style={{ padding: "0.375rem 0.25rem", verticalAlign: "middle", textAlign: "center" }}>
-                          <button onClick={() => setRisikoer((rs) => rs.filter((x) => x.id !== r.id))}
-                            style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8", padding: "0.25rem", borderRadius: "0.25rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>delete</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <button
-              onClick={() => setRisikoer((rs) => [...rs, newRisiko()])}
-              style={{
-                display: "flex", alignItems: "center", gap: "0.375rem", marginTop: "0.875rem",
-                background: "#f0fdf4", color: "#005147", border: "1.5px dashed #5eead4",
-                borderRadius: "0.5rem", padding: "0.5rem 1rem", fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>add</span>
-              Legg til risiko
-            </button>
-          </SeksjonKort>
-
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <button onClick={() => setFase(1)} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#f1f5f9", color: "#334155", border: "none", borderRadius: "0.625rem", padding: "0.75rem 1.25rem", fontSize: "0.875rem", fontWeight: 600, cursor: "pointer" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_back</span> Tilbake
-            </button>
-            <button onClick={() => setFase(3)} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#005147", color: "#fff", border: "none", borderRadius: "0.625rem", padding: "0.75rem 1.5rem", fontSize: "0.9rem", fontWeight: 700, cursor: "pointer" }}>
-              Neste: Vernetiltak <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── FASE 3: Vernetiltak ───────────────────────────────────────────── */}
-      {fase === 3 && (
-        <div>
-          <SeksjonKort title="Vernetiltak og rutiner" icon="health_and_safety">
-            <p style={{ fontSize: "0.8rem", color: "#64748b", margin: "0 0 1rem" }}>
-              Fyll ut tiltak, ansvarlig og frist for hver risiko fra Fase 2. Disse kobles direkte til SHA-planen.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
-              {risikoer.map((r, i) => {
-                const prod = r.s * r.k;
-                return (
-                  <div key={r.id} style={{
-                    border: "1px solid #e2e8f0", borderRadius: "0.75rem", padding: "1rem",
-                    borderLeft: `4px solid ${riskColor(prod)}`,
-                    background: "#fafafa",
-                  }}>
-                    <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", marginBottom: "0.75rem" }}>
-                      <span style={{ background: riskBg(prod), color: riskColor(prod), fontWeight: 800, fontSize: "0.875rem", padding: "0.25rem 0.5rem", borderRadius: "0.375rem", flexShrink: 0 }}>
-                        R={prod} {riskLabel(prod)}
-                      </span>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: "0.8125rem", color: "#1e293b" }}>
-                          {i + 1}. {r.arbeidsfase || "(Arbeidsfase ikke angitt)"} {r.farekilder ? `— ${r.farekilder}` : ""}
-                        </div>
-                        {r.risikobeskrivelse && (
-                          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.125rem" }}>{r.risikobeskrivelse}</div>
-                        )}
-                      </div>
-                    </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "0.75rem" }}>
-                      <div style={{ gridColumn: "1 / -1" }}>
-                        <TextArea
-                          label="Vernetiltak / forebyggende tiltak"
-                          value={r.tiltak}
-                          onChange={(v) => updR(r.id, "tiltak", v)}
-                          placeholder="Beskriv konkrete tiltak som reduserer risikoen…"
-                          rows={2}
-                        />
-                      </div>
-                      <Field label="Ansvarlig" value={r.ansvarlig} onChange={(v) => updR(r.id, "ansvarlig", v)} placeholder="Navn / funksjon" />
-                      <Field label="Frist" value={r.frist} onChange={(v) => updR(r.id, "frist", v)} type="date" />
-                      <div>
-                        <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 600, color: "#475569", marginBottom: "0.375rem" }}>Status</label>
-                        <select
-                          value={r.status}
-                          onChange={(e) => updR(r.id, "status", e.target.value)}
-                          style={{ width: "100%", padding: "0.5625rem 0.75rem", borderRadius: "0.5rem", border: "1.5px solid #e2e8f0", fontSize: "0.875rem", color: "#1e293b", background: "#fff" }}
-                        >
-                          <option value="åpen">Åpen</option>
-                          <option value="pågår">Pågår</option>
-                          <option value="lukket">Lukket</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {risikoer.length === 0 && (
-              <p style={{ fontSize: "0.875rem", color: "#94a3b8", textAlign: "center", padding: "2rem" }}>
-                Ingen risikoer lagt til i Fase 2. Gå tilbake og legg til risikoer.
-              </p>
-            )}
-          </SeksjonKort>
-
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <button onClick={() => setFase(2)} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#f1f5f9", color: "#334155", border: "none", borderRadius: "0.625rem", padding: "0.75rem 1.25rem", fontSize: "0.875rem", fontWeight: 600, cursor: "pointer" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_back</span> Tilbake
-            </button>
-            <button onClick={() => setFase(4)} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#005147", color: "#fff", border: "none", borderRadius: "0.625rem", padding: "0.75rem 1.5rem", fontSize: "0.9rem", fontWeight: 700, cursor: "pointer" }}>
-              Neste: Fremdrift & PDF <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── FASE 4: Fremdrift & PDF ───────────────────────────────────────── */}
-      {fase === 4 && (
-        <div>
-          <SeksjonKort title="Fremdriftsplan" icon="calendar_today">
-            <p style={{ fontSize: "0.8rem", color: "#64748b", margin: "0 0 1rem" }}>
-              Legg inn alle arbeidsfaser med oppstart, ferdigstillelse og ansvarlig.
-            </p>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem" }}>
-                <thead>
-                  <tr style={{ background: "#f8fafc" }}>
-                    {["Arbeidsfase / aktivitet", "Oppstart", "Ferdig", "Ansvarlig", "Notat", ""].map((h) => (
-                      <th key={h} style={{ padding: "0.5rem 0.5rem", textAlign: "left", fontWeight: 700, color: "#475569", fontSize: "0.73rem", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "2px solid #e2e8f0", whiteSpace: "nowrap" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {fremdrift.map((f) => (
-                    <tr key={f.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                      <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                        <input value={f.arbeidsfase} onChange={(e) => updF(f.id, "arbeidsfase", e.target.value)}
-                          placeholder="Grunnarbeider…"
-                          style={{ width: "100%", minWidth: "9rem", padding: "0.375rem 0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                      </td>
-                      <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                        <input type="date" value={f.startdato} onChange={(e) => updF(f.id, "startdato", e.target.value)}
-                          style={{ padding: "0.375rem 0.4rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                      </td>
-                      <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                        <input type="date" value={f.sluttdato} onChange={(e) => updF(f.id, "sluttdato", e.target.value)}
-                          style={{ padding: "0.375rem 0.4rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                      </td>
-                      <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                        <input value={f.ansvarlig} onChange={(e) => updF(f.id, "ansvarlig", e.target.value)}
-                          placeholder="Navn / firma"
-                          style={{ width: "100%", minWidth: "7rem", padding: "0.375rem 0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                      </td>
-                      <td style={{ padding: "0.375rem 0.375rem", verticalAlign: "middle" }}>
-                        <input value={f.notat} onChange={(e) => updF(f.id, "notat", e.target.value)}
-                          placeholder="Notat…"
-                          style={{ width: "100%", minWidth: "8rem", padding: "0.375rem 0.5rem", border: "1px solid #e2e8f0", borderRadius: "0.375rem", fontSize: "0.8rem" }} />
-                      </td>
-                      <td style={{ padding: "0.375rem 0.25rem", verticalAlign: "middle", textAlign: "center" }}>
-                        <button onClick={() => setFremdrift((fs) => fs.filter((x) => x.id !== f.id))}
-                          style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>delete</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <button
-              onClick={() => setFremdrift((fs) => [...fs, newFremdrift()])}
-              style={{
-                display: "flex", alignItems: "center", gap: "0.375rem", marginTop: "0.875rem",
-                background: "#f0fdf4", color: "#005147", border: "1.5px dashed #5eead4",
-                borderRadius: "0.5rem", padding: "0.5rem 1rem", fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>add</span>
-              Legg til fase
-            </button>
-          </SeksjonKort>
-
-          {/* PDF summary card */}
-          <div style={{ background: "linear-gradient(135deg, #004038 0%, #006b5e 100%)", borderRadius: "1rem", padding: "1.75rem", marginBottom: "1.25rem", color: "#fff" }}>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ fontSize: "1.0625rem", fontWeight: 800, margin: "0 0 0.375rem" }}>Klar til å eksportere SHA-planen</h3>
-                <p style={{ fontSize: "0.8125rem", color: "rgba(255,255,255,0.82)", margin: 0 }}>
-                  PDF-dokumentet inneholder alle 4 seksjoner: prosjektinformasjon, risikoanalyse, vernetiltak og fremdriftsplan — klart til å levere iht. Byggherreforskriften § 8.
-                </p>
-                <div style={{ display: "flex", gap: "1.5rem", marginTop: "0.875rem", flexWrap: "wrap" }}>
-                  <div style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.7)" }}>
-                    <strong style={{ color: "#fff" }}>{risikoer.length}</strong> SHA-risikoer
-                  </div>
-                  <div style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.7)" }}>
-                    <strong style={{ color: "#fff" }}>{risikoer.filter((r) => r.s * r.k >= 15).length}</strong> høyrisikoer
-                  </div>
-                  <div style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.7)" }}>
-                    <strong style={{ color: "#fff" }}>{fremdrift.length}</strong> fremdriftsfaser
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={genererPDF}
-                style={{
-                  display: "flex", alignItems: "center", gap: "0.5rem",
-                  background: "#fff", color: "#005147", border: "none",
-                  borderRadius: "0.625rem", padding: "0.875rem 1.5rem",
-                  fontSize: "0.9375rem", fontWeight: 800, cursor: "pointer",
-                  flexShrink: 0,
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>picture_as_pdf</span>
-                Last ned SHA-plan PDF
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "flex-start" }}>
-            <button onClick={() => setFase(3)} style={{ display: "flex", alignItems: "center", gap: "0.5rem", background: "#f1f5f9", color: "#334155", border: "none", borderRadius: "0.625rem", padding: "0.75rem 1.25rem", fontSize: "0.875rem", fontWeight: 600, cursor: "pointer" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_back</span> Tilbake
-            </button>
-          </div>
-        </div>
-      )}
+      <div>
+        <GuideSection title="Risikotall">
+          <GuideFormula><span className="num">R = S × K</span> (sannsynlighet 1–5 × konsekvens 1–5)</GuideFormula>
+          <span className="flex flex-wrap gap-2">
+            <Badge tone="ok">Lav R ≤ 5</Badge>
+            <Badge tone="warn">Moderat R 6–14</Badge>
+            <Badge tone="danger">Høy R ≥ 15</Badge>
+          </span>
+        </GuideSection>
+        <GuideSection title="PDF-innhold">
+          Prosjektinformasjon, risikoanalyse, vernetiltak og fremdriftsplan — klart til å levere iht. Byggherreforskriften § 8.
+        </GuideSection>
+      </div>
     </div>
+  );
+
+  return (
+    <CalculatorLayout wide actions={actions} result={status} guide={guide}>
+      <div className="flex flex-col gap-6">
+        <FaseIndikator fase={fase} setFase={setFase} maxUnlocked={maxUnlocked} />
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={fase}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="flex flex-col gap-6"
+          >
+            {/* ── FASE 1: Prosjektinformasjon ───────────────────────────────── */}
+            {fase === 1 && (
+              <>
+                <div className="grid gap-6 lg:grid-cols-2 items-start">
+                  <Panel title="Prosjektinformasjon" icon="business">
+                    <FieldGrid>
+                      <Field label="Prosjektnavn *" className="sm:col-span-2">
+                        <Input value={prosjekt.prosjektnavn} onChange={(e) => updP("prosjektnavn", e.target.value)} placeholder="f.eks. Nybygg Storgata 12" required aria-invalid={!prosjekt.prosjektnavn} />
+                      </Field>
+                      <Field label="Adresse / lokasjon *" className="sm:col-span-2">
+                        <Input value={prosjekt.adresse} onChange={(e) => updP("adresse", e.target.value)} placeholder="Gateadresse, postnummer, sted" required aria-invalid={!prosjekt.adresse} />
+                      </Field>
+                      <Field label="Kontrakttype" className="sm:col-span-2">
+                        <Input value={prosjekt.kontrakttype} onChange={(e) => updP("kontrakttype", e.target.value)} placeholder="f.eks. NS 8405 / NS 8406 / NS 8407" />
+                      </Field>
+                      <Field label="Planlagt oppstart">
+                        <Input type="date" value={prosjekt.oppstart} onChange={(e) => updP("oppstart", e.target.value)} />
+                      </Field>
+                      <Field label="Planlagt ferdigstillelse">
+                        <Input type="date" value={prosjekt.ferdigstillelse} onChange={(e) => updP("ferdigstillelse", e.target.value)} />
+                      </Field>
+                    </FieldGrid>
+                  </Panel>
+
+                  <Panel title="Byggherre" icon="account_circle">
+                    <FieldGrid>
+                      <Field label="Byggherre (navn / firma)" className="sm:col-span-2">
+                        <Input value={prosjekt.byggherre} onChange={(e) => updP("byggherre", e.target.value)} placeholder="Firma AS eller Fornavn Etternavn" />
+                      </Field>
+                      <Field label="Org.nr" optional>
+                        <Input value={prosjekt.byggherreOrgnr} onChange={(e) => updP("byggherreOrgnr", e.target.value)} placeholder="999 999 999" />
+                      </Field>
+                      <Field label="Kontaktperson">
+                        <Input value={prosjekt.byggherreKontakt} onChange={(e) => updP("byggherreKontakt", e.target.value)} placeholder="Navn + telefon" />
+                      </Field>
+                      <Field label="E-post byggherre" className="sm:col-span-2">
+                        <Input type="email" value={prosjekt.byggherreEpost} onChange={(e) => updP("byggherreEpost", e.target.value)} placeholder="post@firma.no" />
+                      </Field>
+                    </FieldGrid>
+                  </Panel>
+                </div>
+
+                <Panel
+                  title="SHA-koordinatorer"
+                  icon="supervisor_account"
+                  description={<><strong className="text-navy">§ 13 Byggherreforskriften:</strong> Byggherre skal utpeke SHA-koordinator for prosjekteringsfasen og utførelsesfasen.</>}
+                >
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <div>
+                      <SectionLabel className="mb-3">Prosjekteringsfasen (KP)</SectionLabel>
+                      <FieldGrid>
+                        <Field label="Navn" className="sm:col-span-2">
+                          <Input value={prosjekt.shaKoordProsjektering} onChange={(e) => updP("shaKoordProsjektering", e.target.value)} placeholder="Fornavn Etternavn" />
+                        </Field>
+                        <Field label="Telefon">
+                          <Input type="tel" value={prosjekt.shaKoordProsjekteringTlf} onChange={(e) => updP("shaKoordProsjekteringTlf", e.target.value)} placeholder="+47 xxx xx xxx" />
+                        </Field>
+                        <Field label="E-post">
+                          <Input type="email" value={prosjekt.shaKoordProsjekteringEpost} onChange={(e) => updP("shaKoordProsjekteringEpost", e.target.value)} placeholder="post@firma.no" />
+                        </Field>
+                      </FieldGrid>
+                    </div>
+                    <div>
+                      <SectionLabel className="mb-3">Utførelsesfasen (KU) – påkrevd</SectionLabel>
+                      <FieldGrid>
+                        <Field label="Navn *" className="sm:col-span-2">
+                          <Input value={prosjekt.shaKoordUtforelse} onChange={(e) => updP("shaKoordUtforelse", e.target.value)} placeholder="Fornavn Etternavn" required aria-invalid={!prosjekt.shaKoordUtforelse} />
+                        </Field>
+                        <Field label="Telefon">
+                          <Input type="tel" value={prosjekt.shaKoordUtforelseTlf} onChange={(e) => updP("shaKoordUtforelseTlf", e.target.value)} placeholder="+47 xxx xx xxx" />
+                        </Field>
+                        <Field label="E-post">
+                          <Input type="email" value={prosjekt.shaKoordUtforeseEpost} onChange={(e) => updP("shaKoordUtforeseEpost", e.target.value)} placeholder="post@firma.no" />
+                        </Field>
+                      </FieldGrid>
+                    </div>
+                  </div>
+                </Panel>
+
+                <Panel title="Prosjektbeskrivelse og utarbeidelse" icon="description">
+                  <div className="grid gap-4">
+                    <Field label="Prosjektbeskrivelse">
+                      <Textarea
+                        value={prosjekt.prosjektbeskrivelse}
+                        onChange={(e) => updP("prosjektbeskrivelse", e.target.value)}
+                        placeholder="Beskriv prosjektet, omfang, arbeidsoperasjoner og eventuelle spesielle risikoforhold..."
+                        rows={4}
+                      />
+                    </Field>
+                    <FieldGrid>
+                      <Field label="Utarbeidet av">
+                        <Input value={prosjekt.utarbeidetAv} onChange={(e) => updP("utarbeidetAv", e.target.value)} placeholder="Navn på utarbeider" />
+                      </Field>
+                      <Field label="Dato">
+                        <Input type="date" value={prosjekt.utarbeidetDato} onChange={(e) => updP("utarbeidetDato", e.target.value)} />
+                      </Field>
+                    </FieldGrid>
+                  </div>
+                </Panel>
+
+                {!fase1Gyldig && (
+                  <Alert tone="warn">
+                    Fyll ut <strong>Prosjektnavn</strong>, <strong>Adresse</strong> og <strong>SHA-koordinator (utførelse)</strong> for å låse opp neste fase.
+                  </Alert>
+                )}
+
+                <div className="flex justify-end">
+                  <Button variant="primary" size="lg" iconRight="arrow_forward" onClick={() => fase1Gyldig && setFase(2)} disabled={!fase1Gyldig}>
+                    Neste: Risikoanalyse
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {/* ── FASE 2: Risikoanalyse ─────────────────────────────────────── */}
+            {fase === 2 && (
+              <>
+                <Panel
+                  title="SHA-risikoer"
+                  icon="warning"
+                  description="Sannsynlighet (S) og konsekvens (K) fra 1 til 5. Risikotallet R = S × K."
+                >
+                  <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:flex-wrap sm:items-center">
+                    <Button icon="download" onClick={importerFraSkaderisiko} className="whitespace-normal text-left h-auto min-h-10 py-2">
+                      Importer fra Risikovurdering (NS 5815:2006)
+                    </Button>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Fargeforklaring">
+                      <Badge tone="ok">Lav R≤5</Badge>
+                      <Badge tone="warn">Moderat R 6–14</Badge>
+                      <Badge tone="danger">Høy R≥15</Badge>
+                    </div>
+                  </div>
+
+                  {importStatus && (
+                    <Alert tone={importStatus.startsWith("✓") ? "ok" : "danger"} className="mb-4">{importStatus}</Alert>
+                  )}
+
+                  <div className="overflow-x-auto border border-line rounded-lg">
+                    <table className="bn-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Arbeidsfase</th>
+                          <th scope="col">Farekilder</th>
+                          <th scope="col">Risikobeskrivelse</th>
+                          <th scope="col" className="text-center"><abbr title="Sannsynlighet">S</abbr></th>
+                          <th scope="col" className="text-center"><abbr title="Konsekvens">K</abbr></th>
+                          <th scope="col" className="text-center"><abbr title="Risikotall">R</abbr></th>
+                          <th scope="col"><span className="sr-only">Handlinger</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <AnimatePresence initial={false}>
+                          {risikoer.map((r, i) => {
+                            const prod = r.s * r.k;
+                            const nivå = riskLabel(prod);
+                            return (
+                              <motion.tr key={r.id} {...ROW_ANIM}>
+                                <td>
+                                  <input className={`${TABLE_CONTROL} min-w-[7rem]`} value={r.arbeidsfase} onChange={(e) => updR(r.id, "arbeidsfase", e.target.value)}
+                                    placeholder="Graving, stillas…" aria-label={`Arbeidsfase, risiko ${i + 1}`} />
+                                </td>
+                                <td>
+                                  <input className={`${TABLE_CONTROL} min-w-[7rem]`} value={r.farekilder} onChange={(e) => updR(r.id, "farekilder", e.target.value)}
+                                    placeholder="Fall, klem…" aria-label={`Farekilder, risiko ${i + 1}`} />
+                                </td>
+                                <td>
+                                  <input className={`${TABLE_CONTROL} min-w-[10rem]`} value={r.risikobeskrivelse} onChange={(e) => updR(r.id, "risikobeskrivelse", e.target.value)}
+                                    placeholder="Beskriv risikoen…" aria-label={`Risikobeskrivelse, risiko ${i + 1}`} />
+                                </td>
+                                <td className="text-center">
+                                  <select className={`${TABLE_CONTROL} w-14! num`} value={r.s} onChange={(e) => updR(r.id, "s", Number(e.target.value))} aria-label={`Sannsynlighet, risiko ${i + 1}`}>
+                                    {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                                  </select>
+                                </td>
+                                <td className="text-center">
+                                  <select className={`${TABLE_CONTROL} w-14! num`} value={r.k} onChange={(e) => updR(r.id, "k", Number(e.target.value))} aria-label={`Konsekvens, risiko ${i + 1}`}>
+                                    {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                                  </select>
+                                </td>
+                                <td className="text-center">
+                                  <span title={nivå} className={`inline-grid place-items-center w-8 h-8 rounded-md num font-bold text-[0.875rem] ${NIVA_CELLE[nivå]}`}>
+                                    {prod}
+                                  </span>
+                                  <span className="sr-only"> {nivå}</span>
+                                </td>
+                                <td>
+                                  <button type="button" onClick={() => setRisikoer((rs) => rs.filter((x) => x.id !== r.id))}
+                                    aria-label={`Slett risiko ${i + 1}`} title="Slett risiko" className={SLETT_KNAPP}>
+                                    <Icon name="delete" size={18} />
+                                  </button>
+                                </td>
+                              </motion.tr>
+                            );
+                          })}
+                        </AnimatePresence>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <Button icon="add" className="mt-4" onClick={() => setRisikoer((rs) => [...rs, newRisiko()])}>
+                    Legg til risiko
+                  </Button>
+                </Panel>
+
+                <div className="flex justify-between gap-3">
+                  <Button variant="ghost" size="lg" icon="arrow_back" onClick={() => setFase(1)}>Tilbake</Button>
+                  <Button variant="primary" size="lg" iconRight="arrow_forward" onClick={() => setFase(3)}>Neste: Vernetiltak</Button>
+                </div>
+              </>
+            )}
+
+            {/* ── FASE 3: Vernetiltak ───────────────────────────────────────── */}
+            {fase === 3 && (
+              <>
+                <Panel
+                  title="Vernetiltak og rutiner"
+                  icon="health_and_safety"
+                  description="Fyll ut tiltak, ansvarlig og frist for hver risiko fra Fase 2. Disse kobles direkte til SHA-planen."
+                >
+                  <div className="flex flex-col gap-4">
+                    {risikoer.map((r, i) => {
+                      const prod = r.s * r.k;
+                      const nivå = riskLabel(prod);
+                      return (
+                        <div key={r.id} className={`border border-line border-l-4 ${NIVA_KANT[nivå]} rounded-lg p-4 bg-mist/60`}>
+                          <div className="flex items-start gap-3 mb-3">
+                            <Badge tone={NIVA_TONE[nivå]} mono className="shrink-0">R={prod} {nivå}</Badge>
+                            <div className="min-w-0">
+                              <h3 className="font-sans text-[0.8125rem] font-semibold text-navy break-words">
+                                {i + 1}. {r.arbeidsfase || "(Arbeidsfase ikke angitt)"} {r.farekilder ? `— ${r.farekilder}` : ""}
+                              </h3>
+                              {r.risikobeskrivelse && (
+                                <p className="text-[0.75rem] text-steel mt-0.5 break-words">{r.risikobeskrivelse}</p>
+                              )}
+                            </div>
+                          </div>
+                          <FieldGrid cols={3}>
+                            <Field label="Vernetiltak / forebyggende tiltak" className="sm:col-span-2 lg:col-span-3">
+                              <Textarea value={r.tiltak} onChange={(e) => updR(r.id, "tiltak", e.target.value)}
+                                placeholder="Beskriv konkrete tiltak som reduserer risikoen…" rows={2} />
+                            </Field>
+                            <Field label="Ansvarlig">
+                              <Input value={r.ansvarlig} onChange={(e) => updR(r.id, "ansvarlig", e.target.value)} placeholder="Navn / funksjon" />
+                            </Field>
+                            <Field label="Frist">
+                              <Input type="date" value={r.frist} onChange={(e) => updR(r.id, "frist", e.target.value)} />
+                            </Field>
+                            <Field label="Status">
+                              <Select value={r.status} onChange={(e) => updR(r.id, "status", e.target.value)}>
+                                <option value="åpen">Åpen</option>
+                                <option value="pågår">Pågår</option>
+                                <option value="lukket">Lukket</option>
+                              </Select>
+                            </Field>
+                          </FieldGrid>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {risikoer.length === 0 && (
+                    <EmptyState icon="playlist_remove" title="Ingen risikoer lagt til i Fase 2.">
+                      Gå tilbake og legg til risikoer.
+                    </EmptyState>
+                  )}
+                </Panel>
+
+                <div className="flex justify-between gap-3">
+                  <Button variant="ghost" size="lg" icon="arrow_back" onClick={() => setFase(2)}>Tilbake</Button>
+                  <Button variant="primary" size="lg" iconRight="arrow_forward" onClick={() => setFase(4)}>Neste: Fremdrift & PDF</Button>
+                </div>
+              </>
+            )}
+
+            {/* ── FASE 4: Fremdrift & PDF ───────────────────────────────────── */}
+            {fase === 4 && (
+              <>
+                <Panel title="Fremdriftsplan" icon="calendar_today" description="Legg inn alle arbeidsfaser med oppstart, ferdigstillelse og ansvarlig.">
+                  <div className="overflow-x-auto border border-line rounded-lg">
+                    <table className="bn-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Arbeidsfase / aktivitet</th>
+                          <th scope="col">Oppstart</th>
+                          <th scope="col">Ferdig</th>
+                          <th scope="col">Ansvarlig</th>
+                          <th scope="col">Notat</th>
+                          <th scope="col"><span className="sr-only">Handlinger</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <AnimatePresence initial={false}>
+                          {fremdrift.map((f, i) => (
+                            <motion.tr key={f.id} {...ROW_ANIM}>
+                              <td>
+                                <input className={`${TABLE_CONTROL} min-w-[9rem]`} value={f.arbeidsfase} onChange={(e) => updF(f.id, "arbeidsfase", e.target.value)}
+                                  placeholder="Grunnarbeider…" aria-label={`Arbeidsfase / aktivitet, rad ${i + 1}`} />
+                              </td>
+                              <td>
+                                <input type="date" className={`${TABLE_CONTROL} w-auto! num`} value={f.startdato} onChange={(e) => updF(f.id, "startdato", e.target.value)}
+                                  aria-label={`Oppstart, rad ${i + 1}`} />
+                              </td>
+                              <td>
+                                <input type="date" className={`${TABLE_CONTROL} w-auto! num`} value={f.sluttdato} onChange={(e) => updF(f.id, "sluttdato", e.target.value)}
+                                  aria-label={`Ferdig, rad ${i + 1}`} />
+                              </td>
+                              <td>
+                                <input className={`${TABLE_CONTROL} min-w-[7rem]`} value={f.ansvarlig} onChange={(e) => updF(f.id, "ansvarlig", e.target.value)}
+                                  placeholder="Navn / firma" aria-label={`Ansvarlig, rad ${i + 1}`} />
+                              </td>
+                              <td>
+                                <input className={`${TABLE_CONTROL} min-w-[8rem]`} value={f.notat} onChange={(e) => updF(f.id, "notat", e.target.value)}
+                                  placeholder="Notat…" aria-label={`Notat, rad ${i + 1}`} />
+                              </td>
+                              <td>
+                                <button type="button" onClick={() => setFremdrift((fs) => fs.filter((x) => x.id !== f.id))}
+                                  aria-label={`Slett fremdriftsfase ${i + 1}`} title="Slett fase" className={SLETT_KNAPP}>
+                                  <Icon name="delete" size={18} />
+                                </button>
+                              </td>
+                            </motion.tr>
+                          ))}
+                        </AnimatePresence>
+                      </tbody>
+                    </table>
+                  </div>
+                  <Button icon="add" className="mt-4" onClick={() => setFremdrift((fs) => [...fs, newFremdrift()])}>
+                    Legg til fase
+                  </Button>
+                </Panel>
+
+                {/* PDF summary card */}
+                <section aria-labelledby="sha-eksport-tittel" className="relative overflow-hidden rounded-xl bg-navy text-white p-5 sm:p-6 shadow-card">
+                  <span className="absolute inset-x-0 top-0 h-1 bg-orange" aria-hidden />
+                  <div className="flex flex-col gap-4 md:flex-row md:items-center">
+                    <div className="flex-1 min-w-0">
+                      <h2 id="sha-eksport-tittel" className="text-[1.0625rem] font-extrabold text-white">Klar til å eksportere SHA-planen</h2>
+                      <p className="mt-1 text-[0.8125rem] text-white/80 leading-relaxed">
+                        PDF-dokumentet inneholder alle 4 seksjoner: prosjektinformasjon, risikoanalyse, vernetiltak og fremdriftsplan — klart til å levere iht. Byggherreforskriften § 8.
+                      </p>
+                      <ul className="flex flex-wrap gap-x-6 gap-y-1 mt-3 text-[0.8125rem] text-white/75">
+                        <li><strong className="num text-white">{risikoer.length}</strong> SHA-risikoer</li>
+                        <li><strong className="num text-white">{hoyrisiko}</strong> høyrisikoer</li>
+                        <li><strong className="num text-white">{fremdrift.length}</strong> fremdriftsfaser</li>
+                      </ul>
+                    </div>
+                    <Button variant="primary" size="lg" icon="picture_as_pdf" onClick={genererPDF} className="shrink-0">
+                      Last ned SHA-plan PDF
+                    </Button>
+                  </div>
+                </section>
+
+                <div className="flex justify-start">
+                  <Button variant="ghost" size="lg" icon="arrow_back" onClick={() => setFase(3)}>Tilbake</Button>
+                </div>
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </CalculatorLayout>
   );
 }

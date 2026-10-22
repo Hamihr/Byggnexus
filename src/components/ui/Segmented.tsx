@@ -52,7 +52,7 @@ export default function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
             className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors ${
-              size === "sm" ? "h-7 px-2.5 text-[0.75rem]" : "h-8 px-3 text-[0.8125rem]"
+              size === "sm" ? "h-10 sm:h-7 px-2.5 text-[0.75rem]" : "h-10 sm:h-8 px-3 text-[0.8125rem]"
             } ${active ? "text-navy" : "text-steel hover:text-navy"}`}
           >
             {active && (

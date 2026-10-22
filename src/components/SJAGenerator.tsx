@@ -1,87 +1,31 @@
 "use client";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, type KeyboardEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
+import {
+  CalculatorLayout, Panel, Field, Input, FieldGrid, TABLE_CONTROL, Button,
+  StatGrid, Stat, Badge, Alert, EmptyState, Icon,
+} from "@/components/ui";
+import {
+  type SJARad, type SJAHeader, type Mal,
+  riskLabel, alarpBrudd, harAlarpAdvarsel as finnAlarpAdvarsel, oppsummering,
+  lagRad, raderForMal, standardHeader,
+  dokumentId, pdfMeta, pdfTabellRad, pdfRisikoFarge, pdfFilnavn,
+} from "@/lib/beregninger/sja";
 
-/* ─── Types ─────────────────────────────────────────────── */
-interface SJARad {
-  id: string;
-  operasjon: string;
-  fare: string;
-  s: number;
-  k: number;
-  tiltak: string;
-  restS: number;
-  restK: number;
-  ansvarlig: string;
-  nsRef: string;
-}
-
-interface SJAHeader {
-  prosjekt: string;
-  dato: string;
-  sted: string;
-  ansvarlig: string;
-  leder: string;
-}
-
-type Mal = "tom" | "stilas" | "graving" | "elektro";
-
-/* ─── Risiko-helpers ─────────────────────────────────────── */
-function riskFarge(r: number): string {
-  if (r <= 5) return "#16a34a";
-  if (r <= 12) return "#d97706";
-  return "#dc2626";
-}
-function riskLabel(r: number): string {
-  if (r <= 5) return "Lav";
-  if (r <= 12) return "Middels";
-  return "Høy";
-}
-
-/* ─── Mal-data ───────────────────────────────────────────── */
-const MAL_DATA: Record<Mal, Partial<SJARad>[]> = {
-  tom: [],
-  stilas: [
-    { operasjon: "Montere stilas", fare: "Fall fra høyde", s: 3, k: 5, tiltak: "Sikkerhetsele og fallsikring", restS: 2, restK: 3, ansvarlig: "Arbeidsleder", nsRef: "AML §4-4" },
-    { operasjon: "Kontroll av rød lapp", fare: "Bruk av godkjent stilas", s: 2, k: 4, tiltak: "Visuell kontroll og sjekkliste", restS: 1, restK: 2, ansvarlig: "HMS-ansvarlig", nsRef: "NS 5814" },
-    { operasjon: "Sikring av verktøy", fare: "Fallende gjenstander", s: 3, k: 4, tiltak: "Verktøynett og sikkerhetsline", restS: 1, restK: 3, ansvarlig: "Arbeidstaker", nsRef: "AML §4-4" },
-  ],
-  graving: [
-    { operasjon: "Grøftegraving", fare: "Rasefare – ras av grøftekanter", s: 4, k: 5, tiltak: "Spunt eller skråing iht. NGF-norm", restS: 2, restK: 3, ansvarlig: "Maskinfører", nsRef: "Byggherreforskriften §17" },
-    { operasjon: "Kabelpåvisning", fare: "Skade på kabler og ledninger", s: 4, k: 4, tiltak: "Innhent kart fra Geomatikk, manuell avsøking", restS: 1, restK: 3, ansvarlig: "Arbeidsleder", nsRef: "Graveforskriften" },
-    { operasjon: "Adgangskontroll til grøft", fare: "Uvedkommende i faresone", s: 2, k: 5, tiltak: "Gjerde og skilting av arbeidsone", restS: 1, restK: 2, ansvarlig: "HMS-ansvarlig", nsRef: "AML §4-1" },
-  ],
-  elektro: [
-    { operasjon: "Spenningstesting", fare: "Elektrisk støt", s: 4, k: 5, tiltak: "Bruk av spenningsdetektor og verneutstyr", restS: 2, restK: 3, ansvarlig: "Elinstallatør", nsRef: "NEK 400" },
-    { operasjon: "Låsing av tavle (LOTO)", fare: "Uventet spenningssetting", s: 4, k: 5, tiltak: "Lås og merk prosedyre (LMKB)", restS: 1, restK: 2, ansvarlig: "Fagleder elektro", nsRef: "FSE §11" },
-    { operasjon: "Sluttkontroll etter arbeid", fare: "Feil i anlegg etter kopling", s: 3, k: 4, tiltak: "Funksjonstest og dokumentasjon iht. NEK 405", restS: 1, restK: 2, ansvarlig: "Elinstallatør", nsRef: "NEK 405" },
-  ],
-};
-
-function lagRad(partial: Partial<SJARad> = {}): SJARad {
-  return {
-    id: Math.random().toString(36).slice(2),
-    operasjon: "", fare: "", s: 3, k: 3,
-    tiltak: "", restS: 1, restK: 2,
-    ansvarlig: "", nsRef: "NS 5814",
-    ...partial,
-  };
-}
+/* Samme terskler som riskLabel: Lav ≤ 5, Middels ≤ 12, Høy ellers */
+const RISIKO_TONE: Record<string, "ok" | "warn" | "danger"> = { Lav: "ok", Middels: "warn", Høy: "danger" };
 
 /* ─── Dropdown ───────────────────────────────────────────── */
-function TallDropdown({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function TallDropdown({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
-      style={{
-        width: "3rem", padding: "0.25rem", borderRadius: "0.375rem",
-        border: "1px solid rgba(0,81,71,0.25)", backgroundColor: "white",
-        fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif",
-        textAlign: "center", cursor: "pointer",
-      }}
+      aria-label={label}
+      className={`${TABLE_CONTROL} num w-14 text-center cursor-pointer`}
     >
       {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
     </select>
@@ -91,93 +35,123 @@ function TallDropdown({ value, onChange }: { value: number; onChange: (v: number
 /* ─── RisikoBadge ────────────────────────────────────────── */
 function RisikoBadge({ s, k }: { s: number; k: number }) {
   const r = s * k;
-  const farge = riskFarge(r);
   const label = riskLabel(r);
   return (
-    <div style={{
-      display: "flex", flexDirection: "column", alignItems: "center", gap: "0.125rem",
-    }}>
-      <span style={{
-        fontWeight: 700, fontSize: "1rem",
-        color: farge,
-      }}>{r}</span>
-      <span style={{
-        fontSize: "0.625rem", fontWeight: 600, letterSpacing: "0.05em",
-        color: farge, textTransform: "uppercase",
-      }}>{label}</span>
-    </div>
+    <Badge tone={RISIKO_TONE[label]}>
+      <span className="num text-[0.8125rem]">{r}</span>
+      <span className="uppercase">{label}</span>
+    </Badge>
   );
 }
 
-/* ─── Mal-modal ──────────────────────────────────────────── */
-function MalModal({ onValg }: { onValg: (m: Mal) => void }) {
-  const maler: { id: Mal; ikon: string; navn: string; besk: string }[] = [
-    { id: "tom", ikon: "📋", navn: "Tom SJA", besk: "Tomt skjema — fyll inn selv" },
-    { id: "stilas", ikon: "🏗️", navn: "Stilas / Høydearbeid", besk: "Forhåndsutfylt med typiske fallrisikoer" },
-    { id: "graving", ikon: "🚜", navn: "Graving / Grøftearbeid", besk: "Rasefare, kabelpåvisning og adgangskontroll" },
-    { id: "elektro", ikon: "⚡", navn: "Elektro / LOTO", besk: "Spenningstesting, låsing av tavle, sluttkontroll" },
-  ];
+/* ─── Mal-dialog ─────────────────────────────────────────── */
+const MALER: { id: Mal; ikon: string; navn: string; besk: string }[] = [
+  { id: "tom", ikon: "description", navn: "Tom SJA", besk: "Tomt skjema — fyll inn selv" },
+  { id: "stilas", ikon: "construction", navn: "Stilas / Høydearbeid", besk: "Forhåndsutfylt med typiske fallrisikoer" },
+  { id: "graving", ikon: "agriculture", navn: "Graving / Grøftearbeid", besk: "Rasefare, kabelpåvisning og adgangskontroll" },
+  { id: "elektro", ikon: "bolt", navn: "Elektro / LOTO", besk: "Spenningstesting, låsing av tavle, sluttkontroll" },
+];
+
+function MalDialog({ onValg, onLukk }: { onValg: (m: Mal) => void; onLukk: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const forrige = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    ref.current?.querySelector<HTMLElement>("[data-mal]")?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      forrige?.focus?.();
+    };
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); onLukk(); return; }
+    if (e.key !== "Tab" || !ref.current) return;
+    // Hold fokus inne i dialogen
+    const knapper = ref.current.querySelectorAll<HTMLElement>("button");
+    const første = knapper[0], siste = knapper[knapper.length - 1];
+    if (e.shiftKey && document.activeElement === første) { e.preventDefault(); siste.focus(); }
+    else if (!e.shiftKey && document.activeElement === siste) { e.preventDefault(); første.focus(); }
+  };
 
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 1000,
-      backgroundColor: "rgba(0,0,0,0.45)", backdropFilter: "blur(4px)",
-      display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem",
-    }}>
-      <div style={{
-        backgroundColor: "var(--color-surface-lowest, #fdfcfb)",
-        borderRadius: "1.25rem",
-        padding: "2rem",
-        maxWidth: "32rem", width: "100%",
-        boxShadow: "0 24px 64px rgba(0,0,0,0.18)",
-      }}>
-        <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#005147", marginBottom: "0.375rem" }}>
-          Start ny SJA
-        </h2>
-        <p style={{ fontSize: "0.8125rem", color: "#64748b", marginBottom: "1.5rem" }}>
-          Velg en mal eller start med tomt skjema.
-        </p>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-          {maler.map((m) => (
+    <motion.div
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-navy/50"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      onMouseDown={onLukk}
+    >
+      <motion.div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sja-mal-tittel"
+        aria-describedby="sja-mal-besk"
+        onKeyDown={onKeyDown}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="w-full max-w-[34rem] max-h-[calc(100dvh-2rem)] overflow-y-auto bg-paper rounded-xl border border-line shadow-pop"
+        initial={{ opacity: 0, y: 8, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 6, scale: 0.98 }}
+        transition={{ duration: 0.18, ease: "easeOut" }}
+      >
+        <div className="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-line">
+          <span className="grid place-items-center w-9 h-9 rounded-lg bg-navy text-white shrink-0">
+            <Icon name="verified_user" size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="sja-mal-tittel" className="text-[1.125rem] font-extrabold leading-snug">Start ny SJA</h2>
+            <p id="sja-mal-besk" className="text-[0.8125rem] text-steel mt-0.5">Velg en mal eller start med tomt skjema.</p>
+          </div>
+          <button
+            type="button"
+            onClick={onLukk}
+            aria-label="Lukk dialogen"
+            className="grid place-items-center w-10 h-10 -mr-2 -mt-1 rounded-md text-steel hover:bg-navy-100 hover:text-navy transition-colors"
+          >
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-5">
+          {MALER.map((m) => (
             <button
               key={m.id}
+              type="button"
+              data-mal
               onClick={() => onValg(m.id)}
-              style={{
-                textAlign: "left", padding: "1rem", borderRadius: "0.875rem",
-                border: `1.5px solid ${m.id === "tom" ? "#723521" : "#005147"}`,
-                backgroundColor: "white",
-                cursor: "pointer", fontFamily: "Manrope, sans-serif",
-                transition: "transform 120ms, box-shadow 120ms",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = "translateY(-2px)";
-                e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,81,71,0.12)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = "";
-                e.currentTarget.style.boxShadow = "";
-              }}
+              className="text-left p-4 rounded-lg border border-line-strong bg-paper transition-[border-color,box-shadow,transform] duration-150 hover:border-navy hover:shadow-card-hover hover:-translate-y-0.5"
             >
-              <div style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>{m.ikon}</div>
-              <div style={{ fontWeight: 700, fontSize: "0.875rem", color: m.id === "tom" ? "#723521" : "#005147" }}>{m.navn}</div>
-              <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.25rem" }}>{m.besk}</div>
+              <span className={`grid place-items-center w-9 h-9 rounded-md mb-2.5 ${m.id === "tom" ? "bg-mist text-steel-700" : "bg-orange-50 text-orange-ink"}`}>
+                <Icon name={m.ikon} size={20} />
+              </span>
+              <span className="block font-display font-bold text-[0.875rem] text-navy">{m.navn}</span>
+              <span className="block text-[0.75rem] text-steel mt-1 leading-snug">{m.besk}</span>
             </button>
           ))}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
+
+const KOLONNER = [
+  "Arbeidsoperasjon", "Identifisert fare",
+  "S", "K", "R (init)",
+  "Tiltak / Barrierer",
+  "Rest-S", "Rest-K", "Restrisiko",
+  "Ansvarlig", "NS-ref.",
+];
+const SENTRERT = new Set(["S", "K", "R (init)", "Rest-S", "Rest-K", "Restrisiko"]);
 
 /* ─── Hoved-komponent ────────────────────────────────────── */
 export default function SJAGenerator() {
   const [visModal, setVisModal] = useState(true);
-  const [header, setHeader] = useState<SJAHeader>({
-    prosjekt: "", dato: new Date().toISOString().split("T")[0],
-    sted: "", ansvarlig: "Hamim Ihrari", leder: "",
-  });
+  const [header, setHeader] = useState<SJAHeader>(standardHeader);
   const [rader, setRader] = useState<SJARad[]>([]);
-  const tableRef = useRef<HTMLDivElement>(null);
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
@@ -219,9 +193,7 @@ export default function SJAGenerator() {
   }, [header, rader, visModal]);
 
   const velgMal = useCallback((mal: Mal) => {
-    const malRader = MAL_DATA[mal].map((r) => lagRad(r));
-    if (malRader.length === 0) malRader.push(lagRad(), lagRad(), lagRad());
-    setRader(malRader);
+    setRader(raderForMal(mal));
     setVisModal(false);
   }, []);
 
@@ -239,15 +211,14 @@ export default function SJAGenerator() {
   const eksporterPDF = useCallback(async () => {
     const { default: jsPDF } = await import("jspdf");
     const { default: autoTable } = await import("jspdf-autotable");
-    const { drawPDFLogo } = await import("@/lib/pdfUtils");
+    const { drawPDFLogo, PDF_FARGER } = await import("@/lib/pdfUtils");
 
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    const teal = [0, 81, 71] as [number, number, number];
-    const sienna = [114, 53, 33] as [number, number, number];
+    const navy = PDF_FARGER.navy;
     const W = doc.internal.pageSize.getWidth();
 
     // Header
-    doc.setFillColor(...teal);
+    doc.setFillColor(...navy);
     doc.rect(0, 0, W, 22, "F");
     const logoW = drawPDFLogo(doc, 6, 2, 14);
     doc.setFontSize(14);
@@ -259,7 +230,7 @@ export default function SJAGenerator() {
     doc.text("ByggNexus · Digital HMS-styring", 6 + logoW + 4, 15);
 
     // Dokument-ID
-    const docId = `BN-SJA-${header.dato.replace(/-/g, "")}`;
+    const docId = dokumentId(header.dato);
     doc.setFontSize(8);
     doc.setTextColor(255, 255, 255);
     doc.text(`Dok-ID: ${docId}`, W - 14, 9, { align: "right" });
@@ -267,11 +238,7 @@ export default function SJAGenerator() {
     // Metadata-blokk
     doc.setTextColor(30, 30, 30);
     doc.setFontSize(9);
-    const meta = [
-      ["Prosjekt:", header.prosjekt || "—", "Dato:", header.dato],
-      ["Sted:", header.sted || "—", "Ansvarlig:", header.ansvarlig],
-      ["Arbeidsleder:", header.leder || "—", "", ""],
-    ];
+    const meta = pdfMeta(header);
     let y = 28;
     meta.forEach((row) => {
       doc.setFont("helvetica", "bold"); doc.text(row[0], 14, y);
@@ -281,8 +248,8 @@ export default function SJAGenerator() {
       y += 5;
     });
 
-    // Separator
-    doc.setDrawColor(...teal);
+    // Separator (tynn aksentlinje)
+    doc.setDrawColor(...PDF_FARGER.orange);
     doc.setLineWidth(0.5);
     doc.line(14, y + 1, W - 14, y + 1);
 
@@ -296,19 +263,9 @@ export default function SJAGenerator() {
         "Rest-S", "Rest-K", "Rest-R",
         "Ansvarlig", "Ref."
       ]],
-      body: rader.map((r) => {
-        const ri = r.s * r.k;
-        const rr = r.restS * r.restK;
-        return [
-          r.operasjon, r.fare,
-          r.s, r.k, ri,
-          r.tiltak,
-          r.restS, r.restK, rr,
-          r.ansvarlig, r.nsRef,
-        ];
-      }),
+      body: rader.map(pdfTabellRad),
       headStyles: {
-        fillColor: teal, textColor: [255, 255, 255],
+        fillColor: navy, textColor: [255, 255, 255],
         fontStyle: "bold", fontSize: 7.5,
       },
       bodyStyles: { fontSize: 7.5, font: "helvetica" },
@@ -323,13 +280,10 @@ export default function SJAGenerator() {
       },
       didParseCell(data) {
         if (data.section === "body" && (data.column.index === 4 || data.column.index === 8)) {
-          const val = Number(data.cell.raw);
-          if (val >= 15) data.cell.styles.textColor = [220, 38, 38];
-          else if (val >= 6) data.cell.styles.textColor = [217, 119, 6];
-          else data.cell.styles.textColor = [22, 163, 74];
+          data.cell.styles.textColor = pdfRisikoFarge(Number(data.cell.raw));
         }
       },
-      alternateRowStyles: { fillColor: [248, 250, 249] },
+      alternateRowStyles: { fillColor: PDF_FARGER.mist },
       margin: { left: 14, right: 14 },
     });
 
@@ -343,278 +297,211 @@ export default function SJAGenerator() {
       const yF = doc.internal.pageSize.getHeight() - 6;
       doc.text("Utarbeidet iht. metodikk i NS 5814", 14, yF);
       doc.text(`Side ${i} av ${sider}`, W / 2, yF, { align: "center" });
-      doc.setTextColor(...sienna);
+      doc.setTextColor(...PDF_FARGER.orangeInk);
       doc.text("ByggNexus v3 | Digital HMS-styring", W - 14, yF, { align: "right" });
     }
 
-    doc.save(`SJA_${header.prosjekt || "ByggNexus"}_${header.dato}.pdf`);
+    doc.save(pdfFilnavn(header));
   }, [header, rader]);
 
-  const harAlarpAdvarsel = rader.some((r) => r.restS * r.restK >= 15);
+  const harAlarpAdvarsel = finnAlarpAdvarsel(rader);
+  const sum = oppsummering(rader);
+
+  const actions = (
+    <>
+      {user && draftStatus !== "idle" && (
+        <span role="status" className={`flex items-center gap-1 text-[0.75rem] ${draftStatus === "saved" ? "text-ok" : "text-steel"}`}>
+          <Icon name={draftStatus === "saved" ? "cloud_done" : "cloud_sync"} size={15} />
+          {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+        </span>
+      )}
+      <Button variant="ghost" icon="restart_alt" onClick={nullstill}>Ny SJA</Button>
+      <Button variant="primary" icon="picture_as_pdf" onClick={eksporterPDF}>Eksporter til PDF</Button>
+    </>
+  );
+
+  const result = (
+    <div className="flex flex-col gap-3">
+      <StatGrid>
+        <Stat label="Arbeidsoperasjoner" value={sum.antall} icon="list_alt" />
+        <Stat label="Høy risiko før tiltak" value={sum.hoyInitial} icon="warning" tone={sum.hoyInitial > 0 ? "warn" : "default"} />
+        <Stat
+          label="Høyeste restrisiko"
+          value={sum.maksRest ?? "–"}
+          icon="shield"
+          tone={sum.maksRest === null ? "default" : RISIKO_TONE[riskLabel(sum.maksRest)]}
+        />
+        <Stat label="ALARP-brudd" value={sum.alarp} icon="gpp_maybe" tone={sum.alarp > 0 ? "danger" : "ok"} />
+      </StatGrid>
+      {harAlarpAdvarsel && (
+        <Alert tone="danger" title="Restrisiko ≥ 15">
+          En eller flere rader har restrisiko ≥ 15 — Tiltak er utilstrekkelige iht. <strong>ALARP-prinsippet</strong>. Vurder ytterligere barrierer.
+        </Alert>
+      )}
+    </div>
+  );
+
+  const guide = (
+    <div className="flex flex-col gap-3">
+      <p>
+        Risiko <span className="num">R = S × K</span> vurderes for hver arbeidsoperasjon før tiltak (S, K) og etter tiltak
+        (Rest-S, Rest-K), på en skala fra 1 til 5. Restrisiko ≥ 15 er ikke akseptabel iht. ALARP-prinsippet.
+      </p>
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-steel">Risikomatrise — fargeskala (S × K)</p>
+      <ul className="flex flex-wrap gap-2">
+        <li><Badge tone="ok">Lav (R ≤ 5)</Badge></li>
+        <li><Badge tone="warn">Middels (R 6–12)</Badge></li>
+        <li><Badge tone="danger">Høy (R ≥ 15) — ALARP-krav</Badge></li>
+      </ul>
+    </div>
+  );
 
   return (
     <>
-      {visModal && <MalModal onValg={velgMal} />}
+      <AnimatePresence>
+        {visModal && <MalDialog onValg={velgMal} onLukk={() => setVisModal(false)} />}
+      </AnimatePresence>
 
-      <div style={{ maxWidth: "100%", padding: "2rem 2rem 4rem" }}>
-        {/* Tittel-rad */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1.75rem" }}>
-          <div>
-            <h1 style={{ fontSize: "clamp(1.25rem, 3vw, 1.75rem)", fontWeight: 800, color: "#005147", marginBottom: "0.25rem", letterSpacing: "-0.02em" }}>
-              SJA-Generator
-            </h1>
-            <p style={{ fontSize: "0.8125rem", color: "#64748b" }}>
-              Sikker Jobb Analyse iht. <strong>NS 5814</strong> · Risikovurdering per arbeidsoperasjon
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap", alignItems: "center" }}>
-            {user && draftStatus !== "idle" && (
-              <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
-                  {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
-                </span>
-                {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
-              </span>
+      <CalculatorLayout wide actions={actions} result={result} guide={guide} guideTitle="Risikovurdering">
+        <div className="flex flex-col gap-6">
+          <Panel title="Prosjektinformasjon" icon="assignment" description="Vises i toppen av PDF-en.">
+            <FieldGrid cols={3}>
+              {([
+                ["prosjekt", "Prosjektnavn", "text"],
+                ["dato", "Dato", "date"],
+                ["sted", "Sted / Lokasjon", "text"],
+                ["ansvarlig", "Ansvarlig (UTF.)", "text"],
+                ["leder", "Arbeidsleder / HMS", "text"],
+              ] as [keyof SJAHeader, string, string][]).map(([felt, label, type]) => (
+                <Field key={felt} label={label}>
+                  <Input
+                    type={type}
+                    value={header[felt]}
+                    onChange={(e) => oppdaterHeader(felt, e.target.value)}
+                    className={type === "date" ? "num" : ""}
+                  />
+                </Field>
+              ))}
+            </FieldGrid>
+          </Panel>
+
+          <Panel
+            title="Arbeidsoperasjoner og risiko"
+            icon="table_chart"
+            description="S = sannsynlighet, K = konsekvens (1–5). R = S × K."
+            bodyClassName=""
+            actions={<Button size="sm" variant="secondary" icon="add" onClick={leggTilRad} className="max-sm:hidden">Legg til rad</Button>}
+          >
+            {rader.length === 0 ? (
+              <EmptyState
+                icon="playlist_add"
+                title="Ingen arbeidsoperasjoner ennå"
+                action={
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="primary" icon="library_add" onClick={() => setVisModal(true)}>Velg mal</Button>
+                    <Button variant="secondary" icon="add" onClick={leggTilRad}>Legg til rad</Button>
+                  </div>
+                }
+              >
+                Start fra en mal eller legg til rader manuelt.
+              </EmptyState>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="bn-table">
+                    <thead>
+                      <tr>
+                        {KOLONNER.map((h) => (
+                          <th key={h} scope="col" className={SENTRERT.has(h) ? "text-center" : ""}>{h}</th>
+                        ))}
+                        <th scope="col"><span className="sr-only">Handlinger</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <AnimatePresence initial={false}>
+                        {rader.map((rad, idx) => {
+                          const advarsel = alarpBrudd(rad.restS * rad.restK);
+                          const n = idx + 1;
+                          return (
+                            <motion.tr
+                              key={rad.id}
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.15 }}
+                              className={advarsel ? "bg-danger-50" : idx % 2 === 1 ? "bg-mist/60" : ""}
+                            >
+                              <td className="min-w-[11rem]">
+                                <input value={rad.operasjon} onChange={(e) => oppdaterRad(rad.id, "operasjon", e.target.value)}
+                                  placeholder="Hva skal gjøres?" aria-label={`Arbeidsoperasjon, rad ${n}`} className={TABLE_CONTROL} />
+                              </td>
+                              <td className="min-w-[11rem]">
+                                <input value={rad.fare} onChange={(e) => oppdaterRad(rad.id, "fare", e.target.value)}
+                                  placeholder="Hva kan gå galt?" aria-label={`Identifisert fare, rad ${n}`} className={TABLE_CONTROL} />
+                              </td>
+                              <td className="text-center">
+                                <TallDropdown value={rad.s} onChange={(v) => oppdaterRad(rad.id, "s", v)} label={`Sannsynlighet, rad ${n}`} />
+                              </td>
+                              <td className="text-center">
+                                <TallDropdown value={rad.k} onChange={(v) => oppdaterRad(rad.id, "k", v)} label={`Konsekvens, rad ${n}`} />
+                              </td>
+                              <td className="text-center">
+                                <RisikoBadge s={rad.s} k={rad.k} />
+                              </td>
+                              <td className="min-w-[13rem]">
+                                <input value={rad.tiltak} onChange={(e) => oppdaterRad(rad.id, "tiltak", e.target.value)}
+                                  placeholder="Beskriv tiltak..." aria-label={`Tiltak / barrierer, rad ${n}`} className={TABLE_CONTROL} />
+                              </td>
+                              <td className="text-center">
+                                <TallDropdown value={rad.restS} onChange={(v) => oppdaterRad(rad.id, "restS", v)} label={`Rest-sannsynlighet, rad ${n}`} />
+                              </td>
+                              <td className="text-center">
+                                <TallDropdown value={rad.restK} onChange={(v) => oppdaterRad(rad.id, "restK", v)} label={`Rest-konsekvens, rad ${n}`} />
+                              </td>
+                              <td className="text-center">
+                                <span className="inline-flex items-center gap-1">
+                                  <RisikoBadge s={rad.restS} k={rad.restK} />
+                                  {advarsel && (
+                                    <span title="ALARP: restrisiko er ikke akseptabel" className="text-danger">
+                                      <Icon name="warning" size={18} label="ALARP: restrisiko er ikke akseptabel" />
+                                    </span>
+                                  )}
+                                </span>
+                              </td>
+                              <td className="min-w-[8rem]">
+                                <input value={rad.ansvarlig} onChange={(e) => oppdaterRad(rad.id, "ansvarlig", e.target.value)}
+                                  placeholder="Navn / rolle" aria-label={`Ansvarlig, rad ${n}`} className={TABLE_CONTROL} />
+                              </td>
+                              <td className="min-w-[7rem]">
+                                <input value={rad.nsRef} onChange={(e) => oppdaterRad(rad.id, "nsRef", e.target.value)}
+                                  aria-label={`NS-referanse, rad ${n}`} className={TABLE_CONTROL} />
+                              </td>
+                              <td className="text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => fjernRad(rad.id)}
+                                  aria-label={`Slett rad ${n}`}
+                                  title="Slett rad"
+                                  className="grid place-items-center w-10 h-10 rounded-md text-steel hover:bg-danger-50 hover:text-danger transition-colors"
+                                >
+                                  <Icon name="delete" size={18} />
+                                </button>
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
+                      </AnimatePresence>
+                    </tbody>
+                  </table>
+                </div>
+                <div className="border-t border-line px-4 sm:px-5 py-3">
+                  <Button variant="secondary" icon="add" onClick={leggTilRad}>Legg til rad</Button>
+                </div>
+              </>
             )}
-            <button
-              onClick={nullstill}
-              style={{
-                padding: "0.5rem 1rem", borderRadius: "0.625rem",
-                border: "1.5px solid #723521", backgroundColor: "white",
-                color: "#723521", fontWeight: 600, fontSize: "0.8125rem",
-                fontFamily: "Manrope, sans-serif", cursor: "pointer",
-              }}
-            >
-              Ny SJA
-            </button>
-            <button
-              onClick={eksporterPDF}
-              style={{
-                padding: "0.5rem 1.25rem", borderRadius: "0.625rem",
-                background: "linear-gradient(135deg, #005147, #006b5e)",
-                border: "none", color: "white",
-                fontWeight: 700, fontSize: "0.8125rem",
-                fontFamily: "Manrope, sans-serif", cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "0.375rem",
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>picture_as_pdf</span>
-              Eksporter til PDF
-            </button>
-          </div>
+          </Panel>
         </div>
-
-        {/* Header-seksjon */}
-        <div style={{
-          backgroundColor: "white",
-          border: "1.5px solid rgba(0,81,71,0.15)",
-          borderRadius: "1rem",
-          padding: "1.25rem 1.5rem",
-          marginBottom: "1.5rem",
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: "1rem",
-        }}>
-          {([
-            ["prosjekt", "Prosjektnavn", "text"],
-            ["dato", "Dato", "date"],
-            ["sted", "Sted / Lokasjon", "text"],
-            ["ansvarlig", "Ansvarlig (UTF.)", "text"],
-            ["leder", "Arbeidsleder / HMS", "text"],
-          ] as [keyof SJAHeader, string, string][]).map(([felt, label, type]) => (
-            <label key={felt} style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-              <span style={{ fontSize: "0.6875rem", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#64748b" }}>
-                {label}
-              </span>
-              <input
-                type={type}
-                value={header[felt]}
-                onChange={(e) => oppdaterHeader(felt, e.target.value)}
-                style={{
-                  padding: "0.5rem 0.75rem", borderRadius: "0.5rem",
-                  border: "1px solid rgba(0,81,71,0.2)", backgroundColor: "#fdfcfb",
-                  fontSize: "0.875rem", fontFamily: "Manrope, sans-serif",
-                  color: "#1e293b",
-                }}
-              />
-            </label>
-          ))}
-        </div>
-
-        {/* ALARP-advarsel */}
-        {harAlarpAdvarsel && (
-          <div style={{
-            backgroundColor: "#fef2f2", border: "1.5px solid #fca5a5",
-            borderRadius: "0.75rem", padding: "0.875rem 1.25rem",
-            marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.75rem",
-          }}>
-            <span style={{ fontSize: "1.25rem" }}>⚠️</span>
-            <span style={{ fontSize: "0.8125rem", color: "#b91c1c", fontWeight: 600 }}>
-              En eller flere rader har restrisiko ≥ 15 — Tiltak er utilstrekkelige iht. <strong>ALARP-prinsippet</strong>. Vurder ytterligere barrierer.
-            </span>
-          </div>
-        )}
-
-        {/* Tabell */}
-        <div ref={tableRef} style={{ overflowX: "auto" }}>
-          <table style={{
-            width: "100%", borderCollapse: "separate", borderSpacing: 0,
-            backgroundColor: "white",
-            border: "1.5px solid rgba(0,81,71,0.12)",
-            borderRadius: "1rem", overflow: "hidden",
-          }}>
-            <thead>
-              <tr style={{ backgroundColor: "#005147" }}>
-                {[
-                  "Arbeidsoperasjon", "Identifisert fare",
-                  "S", "K", "R (init)",
-                  "Tiltak / Barrierer",
-                  "Rest-S", "Rest-K", "Restrisiko",
-                  "Ansvarlig", "NS-ref.", ""
-                ].map((h, i) => (
-                  <th key={i} style={{
-                    padding: "0.75rem 0.625rem",
-                    fontSize: "0.6875rem", fontWeight: 700,
-                    letterSpacing: "0.05em", textTransform: "uppercase",
-                    color: "white", textAlign: "center",
-                    whiteSpace: "nowrap",
-                  }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rader.map((rad, idx) => {
-                const ri = rad.s * rad.k;
-                const rr = rad.restS * rad.restK;
-                const advarsel = rr >= 15;
-                return (
-                  <tr key={rad.id} style={{ backgroundColor: idx % 2 === 0 ? "white" : "#f8faf9" }}>
-                    {/* Operasjon */}
-                    <td style={{ padding: "0.5rem 0.625rem" }}>
-                      <input value={rad.operasjon} onChange={(e) => oppdaterRad(rad.id, "operasjon", e.target.value)}
-                        placeholder="Hva skal gjøres?" style={inputCellStyle} />
-                    </td>
-                    {/* Fare */}
-                    <td style={{ padding: "0.5rem 0.625rem" }}>
-                      <input value={rad.fare} onChange={(e) => oppdaterRad(rad.id, "fare", e.target.value)}
-                        placeholder="Hva kan gå galt?" style={inputCellStyle} />
-                    </td>
-                    {/* S initial */}
-                    <td style={{ padding: "0.5rem 0.375rem", textAlign: "center" }}>
-                      <TallDropdown value={rad.s} onChange={(v) => oppdaterRad(rad.id, "s", v)} />
-                    </td>
-                    {/* K initial */}
-                    <td style={{ padding: "0.5rem 0.375rem", textAlign: "center" }}>
-                      <TallDropdown value={rad.k} onChange={(v) => oppdaterRad(rad.id, "k", v)} />
-                    </td>
-                    {/* R initial */}
-                    <td style={{ padding: "0.5rem 0.375rem", textAlign: "center" }}>
-                      <RisikoBadge s={rad.s} k={rad.k} />
-                    </td>
-                    {/* Tiltak */}
-                    <td style={{ padding: "0.5rem 0.625rem" }}>
-                      <input value={rad.tiltak} onChange={(e) => oppdaterRad(rad.id, "tiltak", e.target.value)}
-                        placeholder="Beskriv tiltak..." style={{ ...inputCellStyle, minWidth: "160px" }} />
-                    </td>
-                    {/* Rest-S */}
-                    <td style={{ padding: "0.5rem 0.375rem", textAlign: "center" }}>
-                      <TallDropdown value={rad.restS} onChange={(v) => oppdaterRad(rad.id, "restS", v)} />
-                    </td>
-                    {/* Rest-K */}
-                    <td style={{ padding: "0.5rem 0.375rem", textAlign: "center" }}>
-                      <TallDropdown value={rad.restK} onChange={(v) => oppdaterRad(rad.id, "restK", v)} />
-                    </td>
-                    {/* Restrisiko */}
-                    <td style={{ padding: "0.5rem 0.375rem", textAlign: "center", position: "relative" }}>
-                      <RisikoBadge s={rad.restS} k={rad.restK} />
-                      {advarsel && (
-                        <span title="ALARP: restrisiko er ikke akseptabel" style={{ fontSize: "0.9rem", position: "absolute", top: "2px", right: "2px" }}>⚠️</span>
-                      )}
-                    </td>
-                    {/* Ansvarlig */}
-                    <td style={{ padding: "0.5rem 0.625rem" }}>
-                      <input value={rad.ansvarlig} onChange={(e) => oppdaterRad(rad.id, "ansvarlig", e.target.value)}
-                        placeholder="Navn / rolle" style={{ ...inputCellStyle, minWidth: "100px" }} />
-                    </td>
-                    {/* NS-ref */}
-                    <td style={{ padding: "0.5rem 0.625rem" }}>
-                      <input value={rad.nsRef} onChange={(e) => oppdaterRad(rad.id, "nsRef", e.target.value)}
-                        style={{ ...inputCellStyle, minWidth: "80px" }} />
-                    </td>
-                    {/* Slett */}
-                    <td style={{ padding: "0.25rem 0.5rem", textAlign: "center" }}>
-                      <button onClick={() => fjernRad(rad.id)} style={{
-                        background: "none", border: "none", cursor: "pointer",
-                        color: "#723521", padding: "0.25rem", borderRadius: "0.375rem",
-                        display: "flex", alignItems: "center",
-                      }}
-                        title="Slett rad"
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#fef2f2")}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>delete</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Legg til rad */}
-        <button
-          onClick={leggTilRad}
-          style={{
-            marginTop: "0.875rem",
-            display: "flex", alignItems: "center", gap: "0.5rem",
-            padding: "0.625rem 1.25rem",
-            border: "1.5px dashed rgba(0,81,71,0.35)",
-            borderRadius: "0.75rem", backgroundColor: "transparent",
-            color: "#005147", fontWeight: 600, fontSize: "0.8125rem",
-            fontFamily: "Manrope, sans-serif", cursor: "pointer",
-            transition: "background 150ms",
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(0,81,71,0.06)")}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>add</span>
-          Legg til rad
-        </button>
-
-        {/* Forklaringstabell */}
-        <div style={{
-          marginTop: "2rem",
-          backgroundColor: "rgba(0,81,71,0.04)",
-          border: "1px solid rgba(0,81,71,0.1)",
-          borderRadius: "0.875rem",
-          padding: "1rem 1.25rem",
-        }}>
-          <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#005147", marginBottom: "0.625rem", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-            Risikomatrise — fargeskala (S × K)
-          </p>
-          <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap" }}>
-            {[
-              { farge: "#16a34a", label: "Lav (R ≤ 5)", bg: "#dcfce7" },
-              { farge: "#d97706", label: "Middels (R 6–12)", bg: "#fef3c7" },
-              { farge: "#dc2626", label: "Høy (R ≥ 15) — ALARP-krav", bg: "#fee2e2" },
-            ].map((item) => (
-              <div key={item.label} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <div style={{ width: "1rem", height: "1rem", borderRadius: "0.25rem", backgroundColor: item.bg, border: `2px solid ${item.farge}` }} />
-                <span style={{ fontSize: "0.75rem", color: "#475569" }}>{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      </CalculatorLayout>
     </>
   );
 }
-
-const inputCellStyle: React.CSSProperties = {
-  width: "100%", padding: "0.375rem 0.5rem",
-  border: "1px solid rgba(0,81,71,0.15)",
-  borderRadius: "0.375rem", backgroundColor: "transparent",
-  fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif",
-  color: "#1e293b",
-};

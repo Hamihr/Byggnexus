@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { BlockMath } from "react-katex";
-import EngineeringLayout, {
+import {
   GuideSection,
   GuideFormula,
   GuideExampleButton,
@@ -51,16 +51,6 @@ export default function PERTStandardSide() {
     </>
   );
 
-  return (
-    <EngineeringLayout
-      title="Trippelanslag Standard"
-      subtitle=""
-      standard="NS-ISO 21500"
-      category="Prosjektstyring"
-      categoryHref="/kalkulatorer"
-      guide={guide}
-    >
-      <StandardPERTKalkulator key={exampleKey} />
-    </EngineeringLayout>
-  );
+  // Layouten (tittel fra kalkulatorregisteret) rendres av kalkulatoren, som eier resultatene.
+  return <StandardPERTKalkulator key={exampleKey} guide={guide} />;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef } from "react";
+import { useId, useState, useRef } from "react";
 
 /* ─── Fagordbok ──────────────────────────────────────────────────────────── */
 const ORDBOK: Record<string, string> = {
@@ -34,6 +34,7 @@ interface TooltipProps {
 export default function Tooltip({ term, children }: TooltipProps) {
   const [vis, setVis] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const id = useId();
   const forklaring = ORDBOK[term];
 
   /* Hvis termen ikke er i ordboken, vis bare children uendret */
@@ -49,74 +50,43 @@ export default function Tooltip({ term, children }: TooltipProps) {
 
   return (
     <span
-      style={{ position: "relative", display: "inline" }}
+      className="relative inline"
       onMouseEnter={visTooltip}
       onMouseLeave={skjulTooltip}
       onFocus={visTooltip}
       onBlur={skjulTooltip}
+      onKeyDown={e => { if (e.key === "Escape") setVis(false); }}
     >
+      {/* Fokuserbar slik at tastaturbrukere også får forklaringen */}
       <span
-        style={{
-          borderBottom: "1.5px dashed #005147",
-          cursor: "help",
-          color: "inherit",
-        }}
+        tabIndex={0}
+        aria-describedby={vis ? id : undefined}
+        className="cursor-help rounded-sm border-b-[1.5px] border-dashed border-blue"
       >
         {children}
       </span>
 
-      {/* Tooltip-boble */}
       {vis && (
         <span
+          id={id}
           role="tooltip"
           onMouseEnter={visTooltip}
           onMouseLeave={skjulTooltip}
-          style={{
-            position: "absolute",
-            bottom: "calc(100% + 8px)",
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 9999,
-            minWidth: "220px",
-            maxWidth: "300px",
-            backgroundColor: "#0f2922",
-            color: "#e8f5f2",
-            fontSize: "0.78rem",
-            lineHeight: 1.55,
-            padding: "0.625rem 0.875rem",
-            borderRadius: "0.625rem",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,81,71,0.4)",
-            pointerEvents: "auto",
-            animation: "tooltip-fade 120ms ease forwards",
-            whiteSpace: "normal",
-            textAlign: "left",
-          }}
+          className="bn-tooltip absolute bottom-[calc(100%+8px)] left-1/2 z-50 block w-max min-w-[220px] max-w-[min(300px,80vw)] -translate-x-1/2 whitespace-normal rounded-md bg-navy px-3.5 py-2.5 text-left text-[0.78rem] font-normal normal-case leading-[1.55] tracking-normal text-white shadow-card-hover"
         >
-          {/* Term-header */}
-          <span style={{ display: "block", fontWeight: 700, color: "#6ee7b7", marginBottom: "0.25rem", fontSize: "0.72rem", letterSpacing: "0.04em" }}>
+          <span className="mb-1 block text-[0.72rem] font-bold tracking-[0.04em] text-orange">
             {term}
           </span>
           {forklaring}
-
           {/* Pil ned */}
-          <span style={{
-            position: "absolute",
-            bottom: "-6px",
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: 0, height: 0,
-            borderLeft: "6px solid transparent",
-            borderRight: "6px solid transparent",
-            borderTop: "6px solid #0f2922",
-          }} />
+          <span aria-hidden className="absolute -bottom-1.5 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[6px] border-x-transparent border-t-navy" />
         </span>
       )}
 
       <style>{`
-        @keyframes tooltip-fade {
-          from { opacity: 0; transform: translateX(-50%) translateY(4px); }
-          to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
+        .bn-tooltip { animation: bn-tooltip-fade 120ms ease forwards; }
+        @keyframes bn-tooltip-fade { from { opacity: 0; } to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .bn-tooltip { animation: none; } }
       `}</style>
     </span>
   );

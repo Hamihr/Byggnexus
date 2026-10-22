@@ -1,73 +1,44 @@
 "use client";
 
 /**
- * AnimatedTable — Gjenbrukbare animerte tabell-primitiver
+ * AnimatedTable — animerte tabell-primitiver.
  *
- * Bruk:
  *   <table>
  *     <thead>...</thead>
  *     <AnimatedTbody>
- *       {rows.map((row, i) => (
- *         <AnimatedRow key={row.id}>
- *           <td>...</td>
- *         </AnimatedRow>
- *       ))}
+ *       {rows.map(row => <AnimatedRow key={row.id}>…</AnimatedRow>)}
  *     </AnimatedTbody>
  *   </table>
  *
- * AnimatedTbody styrer stagger-timingen.
- * AnimatedRow bruker layout-prop for smooth reordering/sletting.
- * Reduced-motion respekteres via global MotionProvider.
+ * Kun nye/fjernede rader animeres (kort fade, ≤ 0,15 s) — ingen stagger av hele tabellen.
+ * Reduced-motion respekteres via global MotionConfig.
  */
 
-import { motion } from "framer-motion";
-import { STAGGER_TABLE, TABLE_ROW } from "@/lib/animations";
+import { AnimatePresence, motion } from "framer-motion";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AnimatedTbody — stagger-container for tabellrader
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface TbodyProps {
-  children: React.ReactNode;
-  /** Trigger re-animasjon når nøkkelen endres (f.eks. ved ny datasett). */
-  animationKey?: string | number;
-}
-
-export function AnimatedTbody({ children, animationKey }: TbodyProps) {
+export function AnimatedTbody({ children }: { children: React.ReactNode }) {
   return (
-    <motion.tbody
-      key={animationKey}
-      variants={STAGGER_TABLE}
-      initial="hidden"
-      animate="visible"
-    >
-      {children}
-    </motion.tbody>
+    <tbody>
+      <AnimatePresence initial={false}>{children}</AnimatePresence>
+    </tbody>
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// AnimatedRow — enkelt tabellrad med inn-animasjon og layout-overgang
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface RowProps {
-  children: React.ReactNode;
-  style?: React.CSSProperties;
-  className?: string;
-  /** Sett til false for å deaktivere layout-animasjon (ytelse). */
-  enableLayout?: boolean;
 }
 
 export function AnimatedRow({
   children,
   style,
   className,
-  enableLayout = true,
-}: RowProps) {
+}: {
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+  className?: string;
+}) {
   return (
     <motion.tr
-      variants={TABLE_ROW}
-      layout={enableLayout}
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15, ease: "easeOut" }}
       style={style}
       className={className}
     >
