@@ -213,7 +213,7 @@ export default function LCCKalkulator() {
   const lonnsom = res !== null && res.NNV >= 0;
 
   const result = (
-    <ResultPanel title="Resultat" empty="Fyll inn investeringskostnad, besparelse og periode for å starte beregningen.">
+    <ResultPanel title="Resultat" empty="Fyll inn investeringskostnad, besparelse, rente, energiprisvekst og periode for å starte beregningen.">
       {res && (
         <>
           <ResultValue
