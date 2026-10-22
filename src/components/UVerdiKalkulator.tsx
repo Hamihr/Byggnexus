@@ -16,9 +16,10 @@ import { lagRapport, rapportDato, rapportFilnavn, svgTilPng } from "@/lib/pdfRap
 import Veggsnitt2D from "@/components/uverdi/Veggsnitt2D";
 import Tek17Sammenligning from "@/components/uverdi/Tek17Sammenligning";
 import { KLASSE_STIL, materialKlasse } from "@/components/uverdi/materialstil";
-import { onAuthStateChanged, signInWithPopup, type User } from "firebase/auth";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { loggInnMedGoogle } from "@/lib/innlogging";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { auth, googleProvider, db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import {
   DndContext,
@@ -355,13 +356,8 @@ export default function UVerdiKalkulator() {
       return;
     }
     if (!user) {
-      try { await signInWithPopup(auth, googleProvider); }
-      catch (err: unknown) {
-        const code = (err as { code?: string })?.code;
-        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
-        toast.error("Innlogging feilet. Prøv igjen.");
-        console.error("[ByggNexus] Innloggingsfeil:", err);
-      }
+      const feil = await loggInnMedGoogle();
+      if (feil) toast.error(feil);
       return;
     }
     setSaving(true);

@@ -106,3 +106,10 @@
 - Beregningslogikk uendret (eneste endring i src/lib/beregninger: faste id-er for Bow tie-standardnoder). 148/148 tester.
 - Fikset underveis: hydreringsfeil i Bow tie, skjulte piler i sløyfediagram, ikoner som brøt linjer, λ/Δ/≤ i PDF, PDF-størrelser.
 - Åpne punkter: SJA «Ansvarlig» er forhåndsutfylt med «Hamim Ihrari»; Varmetap-grenser (se funn over); Om-siden kaller fortsatt verktøyet «pedagogisk».
+
+# Bygg uten Firebase-nøkler (2026-10-22)
+- Problem: alle Vercel-forhåndsvisninger feilet med `auth/invalid-api-key` under prerender, fordi `NEXT_PUBLIC_FIREBASE_*` ikke er satt for Preview-miljøet.
+- Løsning: `src/lib/firebase.ts` bruker en plassholder-nøkkel når nøkkelen mangler og eksporterer `firebaseKonfigurert`. `loggInnMedGoogle()` gir da en norsk melding i stedet for å prøve å logge inn. U-verdi bruker nå samme innloggingsfunksjon.
+- Med nøkler (produksjon) er oppførselen uendret.
+- Verifisert: `next build` uten nøkler → 24/24 sider; 18 ruter × PC/mobil uten feil; innloggingsmeldingen vises. tsc, eslint og 148/148 tester grønne.
+- Fortsatt anbefalt: huk av «Preview» for Firebase-variablene i Vercel (begge prosjekter), så innlogging også virker i forhåndsvisninger.

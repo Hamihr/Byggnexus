@@ -1,11 +1,12 @@
 import { signInWithPopup } from "firebase/auth";
-import { auth, googleProvider } from "@/lib/firebase";
+import { auth, firebaseKonfigurert, googleProvider } from "@/lib/firebase";
 
 /**
  * Google-innlogging (eneste innloggingsmetode i ByggNexus).
  * Returnerer en norsk feilmelding, eller null ved suksess / når brukeren selv lukker vinduet.
  */
 export async function loggInnMedGoogle(): Promise<string | null> {
+  if (!firebaseKonfigurert) return "Innlogging er ikke tilgjengelig i denne versjonen av nettsiden.";
   try {
     await signInWithPopup(auth, googleProvider);
     return null;
