@@ -5,23 +5,30 @@ import MotionProvider from "@/components/MotionProvider";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Analytics } from "@vercel/analytics/react";
 import { Toaster } from "react-hot-toast";
+import { KALKULATORER } from "@/lib/kalkulatorer";
 import { Inter, Manrope, IBM_Plex_Mono } from "next/font/google";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 const manrope = Manrope({ subsets: ["latin"], display: "swap", variable: "--font-manrope" });
 const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-plex-mono" });
 
+const ANTALL = KALKULATORER.length;
+const TITTEL = `ByggNexus · ${ANTALL} fagverktøy for bygg og anlegg`;
+const BESKRIVELSE =
+  `ByggNexus samler ${ANTALL} gratis fagverktøy for bygg og anlegg: U-verdi, varmetap, LCC, overvann, ` +
+  "ROS-analyse, SJA, SHA-plan, WBS, trippelanslag og mer — med ryddige PDF-rapporter.";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.byggnexus.com"),
   title: {
-    default: "ByggNexus · 14 fagverktøy for byggingeniører",
+    default: TITTEL,
     template: "%s · ByggNexus",
   },
-  description: "ByggNexus · 14 fagverktøy for byggingeniører. Risikostyring, SHA-plan, WBS, U-verdi og mer — gratis, uten innlogging.",
-  alternates: { canonical: "/" },
+  description: BESKRIVELSE,
+  applicationName: "ByggNexus",
   openGraph: {
-    title: "ByggNexus · 14 fagverktøy for byggingeniører",
-    description: "14 fagverktøy — risikostyring, SHA-plan, WBS, U-verdi og mer. Gratis, uten innlogging.",
+    title: TITTEL,
+    description: BESKRIVELSE,
     url: "https://www.byggnexus.com",
     siteName: "ByggNexus",
     images: [
@@ -29,7 +36,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "ByggNexus — fagverktøy for byggingeniørstudenter",
+        alt: `ByggNexus — ${ANTALL} fagverktøy for bygg og anlegg`,
       },
     ],
     type: "website",
@@ -37,8 +44,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ByggNexus · 14 fagverktøy for byggingeniører",
-    description: "14 fagverktøy — risikostyring, SHA-plan, WBS, U-verdi og mer — gratis.",
+    title: TITTEL,
+    description: BESKRIVELSE,
     images: ["/og-image.png"],
   },
   authors: [{ name: "Hamim Ihrari", url: "https://www.linkedin.com/in/hamim-ihrari-527816390/" }],
