@@ -5,14 +5,6 @@ import { auth } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
 import EngineeringLayout, {
   GuideSection,
   GuideFormula,
@@ -34,7 +26,8 @@ import {
   Icon,
   Alert,
 } from "@/components/ui";
-import { generateStandardPDF } from "@/lib/pdfUtils";
+import { lagRapport, rapportFilnavn, svgTilPng } from "@/lib/pdfRapport";
+import Nedborsfelt from "@/components/overvann/Nedborsfelt";
 import {
   type Surface,
   SURFACE_TYPES,
@@ -46,8 +39,7 @@ import {
   overStorsteDimensjon,
 } from "@/lib/beregninger/overvann";
 
-/* ── Pie chart colours (designsystem: navy, orange, blue, steel, orange-ink, line-strong) ── */
-const PIE_COLORS = ["#071B33", "#FF6500", "#3563F6", "#64748B", "#C44A00", "#B8C4D6"];
+const tall = (v: number, d: number) => v.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /* ── Default state ── */
 let idCounter = 200;
@@ -127,8 +119,6 @@ export default function OvervannKalkulator() {
       const raw = sessionStorage.getItem("overvann-data");
       if (raw) {
         const saved = JSON.parse(raw);
-        // Gjenoppretter fra sessionStorage etter hydrering; lazy init i useState ville gitt hydreringsfeil.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (saved.prosjekt !== undefined) setProsjekt(saved.prosjekt);
         if (saved.gjentaks !== undefined) setGjentaks(saved.gjentaks);
         if (saved.klimafaktor !== undefined) setKlimafaktor(saved.klimafaktor);
@@ -195,45 +185,83 @@ export default function OvervannKalkulator() {
   }, []);
 
   /* PDF */
-  function eksporterPDF() {
-    generateStandardPDF({
-      title: "Overvann — Dimensjonering",
-      standard: "SVV V110 / TEK17",
-      prosjekt,
-      keyResults: [
-        { label: "Q total", value: `${qTotal.toFixed(2)} l/s` },
-        { label: "Anbefalt rørdim.", value: `DN ${dStd} mm` },
-        { label: `I (${gjentaks}-år × kf)`, value: `${I_design.toFixed(1)} l/(s·ha)` },
-        { label: "Tc (Kirpich)", value: tcMin > 0 ? `${tcMin.toFixed(1)} min` : "—" },
-      ],
-      tables: [
-        {
-          title: "Nedbørsfelt",
-          columns: ["Flatetype", "C [-]", "Areal (m²)", "Q (l/s)"],
-          rows: surfaceContribs.map((s) => [s.type, s.c.toFixed(3), s.areal, s.q.toFixed(2)]),
-        },
-        {
-          title: "Rørdimensjonering",
-          columns: ["Parameter", "Verdi"],
-          rows: [
-            ["Rørtype", pipeType],
-            ["Ledningsfall S", `${ledningsfall} ‰`],
-            ["Beregnet diameter", `${dCalc.toFixed(1)} mm`],
-            ["Anbefalt DN", `DN ${dStd} mm`],
-          ],
-        },
-      ],
-    });
+  async function eksporterPDF() {
+    try {
+      let skjema: { dataUrl: string; forhold: number } | null = null;
+      try {
+        const { renderToStaticMarkup } = await import("react-dom/server");
+        skjema = await svgTilPng(renderToStaticMarkup(
+          <Nedborsfelt flater={surfaceContribs} qTotal={qTotal} dn={dStd} kompositC={compositeC} />,
+        ));
+      } catch { /* skjemaet er valgfritt */ }
+      await lagRapport({
+        tittel: "Overvann",
+        undertittel: "Dimensjonerende avrenning etter den rasjonelle metoden og rørdimensjon etter Manning (fullt rør).",
+        standard: "Rasjonell metode · Manning · SVV håndbok V110",
+        prosjekt,
+        meta: [
+          { label: "Gjentaksintervall / klimafaktor", verdi: `${gjentaks} år / ${tall(klimafaktor, 2)}` },
+          { label: "Rør / ledningsfall", verdi: `${pipeType} / ${ledningsfall} ‰` },
+        ],
+        hovedresultat: { label: "Total avrenning Q", verdi: tall(qTotal, 2), enhet: "l/s" },
+        nokkeltall: [
+          { label: "Anbefalt dimensjon", verdi: `DN ${dStd}`, enhet: "mm" },
+          { label: "Beregnet D", verdi: tall(dCalc, 1), enhet: "mm" },
+          { label: "Nedbørintensitet", verdi: tall(I_design, 1), enhet: "l/(s·ha)" },
+        ],
+        merknader: overStorsteDimensjon(dCalc)
+          ? [`Advarsel: beregnet diameter (${tall(dCalc, 1)} mm) er større enn største standarddimensjon i tabellen (DN 500). Røret blir underdimensjonert med valgt dimensjon.`]
+          : undefined,
+        seksjoner: [
+          ...(skjema ? [{ type: "bilde" as const, tittel: "Nedbørsfelt og avrenning", dataUrl: skjema.dataUrl, forhold: skjema.forhold, maksHoyde: 75 }] : []),
+          {
+            type: "tabell",
+            tittel: "Nedbørsfelt",
+            kolonner: ["Flatetype", "C", "Areal (m²)", "Q (l/s)"],
+            hoyrejuster: [1, 2, 3],
+            rader: [
+              ...surfaceContribs.map((f) => [f.type, tall(f.c, 3), tall(f.areal, 0), tall(f.q, 2)]),
+              ["Sum / sammensatt", tall(compositeC, 3), tall(totalAreal, 0), tall(qTotal, 2)],
+            ],
+            uthev: [surfaceContribs.length],
+          },
+          {
+            type: "tabell",
+            tittel: "Beregning",
+            kolonner: ["Størrelse", "Uttrykk", "Verdi"],
+            hoyrejuster: [2],
+            rader: [
+              ["Nedbørintensitet i", `I(${gjentaks} år) · kf = ${tall(I_base, 1)} · ${tall(klimafaktor, 2)}`, `${tall(I_design, 1)} l/(s·ha)`],
+              ["Sammensatt C", "Σ(C·A) / ΣA", tall(compositeC, 3)],
+              ["Avrenning Q", "C · i · A / 10 000", `${tall(qTotal, 2)} l/s`],
+              ["Beregnet diameter", "Manning, fullt rør", `${tall(dCalc, 1)} mm`],
+              ["Anbefalt dimensjon", "Nærmeste standard ≥ beregnet", `DN ${dStd} mm`],
+              ...(tcMin > 0 ? [["Konsentrasjonstid Tc", "Kirpich", `${tall(tcMin, 1)} min`]] : []),
+            ],
+          },
+        ],
+        metode: [
+          "Rasjonell metode: Q = C · i · A / 10 000 (Q i l/s, i i l/(s·ha), A i m²).",
+          "Manning for fullt sirkulært rør: Q = (1/n) · (πD²/4) · (D/4)^(2/3) · √S. Nærmeste standarddimensjon velges.",
+        ],
+        forutsetninger: [
+          "Hele feltet bidrar samtidig (varighet ≥ konsentrasjonstid).",
+          `Klimafaktor ${tall(klimafaktor, 2)} på nedbørintensiteten.`,
+        ],
+        begrensninger: [
+          "Metoden er best egnet for små, urbane felt (ca. under 1 km²).",
+          "Fordrøyning, flomveier og tilstrømning fra omkringliggende felt er ikke vurdert.",
+        ],
+        referanser: [
+          "Statens vegvesen, håndbok N200/V110 (overvann og drenering).",
+          "Byggteknisk forskrift (TEK17) § 15-8.",
+        ],
+        filnavn: rapportFilnavn(prosjekt, "Overvann"),
+      });
+    } catch (err) {
+      console.error("[ByggNexus] PDF-feil:", err);
+    }
   }
-
-  /* Pie chart data */
-  const pieData = useMemo(
-    () =>
-      surfaces
-        .filter((s) => s.areal > 0)
-        .map((s) => ({ name: s.type, value: s.areal })),
-    [surfaces]
-  );
 
   /* Guide */
   const guide = (
@@ -282,7 +310,7 @@ export default function OvervannKalkulator() {
         </span>
       )}
       <Button variant="primary" icon="picture_as_pdf" onClick={eksporterPDF}>
-        PDF
+        Eksporter PDF
       </Button>
     </>
   );
@@ -293,11 +321,11 @@ export default function OvervannKalkulator() {
       <div className="flex flex-col gap-5">
         <ResultValue
           label="Total avrenning Q"
-          value={qTotal.toFixed(2)}
+          value={tall(qTotal, 2)}
           unit="l/s"
           sub={`C_komp = ${compositeC.toFixed(3)} · I = ${I_design.toFixed(1)} l/(s·ha) · A = ${totalAreal.toLocaleString("no")} m²`}
         />
-        <div className="rounded-lg bg-orange-50 border border-orange/20 px-4 py-3">
+        <div className="rounded-md bg-mist border border-line px-4 py-3">
           <ResultValue label="Anbefalt standarddimensjon" value={`DN ${dStd}`} unit="mm" size="md" />
         </div>
         {overStorsteDimensjon(dCalc) && (
@@ -327,6 +355,13 @@ export default function OvervannKalkulator() {
       guide={guide}
       result={result}
       actions={actions}
+      mobilSammendrag={
+        <>
+          <span className="text-[0.75rem] text-steel-700 whitespace-nowrap">Q</span>
+          <span className="num text-[1.25rem] font-semibold">{tall(qTotal, 2)}</span>
+          <span className="num text-[0.75rem] text-steel">l/s · DN {dStd}</span>
+        </>
+      }
     >
       {/* ── Prosjekt og nedbør ── */}
       <Panel title="Prosjekt og nedbør" icon="rainy">
@@ -536,36 +571,14 @@ export default function OvervannKalkulator() {
         </p>
       </Accordion>
 
-      {/* ── Pie chart ── */}
-      {pieData.length > 0 && (
-        <Panel title="Arealfordeling etter flatetype" icon="pie_chart">
-          <ResponsiveContainer width="100%" height={220}>
-            <PieChart>
-              <Pie
-                data={pieData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                outerRadius={80}
-                labelLine={false}
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                label={({ name, percent }: any) =>
-                  (percent ?? 0) > 0.05 ? `${name ?? ""} ${((percent ?? 0) * 100).toFixed(0)}%` : ""
-                }
-              >
-                {pieData.map((_, i) => (
-                  <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                formatter={(val: any) => [`${Number(val ?? 0).toLocaleString("no")} m²`, "Areal"]}
-                contentStyle={{ fontSize: "0.8125rem", borderRadius: 8, borderColor: "#DFE6F0" }}
-              />
-              <Legend wrapperStyle={{ fontSize: "0.8125rem" }} />
-            </PieChart>
-          </ResponsiveContainer>
+      {/* ── Nedbørsfelt (skjema) ── */}
+      {surfaceContribs.some((f) => f.areal > 0) && (
+        <Panel title="Nedbørsfelt og avrenning" icon="water_drop" description="Flatenes areal, avrenningskoeffisient og bidrag til dimensjonerende avrenning.">
+          <div className="overflow-x-auto">
+            <div className="min-w-[520px]">
+              <Nedborsfelt flater={surfaceContribs} qTotal={qTotal} dn={dStd} kompositC={compositeC} />
+            </div>
+          </div>
         </Panel>
       )}
 
