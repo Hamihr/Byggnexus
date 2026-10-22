@@ -149,7 +149,7 @@ export function Stat({
     danger: "before:bg-danger",
   };
   return (
-    <div className={`relative bg-paper border border-line rounded-md px-4 py-3 overflow-hidden self-start before:absolute before:left-0 before:top-0 before:bottom-0 before:w-[3px] ${accent[tone]}`}>
+    <div className={`relative bg-paper border border-line rounded-md px-4 py-3 overflow-hidden before:absolute before:left-0 before:top-0 before:bottom-0 before:w-[3px] ${accent[tone]}`}>
       <p className="flex items-center gap-1.5 text-[0.75rem] font-medium text-steel">
         {icon && <Icon name={icon} size={14} />}
         {label}
