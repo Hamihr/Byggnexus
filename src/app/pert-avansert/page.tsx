@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import PERTAvansertSide from "@/components/PERTAvansertSide";
 
 export const metadata: Metadata = {
-  title: "PERT Avansert · ByggNexus",
+  title: "PERT Avansert",
   description: "Avansert PERT — P1/P99 og standardavvik for usikkerhetsstyring.",
 };
 

@@ -1,7 +1,7 @@
 import KoordinatKalkulator from "@/components/KoordinatKalkulator";
 
 export const metadata = {
-  title: "Koordinatkalkulator — ByggNexus",
+  title: "Koordinatkalkulator",
   description: "Polarmåling, koordinattransformasjon og geodetisk kontroll for landmålere og byggteknikere.",
 };
 

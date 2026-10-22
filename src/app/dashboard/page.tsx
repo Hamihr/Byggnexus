@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import HomeDashboard from "@/components/HomeDashboard";
 
 export const metadata: Metadata = {
-  title: "Dashboard · ByggNexus",
+  title: "Dashboard",
   description: "Ditt personlige dashboard i ByggNexus — oversikt over lagrede kalkyler, prosjekter og aktivitet.",
   alternates: { canonical: "/dashboard" },
 };

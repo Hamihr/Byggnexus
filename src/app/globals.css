@@ -247,6 +247,22 @@
   }
 }
 
+/* Rullbare tabellbokser er ankeret for absolutt posisjonert innhold (f.eks. sr-only-etiketter),
+   ellers kan slikt innhold gjøre hele siden bredere enn skjermen. */
+.overflow-x-auto,
+.overflow-auto {
+  position: relative;
+}
+
+/* ── Sideovergang (template.tsx) — ren CSS, kjører uten JavaScript ── */
+@keyframes side-inn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.side-inn {
+  animation: side-inn 200ms ease-out both;
+}
+
 /* ── Steg-for-steg reveal-animasjon (VisBeregning steps-modus) ── */
 @keyframes fadeInStep {
   from { opacity: 0; transform: translateY(4px); }

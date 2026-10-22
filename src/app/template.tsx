@@ -2,15 +2,14 @@
 
 /**
  * template.tsx — Global sideovergang for alle ruter i ByggNexus.
- * Re-mountes ved hvert rutebytte; kort fade inn. Reduced motion håndteres
- * av MotionProvider (<MotionConfig reducedMotion="user">).
+ * Re-mountes ved hvert rutebytte; kort fade inn via CSS (.side-inn i globals.css),
+ * slik at innholdet er synlig selv før JavaScript har lastet. Reduced motion
+ * håndteres av den globale prefers-reduced-motion-regelen.
  * Loggfører også verktøybesøk for innloggede brukere (recentTools).
  */
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
-import { PAGE_ANIMATE, PAGE_INITIAL, PAGE_TRANSITION } from "@/lib/animations";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useTrackToolVisit } from "@/hooks/useRecentTools";
@@ -29,8 +28,8 @@ export default function Template({ children }: { children: React.ReactNode }) {
   useTrackToolVisit(userId, currentTool?.href ?? "", currentTool?.navn ?? "", currentTool?.ikon ?? "");
 
   return (
-    <motion.div initial={PAGE_INITIAL} animate={PAGE_ANIMATE} transition={PAGE_TRANSITION} className="min-h-full">
+    <div className="min-h-full side-inn">
       {children}
-    </motion.div>
+    </div>
   );
 }

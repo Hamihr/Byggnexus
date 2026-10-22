@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import SHAPlanGenerator from "@/components/SHAPlanGenerator";
 
 export const metadata: Metadata = {
-  title: "SHA-Plan Generator – Byggherreforskriften · ByggNexus",
+  title: "SHA-Plan Generator – Byggherreforskriften",
   description:
     "Generer komplett SHA-plan iht. Byggherreforskriften 2009 — prosjektinformasjon, risikoanalyse, vernetiltak, fremdriftsplan og profesjonell PDF-eksport.",
 };

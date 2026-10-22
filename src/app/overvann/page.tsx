@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import OvervannKalkulator from "@/components/OvervannKalkulator";
 
 export const metadata: Metadata = {
-  title: "Overvann · ByggNexus",
+  title: "Overvann",
   description: "Rasjonell metode Q = C·I·A·kf — dimensjonering av overvannsanlegg.",
 };
 

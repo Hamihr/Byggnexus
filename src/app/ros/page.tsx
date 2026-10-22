@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import ROSAnalyse from "@/components/ROSAnalyse";
 
 export const metadata: Metadata = {
-  title: "ROS-analyse · ByggNexus",
+  title: "ROS-analyse",
   description:
     "Risiko- og Sårbarhetsanalyse (ROS) med interaktiv tabell, automatisk risikotall (S×K) og PDF-eksport iht. NS 5814:2021 og ISO 31000.",
   alternates: { canonical: "/ros" },

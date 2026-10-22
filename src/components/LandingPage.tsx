@@ -109,7 +109,7 @@ export default function LandingPage() {
                 type="search"
                 value={søk}
                 onChange={(e) => setSøk(e.target.value)}
-                placeholder="Hva skal du beregne? F.eks. «U-verdi» eller «risiko»"
+                placeholder="Hva skal du beregne?"
                 aria-label="Søk etter kalkulator"
                 aria-controls="kalkulatorer"
                 className="w-full h-12 pl-11 pr-28 rounded-lg border border-line-strong bg-paper text-[0.9375rem] text-navy shadow-card outline-none transition-[border-color,box-shadow] hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15 placeholder:text-[#94A3B8]"

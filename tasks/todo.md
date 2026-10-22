@@ -39,11 +39,24 @@
 - Én kalkulatorliste `src/lib/kalkulatorer.ts` (erstatter 4 dupliserte lister).
 
 ## Steg
-- [ ] A1 Tokens, fonter, global CSS, motion-presets (reduced motion via MotionConfig finnes)
-- [ ] A2 UI-primitiver + CalculatorLayout (EngineeringLayout-API beholdes kompatibelt)
-- [ ] A3 Kalkulatorregister + TopNav (megameny, søk Ctrl+K, innlogging) + mobilmeny + footer; fjern Sidebar
-- [ ] A4 Forside, /kalkulatorer (søk + kategorifilter), dashboard, Om; /hub-redirect
-- [ ] A5 PDF-farger i pdfUtils
-- [ ] B  Per kalkulator: trekk ut logikk uendret → tester → bygg UI på primitiver (ROS, SJA, SHA først)
-- [ ] C  Verifisering: build, lint, `npm test`, før/etter-sammenligning mot live (gammel) side, tomme/ugyldige/grenseverdier, navigasjon/søk, mobil/nettbrett/desktop, reduced motion, norsk tekst, konsoll, a11y (fokus/kontrast)
+- [x] A1 Tokens, fonter, global CSS, motion-presets (reduced motion via MotionConfig finnes)
+- [x] A2 UI-primitiver + CalculatorLayout (EngineeringLayout-API beholdes kompatibelt)
+- [x] A3 Kalkulatorregister + TopNav (megameny, søk Ctrl+K, innlogging) + mobilmeny + footer; fjern Sidebar
+- [x] A4 Forside, /kalkulatorer (søk + kategorifilter), dashboard, Om; /hub-redirect
+- [x] A5 PDF-farger i pdfUtils
+- [x] B  Per kalkulator: trekk ut logikk uendret → tester → bygg UI på primitiver (ROS, SJA, SHA først)
+- [x] C  Verifisering: build, lint, `npm test`, før/etter-sammenligning mot live (gammel) side, tomme/ugyldige/grenseverdier, navigasjon/søk, mobil/nettbrett/desktop, reduced motion, norsk tekst, konsoll, a11y (fokus/kontrast)
 - [ ] D  Commit + push master, sjekk live
+
+## Review (fase 2)
+- Logikk flyttet uendret til `src/lib/beregninger/*` (13 moduler). Hver kjernefunksjon og tabell diffet mot original-koden: identisk.
+- `npm test`: 143 tester, 143 pass (forventede verdier regnet uavhengig).
+- Før/etter mot gammel live-side: U-verdi, Overvann, ROS, WBS, LCC (eksempel), SJA (Stilas-mal) — identiske tall.
+  Nye side, scenarioer: PERT std/avansert (3 rader), Koordinat (polar), ROS R=15-grense, katalogfilter/søk — som forventet.
+- Build OK (20 ruter), tsc rent, ESLint 27 → 7 (gjenstående er eldre setState-i-effect ved lasting av kladd).
+- 375 px: ingen horisontal scroll på 18 sider. Mobilmeny, Ctrl+K-søk, skip-link, tastatur testet.
+- Feil funnet og rettet under verifisering: sr-only i tabeller gjorde siden bredere (ankret i scroll-boks),
+  mobilmeny 0 px høy (backdrop-filter på header), U-verdi hydreringsfeil (dnd-kit id), sideovergang
+  skjulte innhold til JS lastet (nå CSS), doble sidetitler, NS 5814→5815 for Risikovurdering,
+  dashbord viste lagrede U-verdier alltid som «ikke TEK17», feil «fordrøyningsvolum»-påstand i registeret.
+- Eksisterende feil i beregninger funnet av arbeiderne — IKKE rettet (krever brukers beslutning), se sluttrapport.

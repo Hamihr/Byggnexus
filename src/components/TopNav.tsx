@@ -170,7 +170,7 @@ export default function TopNav() {
   const erKalkulator = KALKULATORER.some((k) => k.href === pathname);
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-50 bg-paper/95 backdrop-blur-sm border-b border-line">
+    <header ref={headerRef} className="sticky top-0 z-50 bg-paper border-b border-line">
       <div className="mx-auto max-w-[80rem] h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-4">
         <Link href="/" aria-label="ByggNexus – til forsiden" className="shrink-0 rounded-md">
           <Logo height="2rem" />

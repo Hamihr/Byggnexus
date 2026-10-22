@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import KalkulatorHub from "@/components/KalkulatorHub";
 
 export const metadata: Metadata = {
-  title: "Kalkulatorer · ByggNexus",
+  title: "Kalkulatorer",
   description: "Alle kalkulatorer for bygg og anlegg — HMS og risiko, prosjektstyring, bygningsfysikk og energi, tilstand, vann og oppmåling.",
   alternates: { canonical: "/kalkulatorer" },
 };

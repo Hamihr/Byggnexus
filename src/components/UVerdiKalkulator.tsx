@@ -708,7 +708,7 @@ export default function UVerdiKalkulator() {
         actions={<Button variant="navy" size="sm" icon="add" onClick={addLayer} className="!h-10">Legg til lag</Button>}
       >
         <div className="overflow-x-auto">
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <DndContext id="uverdi-lag" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={layers.map((l) => l.id)} strategy={verticalListSortingStrategy}>
               <table className="bn-table min-w-[640px]">
                 <thead>
