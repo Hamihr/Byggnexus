@@ -133,17 +133,17 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
     drawHeader(title);
     const canvas = await html2canvas(el, {
       scale: Math.min(2, 3840 / Math.max(el.offsetWidth, 1)),
-      backgroundColor: "#fdfcfb",
+      backgroundColor: "#ffffff",
       useCORS: true,
     });
-    const imgData = canvas.toDataURL("image/png");
+    const imgData = canvas.toDataURL("image/jpeg", 0.9); // JPEG: en brøkdel av PNG-størrelsen
     const availW = pageW - 2 * margin;
     const availH = pageH - contentStartY - 12;
     const ratio = canvas.width / canvas.height;
     let imgW = availW;
     let imgH = imgW / ratio;
     if (imgH > availH) { imgH = availH; imgW = imgH * ratio; }
-    doc.addImage(imgData, "PNG", margin, contentStartY, imgW, imgH);
+    doc.addImage(imgData, "JPEG", margin, contentStartY, imgW, imgH, undefined, "FAST");
     drawFooter(pageNum);
   }
 

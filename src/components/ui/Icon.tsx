@@ -66,7 +66,7 @@ export default function Icon({
     <Komp
       size={size}
       strokeWidth={1.75}
-      className={`shrink-0 ${className}`}
+      className={`inline-block shrink-0 ${className}`}
       aria-hidden={label ? undefined : true}
       aria-label={label}
       role={label ? "img" : undefined}

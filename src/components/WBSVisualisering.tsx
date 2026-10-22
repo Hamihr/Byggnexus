@@ -1,5 +1,4 @@
 "use client";
-import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -355,7 +354,7 @@ export default function WBSVisualisering() {
 
       /* ── 2. Fang SVG-treet med padding-wrapper ── */
       const treeCanvas = await html2canvas(pdfCaptureRef.current, {
-        backgroundColor: "#fdfcfb", scale: 2, useCORS: true, logging: false,
+        backgroundColor: "#ffffff", scale: 2, useCORS: true, logging: false,
       });
 
       /* ── 3. Gjenopprett «+»-knapper ── */
@@ -382,7 +381,7 @@ export default function WBSVisualisering() {
           <div style="font-size:12px;opacity:0.9;">Prosjekt: ${escHtml(prosjektNavn)} &nbsp;·&nbsp; Generert: ${today}</div>
           <div style="font-size:10px;opacity:0.75;margin-top:3px;">${løvAnt} arbeidspakker &nbsp;·&nbsp; ${totH} timer &nbsp;·&nbsp; NOK ${totB.toLocaleString("no")}</div>
         </div>
-        <div style="background:#fdfcfb;padding:20px;">
+        <div style="background:#ffffff;padding:20px;">
           <img src="${treeImgSrc}" style="width:100%;display:block;border-radius:8px;" />
         </div>
       `;
@@ -436,14 +435,13 @@ export default function WBSVisualisering() {
 
       /* ── 6. Sett sammen PDF ── */
       const pdf  = new jsPDF({ orientation: isLandscape ? "landscape" : "portrait", unit: "mm", format: "a4" });
-      await brukInter(pdf);
       const pW   = pdf.internal.pageSize.getWidth();
       const pH   = pdf.internal.pageSize.getHeight();
 
       // Side 1: skaler til paginert side
       const s1AR   = side1Canvas.height / side1Canvas.width;
       const s1H    = Math.min(pW * s1AR, pH);
-      pdf.addImage(side1Canvas.toDataURL("image/png"), "PNG", 0, 0, pW, s1H);
+      pdf.addImage(side1Canvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, pW, s1H, undefined, "FAST");
 
       // Side 2: alltid A4 portrait
       pdf.addPage("a4", "portrait");
@@ -451,7 +449,7 @@ export default function WBSVisualisering() {
       const pH2  = pdf.internal.pageSize.getHeight();
       const s2AR = side2Canvas.height / side2Canvas.width;
       const s2H  = Math.min(pW2 * s2AR, pH2);
-      pdf.addImage(side2Canvas.toDataURL("image/png"), "PNG", 0, 0, pW2, s2H);
+      pdf.addImage(side2Canvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, pW2, s2H, undefined, "FAST");
 
       // Filnavn: ByggNexus_WBS_[Prosjektnavn]_[Dato].pdf
       const dato = new Date().toLocaleDateString("sv-SE") /* lokal dato ÅÅÅÅ-MM-DD (toISOString gir UTC) */;
@@ -541,7 +539,7 @@ export default function WBSVisualisering() {
                       pdfCaptureRef: wrapper med 24px padding — hindrer at kant-bokser kuttes i PDF
                       svgContainerRef: brukes til å finne og skjule «+»-knapper midlertidig
                     */}
-                    <div ref={pdfCaptureRef} style={{ display: "inline-block", padding: "24px", backgroundColor: "#fdfcfb", borderRadius: "12px" }}>
+                    <div ref={pdfCaptureRef} style={{ display: "inline-block", padding: "24px", backgroundColor: "#ffffff", borderRadius: "6px", border: "1px solid #DCE3EA" }}>
                       <div ref={svgContainerRef} style={{ display: "inline-block" }}>
                         <WBSTre root={tre}
                           onNodeClick={(node) => {
