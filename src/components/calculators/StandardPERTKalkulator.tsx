@@ -6,7 +6,8 @@ import VisBeregning from "../VisBeregning";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
-import { generateByggNexusPDF } from "@/lib/pdfUtils";
+import { lagRapport, rapportFilnavn, svgTilPng } from "@/lib/pdfRapport";
+import Anslagsspenn from "@/components/pert/Anslagsspenn";
 import {
   CalculatorLayout, Panel, Field, Input, FieldGrid, TABLE_CONTROL, Button, Icon,
   ResultPanel, StatGrid, Stat, Alert,
@@ -63,8 +64,8 @@ function NormalGraf({ mu, sigma, gradId }: { mu: number; sigma: number; gradId: 
   );
 }
 
-// Over = forsinkelse (rød), under = raskere (grønn) – samme betydning som før.
-const DIFF_KLASSE = { tom: "text-steel", null: "text-steel", over: "text-danger font-semibold", under: "text-ok font-semibold" } as const;
+// Over = Tₑ høyere enn typisk anslag (gul), under = lavere (grå). Nøytrale farger — avviket er ikke en feil.
+const DIFF_KLASSE = { tom: "text-steel", null: "text-steel", over: "text-warn font-semibold", under: "text-steel-700 font-semibold" } as const;
 
 function DiffCell({ diff }: { diff: number | null }) {
   const d = diffVisning(diff);
@@ -82,6 +83,8 @@ export interface PERTOppsett {
   /** Korte navn på L/T/H-kolonnene (aria-label og feilmelding) */
   korte: [string, string, string];
   formel: string;
+  /** Samme formel som ren tekst (PDF) */
+  formelTekst: string;
   pdfTitle: string;
   pdfStandard: string;
   pdfFilnavn: string;
@@ -134,42 +137,69 @@ export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTO
 
   // ── PDF-eksport ───────────────────────────────────────────────────────────────
   async function eksporterPDF() {
-    await generateByggNexusPDF({
-      title: o.pdfTitle,
-      standard: o.pdfStandard,
-      prosjekt: prosjektnavn || undefined,
-      ansvarlig: ansvarlig || undefined,
-      graphLast: true,
-      visualElement: grafRef.current ?? undefined,
-      keyResults: totaler.harData
-        ? [
-            { label: "P50 – Forventet total",   value: fmt0(totaler.sumTe)     },
-            { label: "P85 – Budsjettgrense",     value: fmt0(totaler.p85)       },
-            { label: "Risikoavsetning",           value: fmt2(totaler.risikoAvs) },
-          ]
-        : undefined,
-      table: {
-        columns: [...o.kolonner, "Tₑ", "Tₑ − T"],
-        rows: pdfRader(beregnet),
-        columnStyles: {
-          0: { halign: "left"  as const },
-          1: { halign: "right" as const },
-          2: { halign: "right" as const },
-          3: { halign: "right" as const },
-          4: { halign: "right" as const },
-          5: { halign: "right" as const },
-        },
-      },
-      filename: `${o.pdfFilnavn}${new Date().toLocaleDateString("nb-NO").replace(/\./g, "-")}.pdf`,
-    });
+    try {
+      const bilder: { tittel: string; dataUrl: string; forhold: number; fotnote?: string }[] = [];
+      try {
+        const { renderToStaticMarkup } = await import("react-dom/server");
+        if (visResultat) {
+          const spenn = await svgTilPng(renderToStaticMarkup(<Anslagsspenn rader={beregnet} korte={o.korte} />));
+          bilder.push({ tittel: "Anslag per aktivitet", ...spenn, fotnote: `Linje: ${o.korte[0]}–${o.korte[2]}. Strek: ${o.korte[1]}. Markør: beregnet Tₑ.` });
+        }
+        const graf = grafRef.current?.querySelector("svg");
+        if (graf) bilder.push({ tittel: "Normalfordeling rundt P50", ...(await svgTilPng(graf)), fotnote: "Sentralgrenseteoremet. Skravert felt viser ±1σ." });
+      } catch { /* figurene er valgfrie */ }
+
+      await lagRapport({
+        tittel: o.pdfTitle,
+        undertittel: "Forventet varighet eller kostnad med usikkerhet, basert på trippelanslag per aktivitet.",
+        standard: o.pdfStandard,
+        prosjekt: prosjektnavn,
+        ansvarlig,
+        hovedresultat: totaler.harData ? { label: "P50 – forventet total (ΣTₑ)", verdi: fmt0(totaler.sumTe) } : undefined,
+        nokkeltall: totaler.harData ? [
+          { label: "P85 – budsjettgrense", verdi: fmt0(totaler.p85) },
+          { label: "Standardavvik σ_tot", verdi: fmt2(totaler.sigmaTot) },
+          { label: "Risikoavsetning", verdi: fmt2(totaler.risikoAvs) },
+        ] : undefined,
+        merknader: ulogiskeRader.length > 0
+          ? [`Rad ${ulogiskeRader.join(", ")} oppfyller ikke ${o.korte[0]} ≤ ${o.korte[1]} ≤ ${o.korte[2]} og er ikke regnet med.`]
+          : undefined,
+        seksjoner: [
+          {
+            type: "tabell",
+            tittel: "Aktiviteter",
+            kolonner: [...o.kolonner.map((k) => k.charAt(0) + k.slice(1).toLowerCase()), "Tₑ", "Tₑ − T"],
+            hoyrejuster: [1, 2, 3, 4, 5],
+            rader: [...pdfRader(beregnet), ["Totalt", "", "", "", fmt2(totaler.sumTe), ""]],
+            uthev: [pdfRader(beregnet).length],
+          },
+          ...bilder.map((b) => ({ type: "bilde" as const, tittel: b.tittel, dataUrl: b.dataUrl, forhold: b.forhold, maksHoyde: 80, fotnote: b.fotnote })),
+        ],
+        metode: [
+          `Forventet verdi per aktivitet: ${o.formelTekst}.`,
+          "σ per aktivitet = (høyt − lavt) / 6. σ_tot = √(Σσ²) (uavhengige aktiviteter).",
+          "P85 = ΣTₑ + 1,04 · σ_tot.",
+        ],
+        forutsetninger: [
+          "Aktivitetene antas uavhengige, og summen antas tilnærmet normalfordelt (sentralgrenseteoremet).",
+          "Enheten (dager, timer, kroner) er den samme som i anslagene.",
+        ],
+        begrensninger: [
+          "Korrelasjon mellom aktiviteter og avhengigheter i fremdriftsplanen er ikke medregnet.",
+        ],
+        filnavn: rapportFilnavn(prosjektnavn, o.pdfTitle.replace(/₁/g, "1").replace(/₉/g, "9")),
+      });
+    } catch (err) {
+      console.error("[ByggNexus] PDF-feil:", err);
+    }
   }
 
   const result = visResultat ? (
     <StatGrid>
-      <Stat label="P50 – Forventet total" value={fmt0(totaler.sumTe)} icon="functions" />
+      <Stat label="P50 – Forventet total" value={fmt0(totaler.sumTe)} tone="primary" icon="functions" />
       <Stat label="Standardavvik σ tot" value={fmt2(totaler.sigmaTot)} icon="ssid_chart" />
-      <Stat label="P85 – Budsjettgrense" value={fmt0(totaler.p85)} tone="primary" icon="flag" />
-      <Stat label="Risikoavsetning" value={fmt2(totaler.risikoAvs)} tone="warn" icon="shield" />
+      <Stat label="P85 – Budsjettgrense" value={fmt0(totaler.p85)} icon="flag" />
+      <Stat label="Risikoavsetning" value={fmt2(totaler.risikoAvs)} icon="shield" />
     </StatGrid>
   ) : (
     <ResultPanel title="Nøkkeltall" empty="Fyll inn alle tre anslagene for minst én aktivitet for å se P50, P85 og risikoavsetning." />
@@ -187,7 +217,7 @@ export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTO
       wide
       guide={guide}
       result={result}
-      actions={<Button variant="secondary" icon="picture_as_pdf" onClick={eksporterPDF}>Eksporter PDF</Button>}
+      actions={<Button variant="primary" icon="picture_as_pdf" onClick={eksporterPDF}>Eksporter PDF</Button>}
     >
       <div className="flex flex-col gap-6">
         {/* ── Metadata ── */}
@@ -260,7 +290,7 @@ export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTO
                         {erUlogisk(r) ? (
                           <span className="text-[0.75rem] font-medium text-danger">⚠ L≤T≤H</span>
                         ) : (
-                          <span className={`num font-semibold ${r.Te !== null ? "text-orange-ink" : "text-steel"}`}>{fmt2(r.Te)}</span>
+                          <span className={`num font-semibold ${r.Te !== null ? "text-navy" : "text-steel"}`}>{fmt2(r.Te)}</span>
                         )}
                       </td>
                       <td className="text-right whitespace-nowrap"><DiffCell diff={r.diff} /></td>
@@ -306,6 +336,17 @@ export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTO
           </div>
         </Panel>
 
+        {/* ── Spenn per aktivitet ── */}
+        {visResultat && (
+          <Panel title="Anslag per aktivitet" icon="bar_chart" description={`Spennet ${o.korte[0]}–${o.korte[2]}, typisk anslag ${o.korte[1]} og beregnet Tₑ for hver aktivitet.`}>
+            <div className="overflow-x-auto">
+              <div className="min-w-[520px] max-w-[48rem]">
+                <Anslagsspenn rader={beregnet} korte={o.korte} />
+              </div>
+            </div>
+          </Panel>
+        )}
+
         {/* ── Graf ── */}
         {visResultat && (
           <Panel title="Normalfordeling rundt P50" description="Sentralgrenseteoremet. Skravert felt viser ±1σ." icon="area_chart">
@@ -345,6 +386,7 @@ const STANDARD: PERTOppsett = {
   kolonner: ["TILTAK / ELEMENT", "L (OPTIMISTISK)", "T (TYPISK)", "H (PESSIMISTISK)"],
   korte: ["L", "T", "H"],
   formel: "T_e = \\frac{L + 4T + H}{6}",
+  formelTekst: "Tₑ = (L + 4T + H) / 6",
   pdfTitle: "Trippelanslag Standard PERT",
   pdfStandard: "NS-EN ISO 21500:2021 · NS 5815",
   pdfFilnavn: "ByggNexus_PERT_Standard_",

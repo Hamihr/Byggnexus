@@ -1,4 +1,5 @@
 "use client";
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -435,6 +436,7 @@ export default function WBSVisualisering() {
 
       /* ── 6. Sett sammen PDF ── */
       const pdf  = new jsPDF({ orientation: isLandscape ? "landscape" : "portrait", unit: "mm", format: "a4" });
+      await brukInter(pdf);
       const pW   = pdf.internal.pageSize.getWidth();
       const pH   = pdf.internal.pageSize.getHeight();
 

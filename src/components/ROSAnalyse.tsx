@@ -1,4 +1,5 @@
 "use client";
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useProjectSync } from "@/hooks/useProjectSync";
@@ -53,10 +54,11 @@ const STATUS_BAR: Record<StatusType, string> = {
 const CELL_CONTROL = `${TABLE_CONTROL} max-sm:h-10`;
 
 /* ─── PDF-eksport ────────────────────────────────────────────────────────── */
-function eksporterROSPDF(
+async function eksporterROSPDF(
   rader: ROSRad[], prosjektNavn: string, prosjektDato: string, ansvarlig: string
 ) {
   const doc = new jsPDF({ orientation: "landscape", format: "a4" });
+  await brukInter(doc);
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const margin = 14;

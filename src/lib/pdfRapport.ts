@@ -82,6 +82,25 @@ async function registrerFont(doc: jsPDFType): Promise<string> {
   }
 }
 
+/**
+ * For eksisterende, skreddersydde PDF-eksporter: laster Inter og sender alle «helvetica»-kall
+ * (også fra autoTable) til Inter, slik at spesialtegn (λ, Δ, ≤, ², ✓, ⚠) vises riktig.
+ * Kursiv finnes ikke i utvalget og vises som normal/fet.
+ */
+export async function brukInter(doc: jsPDFType): Promise<void> {
+  const font = await registrerFont(doc);
+  if (font !== "Inter") return;
+  const original = doc.setFont.bind(doc);
+  (doc as unknown as { setFont: (f: string, s?: string, w?: string | number) => jsPDFType }).setFont = (f, stil, vekt) => {
+    if (f && f.toLowerCase() === "helvetica") {
+      const st = (stil ?? "normal").toLowerCase();
+      return original("Inter", st.includes("bold") ? "bold" : "normal", vekt);
+    }
+    return original(f, stil, vekt);
+  };
+  doc.setFont("Inter", "normal");
+}
+
 /** Dagens dato som dd.mm.åååå */
 export function rapportDato(d = new Date()): string {
   return d.toLocaleDateString("nb-NO", { day: "2-digit", month: "2-digit", year: "numeric" });

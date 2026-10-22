@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { brukInter } from "@/lib/pdfRapport";
 import autoTable from "jspdf-autotable";
 import { PDF_LOGO_DATA, PDF_LOGO_RATIO } from "./pdfLogo";
 
@@ -25,20 +26,6 @@ export interface PDFKeyResult {
   sub?: string;
 }
 
-export interface PDFConfig {
-  title: string;
-  subtitle?: string;
-  standard?: string;
-  prosjekt?: string;
-  ansvarlig?: string;
-  prosjektNr?: string;
-  revisjon?: string;
-  dato?: string;
-  utfortAv?: string;
-  keyResults?: PDFKeyResult[];
-  tables: PDFTable[];
-  orientation?: "portrait" | "landscape";
-}
 
 /** Logo-ikonet på en hvit, avrundet flate (leselig på teal bånd). Returnerer brukt bredde. */
 export function drawPDFLogo(doc: jsPDF, x: number, y: number, h: number): number {
@@ -50,6 +37,11 @@ export function drawPDFLogo(doc: jsPDF, x: number, y: number, h: number): number
   return w + 2 * pad;
 }
 
+/**
+ * Felles topptekst (samme uttrykk som rapportmalen i pdfRapport.ts): logo, «ByggNexus», tittel og dato,
+ * tynn linje med kort oransje aksent. Holder seg innenfor de øverste 19 mm, slik at eksisterende
+ * eksporter (innhold fra y ≈ 24) fortsatt får plass.
+ */
 export function drawPDFHeader(
   doc: jsPDF,
   title: string,
@@ -57,122 +49,25 @@ export function drawPDFHeader(
   pageW: number
 ): void {
   const margin = 14;
-  const HEADER_H = 18;
-  doc.setFillColor(...NAVY_RGB);
-  doc.rect(0, 0, pageW, HEADER_H, "F");
-  doc.setFillColor(...ORANGE_RGB);
-  doc.rect(0, HEADER_H - 0.8, pageW, 0.8, "F");
-  const logoW = drawPDFLogo(doc, 6, 2, 11);
-  doc.setTextColor(255, 255, 255);
+  const lh = 6.5;
+  doc.addImage(PDF_LOGO_DATA, "PNG", margin, 7, lh * PDF_LOGO_RATIO, lh);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("ByggNexus", 6 + logoW + 3, 12);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text(title, pageW / 2, 12, { align: "center" });
-  doc.text(dato, pageW - margin, 12, { align: "right" });
-}
-
-export function generateStandardPDF(config: PDFConfig): void {
-  const doc = new jsPDF({
-    orientation: config.orientation ?? "landscape",
-    unit: "mm",
-    format: "a4",
-  });
-
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
-  const margin = 14;
-  const HEADER_H = 18;
-
-  const dato = config.dato ?? new Date().toLocaleDateString("nb-NO");
-
-  // ── Teal header ──────────────────────────────────────────────────────────────
-  drawPDFHeader(doc, config.title, dato, pageW);
-
-  // ── Metadata row ─────────────────────────────────────────────────────────────
-  let y = HEADER_H + 7;
-  doc.setTextColor(50, 50, 50);
+  doc.setFontSize(10);
+  doc.setTextColor(...NAVY_RGB);
+  const tx = margin + lh * PDF_LOGO_RATIO + 2.5;
+  doc.text("Bygg", tx, 12);
+  doc.setTextColor(...ORANGE_RGB);
+  doc.text("Nexus", tx + doc.getTextWidth("Bygg"), 12);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-
-  const parts: string[] = [];
-  if (config.prosjekt) parts.push(`Prosjekt: ${config.prosjekt}`);
-  if (config.ansvarlig) parts.push(`Ansvarlig: ${config.ansvarlig}`);
-  if (config.prosjektNr) parts.push(`Nr: ${config.prosjektNr}`);
-  if (config.revisjon) parts.push(`Rev: ${config.revisjon}`);
-  if (config.utfortAv) parts.push(`Utført av: ${config.utfortAv}`);
-  if (config.standard) parts.push(`Standard: ${config.standard}`);
-  if (parts.length > 0) {
-    doc.text(parts.join("  |  "), margin, y);
-    y += 7;
-  }
-
-  // ── Key results ──────────────────────────────────────────────────────────────
-  if (config.keyResults && config.keyResults.length > 0) {
-    const boxH = 14;
-    const boxW = Math.min(50, (pageW - 2 * margin) / config.keyResults.length);
-    config.keyResults.forEach((kr, i) => {
-      const bx = margin + i * (boxW + 2);
-      doc.setFillColor(...MIST_RGB);
-      doc.roundedRect(bx, y, boxW, boxH, 2, 2, "F");
-      doc.setTextColor(...ORANGE_INK_RGB);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.text(kr.value, bx + 3, y + 9);
-      doc.setTextColor(100, 100, 100);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6.5);
-      doc.text(kr.label, bx + 3, y + 13);
-    });
-    y += boxH + 5;
-  }
-
-  // ── Tables ───────────────────────────────────────────────────────────────────
-  for (const table of config.tables) {
-    if (table.title) {
-      doc.setTextColor(...NAVY_RGB);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.text(table.title, margin, y);
-      y += 4;
-    }
-
-    autoTable(doc, {
-      startY: y,
-      head: [table.columns],
-      body: table.rows.map((row) => row.map(String)),
-      margin: { left: margin, right: margin, top: HEADER_H + 5 },
-      headStyles: { fillColor: NAVY_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
-      bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: table.columnStyles,
-      didDrawPage: (data) => {
-        drawPDFHeader(doc, config.title, dato, pageW);
-
-        // Footer
-        doc.setFontSize(7);
-        doc.setTextColor(160, 160, 160);
-        const footerLeft = [
-          `Side ${data.pageNumber}`,
-          config.standard,
-          config.prosjektNr ? `Nr: ${config.prosjektNr}` : undefined,
-          config.revisjon ? `Rev: ${config.revisjon}` : undefined,
-        ]
-          .filter(Boolean)
-          .join("  |  ");
-        doc.text(footerLeft, margin, pageH - 5);
-        doc.text("ByggNexus", pageW - margin, pageH - 5, { align: "right" });
-      },
-    });
-
-    // jspdf-autotable v5 exposes finalY as a side-effect on the doc object — no public API exists yet
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    y = (doc as any).lastAutoTable.finalY + 9;
-  }
-
-  const safeName = config.title.replace(/[^a-zA-Z0-9æøåÆØÅ]/g, "_");
-  doc.save(`${safeName}_${dato.replace(/\./g, "-")}.pdf`);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`${title}  ·  ${dato}`, pageW - margin, 12, { align: "right" });
+  doc.setDrawColor(220, 227, 234);
+  doc.setLineWidth(0.2);
+  doc.line(margin, 17, pageW - margin, 17);
+  doc.setFillColor(...ORANGE_RGB);
+  doc.rect(margin, 16.7, 18, 0.6, "F");
+  doc.setTextColor(7, 27, 51);
 }
 
 /* ─── Hybrid PDF (diagram + tabell) ────────────────────────────────────────── */
@@ -199,6 +94,7 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
 
   const orientation = config.orientation ?? "landscape";
   const doc = new jsPDF({ orientation, unit: "mm", format: "a4" });
+  await brukInter(doc);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 14;

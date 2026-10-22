@@ -1,4 +1,5 @@
 import { drawPDFHeader, PDF_FARGER } from "@/lib/pdfUtils";
+import { brukInter } from "@/lib/pdfRapport";
 import {
   riskSumColor, gyldigeKonsekvensTyper, fase4Oppsummering, pdfFotTekst, fase2PdfHode, fase2PdfRader,
   fase2PdfRKolonne, fase2PdfRCelle, hexTilRgb, pdfCellLabels, pdfRestCellLabels, pdfEvalueringTekster,
@@ -20,6 +21,7 @@ export async function genererRisikoPdf({
   const { default: autoTable } = await import("jspdf-autotable");
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  await brukInter(doc);
   const navy = PDF_FARGER.navy;
   const HEADER_H = 18;
   const pageW = doc.internal.pageSize.getWidth();

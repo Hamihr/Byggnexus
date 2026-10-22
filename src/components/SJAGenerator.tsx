@@ -1,4 +1,5 @@
 "use client";
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useCallback, useRef, useMemo, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -214,6 +215,7 @@ export default function SJAGenerator() {
     const { drawPDFLogo, PDF_FARGER } = await import("@/lib/pdfUtils");
 
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    await brukInter(doc);
     const navy = PDF_FARGER.navy;
     const W = doc.internal.pageSize.getWidth();
 

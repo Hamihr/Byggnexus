@@ -1,5 +1,6 @@
 "use client";
 
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useCallback, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import jsPDF from "jspdf";
@@ -147,8 +148,9 @@ export default function SHAPlanGenerator() {
   }, []);
 
   // PDF export
-  const genererPDF = useCallback(() => {
+  const genererPDF = useCallback(async () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    await brukInter(doc);
     const TW = 190;
     const pageW = 210;
     let y = 15;

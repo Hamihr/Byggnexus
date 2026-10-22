@@ -1,5 +1,6 @@
 "use client";
 
+import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -8,6 +9,7 @@ import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { drawPDFHeader, PDF_FARGER } from "@/lib/pdfUtils";
+import { svgTilPng } from "@/lib/pdfRapport";
 import {
   CalculatorLayout, Panel, Field, Input, FieldGrid, TABLE_CONTROL, Button, Badge, Alert,
   Segmented, Icon, StatGrid, Stat,
@@ -17,6 +19,7 @@ import {
   gaussCells, fDekar, mkRow, mkArealPunkt,
   type Unit, type Source, type Station, type Row, type ArealPunkt, type GaussRow,
 } from "@/lib/beregninger/koordinat";
+import Koordinatplott, { type PlottPunkt } from "@/components/koordinat/Koordinatplott";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Tab = "polar" | "areal";
@@ -72,11 +75,29 @@ function MobileKeypad({ value, onChange, onOk, isLast }: {
   );
 }
 
+// ─── Plott som egen side i PDF ───────────────────────────────────────────────
+async function leggTilPlottside(doc: jsPDF, tittel: string, dato: string, punkter: PlottPunkt[], polygon: boolean, areal?: string) {
+  if (punkter.length === 0) return;
+  try {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const bilde = await svgTilPng(renderToStaticMarkup(<Koordinatplott punkter={punkter} polygon={polygon} areal={areal} />));
+    doc.addPage();
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    drawPDFHeader(doc, tittel, dato, W);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...PDF_FARGER.navy);
+    doc.text("Plott (X = nord, Y = øst)", 14, 26);
+    let iw = W - 28, ih = iw / bilde.forhold;
+    if (ih > H - 45) { ih = H - 45; iw = ih * bilde.forhold; }
+    doc.addImage(bilde.dataUrl, "JPEG", 14, 31, iw, ih, undefined, "FAST");
+  } catch { /* plottet er valgfritt */ }
+}
+
 // ─── Polar PDF Export ─────────────────────────────────────────────────────────
 async function exportPolarPDF(
   stations: Station[], rows: Row[], unit: Unit, meta: Meta
 ) {
   const doc = new jsPDF({ orientation: "landscape", format: "a4" });
+  await brukInter(doc);
   const margin = 14;
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -152,11 +173,16 @@ async function exportPolarPDF(
   doc.line(130, H - 14, 175, H - 14);
   doc.text("X=Nord · Y=Øst · ΔX=Lh·cos(rv) · ΔY=Lh·sin(rv) | ByggNexus", W / 2, H - 7, { align: "center" });
 
+  const plott: PlottPunkt[] = [
+    ...stations.flatMap((st) => { const n = pN(st.x), o = pN(st.y); return st.id && n !== null && o !== null ? [{ navn: st.id, nord: n, ost: o, type: "stasjon" as const }] : []; }),
+    ...rows.flatMap((rw, i) => { const n = pN(rw.xb), o = pN(rw.yb); return n !== null && o !== null ? [{ navn: rw.name || `P${i + 1}`, nord: n, ost: o, type: "punkt" as const, fra: rw.stnId || undefined }] : []; }),
+  ];
+  await leggTilPlottside(doc, "Koordinatberegning — Polarmåling", meta.dato, plott, false);
   doc.save(`polarmaling_${meta.prosjekt || "skjema"}.pdf`);
 }
 
 // ─── Areal PDF Export ─────────────────────────────────────────────────────────
-function exportArealPDF(
+async function exportArealPDF(
   punkter: ArealPunkt[],
   gaussRows: GaussRow[],
   sumP: number,
@@ -167,6 +193,7 @@ function exportArealPDF(
   sumDiffNeg = 0
 ) {
   const doc = new jsPDF({ orientation: "portrait", format: "a4" });
+  await brukInter(doc);
   const margin = 14;
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -304,6 +331,11 @@ function exportArealPDF(
     W / 2, H - 7, { align: "center" }
   );
 
+  const plott: PlottPunkt[] = punkter.flatMap((pt, i) => {
+    const n = pN(pt.x), o = pN(pt.y);
+    return n !== null && o !== null ? [{ navn: pt.name || `P${i + 1}`, nord: n, ost: o, type: "grense" as const }] : [];
+  });
+  await leggTilPlottside(doc, "Koordinatberegning — Arealberegning", meta.dato, plott, true, `${f3(areal)} m²`);
   doc.save(`arealberegning_${meta.prosjekt || "skjema"}.pdf`);
 }
 
@@ -420,6 +452,24 @@ export default function KoordinatKalkulator() {
     () => computeArealResult(gaussRows, allArealValid),
     [gaussRows, allArealValid]
   );
+
+  // ── Plott-data (kun gyldige koordinater) ──
+  const polarPlott = useMemo<PlottPunkt[]>(() => {
+    const ut: PlottPunkt[] = [];
+    stations.forEach((st) => {
+      const n = pN(st.x), o = pN(st.y);
+      if (st.id && n !== null && o !== null) ut.push({ navn: st.id, nord: n, ost: o, type: "stasjon" });
+    });
+    rows.forEach((rw, i) => {
+      const n = pN(rw.xb), o = pN(rw.yb);
+      if (n !== null && o !== null) ut.push({ navn: rw.name || `P${i + 1}`, nord: n, ost: o, type: "punkt", fra: rw.stnId || undefined });
+    });
+    return ut;
+  }, [stations, rows]);
+  const arealPlott = useMemo<PlottPunkt[]>(() => arealPunkter.flatMap((pt, i) => {
+    const n = pN(pt.x), o = pN(pt.y);
+    return n !== null && o !== null ? [{ navn: pt.name || `P${i + 1}`, nord: n, ost: o, type: "grense" as const }] : [];
+  }), [arealPunkter]);
 
   // ── Station helpers ──
   const updateStation = (idx: number, field: keyof Station, val: string) => {
@@ -643,7 +693,7 @@ export default function KoordinatKalkulator() {
             disabled={hasMissingStations}
             title={hasMissingStations ? "Løs alle stasjonsadvarsler (⚠) før eksport" : "Eksporter som PDF"}
           >
-            Eksport PDF
+            Eksporter PDF
           </Button>
         </>
       ) : (
@@ -660,7 +710,7 @@ export default function KoordinatKalkulator() {
               arealResult.sumDiffPos, arealResult.sumDiffNeg
             )}
           >
-            Eksport PDF
+            Eksporter PDF
           </Button>
         </>
       )}
@@ -672,8 +722,8 @@ export default function KoordinatKalkulator() {
     <StatGrid>
       <Stat label="Areal" icon="square_foot" tone="primary" value={arealResult ? f3(arealResult.areal) : "—"} unit="m²" />
       <Stat label="Areal i dekar" value={arealResult ? fDekar(arealResult.areal) : "—"} unit="daa" />
-      <Stat label="Σ p (+)" tone="ok" value={arealResult ? f3(arealResult.sumP) : "—"} />
-      <Stat label="Σ q (−)" tone="danger" value={arealResult ? f3(arealResult.sumQ) : "—"} />
+      <Stat label="Σ p (+)" value={arealResult ? f3(arealResult.sumP) : "—"} />
+      <Stat label="Σ q (−)" value={arealResult ? f3(arealResult.sumQ) : "—"} />
     </StatGrid>
   ) : undefined;
 
@@ -970,6 +1020,12 @@ export default function KoordinatKalkulator() {
                       <Button variant="secondary" icon="add" onClick={addRow}>Legg til punkt</Button>
                     </div>
                   </Panel>
+
+                  {polarPlott.some((p) => p.type === "punkt") && (
+                    <Panel title="Plott" icon="my_location" description="X = nord opp, Y = øst mot høyre. Stiplet linje = sikt fra stasjon." className={panelFm}>
+                      <div className="max-w-[48rem]"><Koordinatplott punkter={polarPlott} /></div>
+                    </Panel>
+                  )}
                 </>
               )}
 
@@ -1111,10 +1167,10 @@ export default function KoordinatKalkulator() {
                                   <td className={`${td} bg-mist font-semibold ${fm ? "text-black" : "text-navy"}`}>
                                     {row.xn !== null ? f3(row.xn) : "—"}
                                   </td>
-                                  <td className={`${td} ${dPos ? "text-ok" : muted}`}>{dPos ?? "—"}</td>
-                                  <td className={`${td} ${dNeg ? "text-danger" : muted}`}>{dNeg ?? "—"}</td>
-                                  <td className={`${td} ${pVal ? "text-ok font-bold bg-ok-50" : muted}`}>{pVal ?? "—"}</td>
-                                  <td className={`${td} ${qVal ? "text-danger font-bold bg-danger-50" : muted}`}>{qVal ?? "—"}</td>
+                                  <td className={`${td} ${dPos ? "text-navy" : muted}`}>{dPos ?? "—"}</td>
+                                  <td className={`${td} ${dNeg ? "text-blue" : muted}`}>{dNeg ?? "—"}</td>
+                                  <td className={`${td} ${pVal ? "text-navy font-bold bg-mist" : muted}`}>{pVal ?? "—"}</td>
+                                  <td className={`${td} ${qVal ? "text-blue font-bold bg-blue-50" : muted}`}>{qVal ?? "—"}</td>
                                 </tr>
                               );
                             })}
@@ -1125,18 +1181,18 @@ export default function KoordinatKalkulator() {
                                 Summer:
                               </td>
                               <td className={`border ${bord}`} />
-                              <td className={`px-2.5 py-2 border ${bord} text-right font-semibold text-ok`}>
+                              <td className={`px-2.5 py-2 border ${bord} text-right font-semibold text-navy`}>
                                 {arealResult ? f3(arealResult.sumDiffPos) : "—"}
                               </td>
-                              <td className={`px-2.5 py-2 border ${bord} text-right font-semibold text-danger`}>
+                              <td className={`px-2.5 py-2 border ${bord} text-right font-semibold text-blue`}>
                                 {arealResult ? f3(arealResult.sumDiffNeg) : "—"}
                               </td>
                               {/* p sum */}
-                              <td className={`px-2.5 py-2 border ${bord} text-right font-bold text-ok bg-ok-50`}>
+                              <td className={`px-2.5 py-2 border ${bord} text-right font-bold text-navy bg-mist`}>
                                 {arealResult ? f3(arealResult.sumP) : "—"}
                               </td>
                               {/* q sum */}
-                              <td className={`px-2.5 py-2 border ${bord} text-right font-bold text-danger bg-danger-50`}>
+                              <td className={`px-2.5 py-2 border ${bord} text-right font-bold text-blue bg-blue-50`}>
                                 {arealResult ? f3(arealResult.sumQ) : "—"}
                               </td>
                             </tr>
@@ -1162,6 +1218,12 @@ export default function KoordinatKalkulator() {
                           </tbody>
                         </table>
                       </div>
+                    </Panel>
+                  )}
+
+                  {arealPlott.length >= 3 && (
+                    <Panel title="Plott av grensepunktene" icon="straighten" description="X = nord opp, Y = øst mot høyre. Polygonet lukkes fra siste til første punkt." className={panelFm}>
+                      <div className="max-w-[48rem]"><Koordinatplott punkter={arealPlott} polygon areal={arealResult ? `${f3(arealResult.areal)} m²` : undefined} /></div>
                     </Panel>
                   )}
                 </>

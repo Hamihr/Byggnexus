@@ -2,13 +2,15 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BlockMath } from "react-katex";
+import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
+import Grensesammenligning from "@/components/ui/Grensesammenligning";
 import {
-  CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon, Badge, Alert, ResultValue, SectionLabel, EmptyState,
+  CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon, Alert, ResultValue, SectionLabel, EmptyState,
 } from "@/components/ui";
 import {
   type TGNivå, type Bygningsdel,
   TG_LABEL, TG_REF_TEKST, filtrerDeler, antallJa, tgFraAvvik, rapportTekst,
-  Ug, Uf, ψg, TEK17_KRAV, STANDARD_MÅL, beregnUw, uldalMålFeil, skalaProsent, TEK17_MARKØR_PROSENT,
+  Ug, Uf, ψg, TEK17_KRAV, STANDARD_MÅL, beregnUw, uldalMålFeil,
   SJEKKPUNKTER, STANDARD_TG_SVAR, samletTG, SAMLET_TEKST,
 } from "@/lib/beregninger/tg";
 
@@ -20,6 +22,41 @@ const TG_KLASSE: Record<TGNivå, { flate: string; ramme: string; tekst: string }
   3: { flate: "bg-danger-50", ramme: "border-danger", tekst: "text-danger" },
 };
 const TG_NIVÅER: TGNivå[] = [0, 1, 2, 3];
+
+const tall = (v: number, d: number) => v.toFixed(d).replace(".", ",");
+
+/* ─── PDF: vurdering av én bygningsdel ───────────────────── */
+async function eksporterDelPDF(del: Bygningsdel, svar: (boolean | null)[], tg: TGNivå, antalJa: number) {
+  await lagRapport({
+    tittel: "TG-bibliotek",
+    undertittel: `Tilstandsvurdering av ${del.navn.toLowerCase()} etter tilstandsgradene i NS 3424.`,
+    standard: "NS 3424",
+    meta: [{ label: "Bygningsdel", verdi: del.navn }],
+    hovedresultat: { label: "Tilstandsgrad", verdi: `TG${tg}`, enhet: TG_LABEL[tg].split("—")[1]?.trim() },
+    nokkeltall: [{ label: "Registrerte avvik", verdi: `${antalJa} av ${svar.length}` }],
+    seksjoner: [
+      {
+        type: "tabell",
+        tittel: "Vurderingsspørsmål",
+        kolonner: ["Nr.", "Spørsmål", "Svar"],
+        rader: del.vurderingsspørsmål.map((q, i) => [String(i + 1), q, svar[i] === null ? "—" : svar[i] ? "Ja — avvik" : "Nei"]),
+      },
+      { type: "tekst", tittel: "Forslag til rapporttekst", avsnitt: [rapportTekst(del, tg, antalJa)] },
+      {
+        type: "tabell",
+        tittel: "Kriterier for bygningsdelen",
+        kolonner: ["Tilstandsgrad", "Beskrivelse"],
+        rader: del.kriterier.map((k) => [TG_LABEL[k.tg], k.beskrivelse]),
+      },
+    ],
+    metode: ["Tilstandsgraden settes ut fra antall registrerte avvik i vurderingsspørsmålene for bygningsdelen."],
+    begrensninger: [
+      "Vurderingen er et hjelpemiddel og erstatter ikke en tilstandsanalyse utført av kvalifisert person på stedet.",
+    ],
+    referanser: ["NS 3424 Tilstandsanalyse av byggverk — Innhold og gjennomføring."],
+    filnavn: rapportFilnavn(undefined, `TG_${del.navn}`),
+  });
+}
 
 const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.15 } };
 
@@ -92,9 +129,14 @@ function TGStepper({ del }: { del: Bygningsdel }) {
           <strong>Forslag til rapport-tekst:</strong><br />
           <em>{rapportTekst(del, tgResultat, antalJa)}</em>
         </div>
-        <Button variant="secondary" icon="restart_alt" onClick={nullstill}>
-          Start ny vurdering
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" icon="picture_as_pdf" onClick={() => eksporterDelPDF(del, svar, tgResultat, antalJa).catch((e) => console.error("[ByggNexus] PDF-feil:", e))}>
+            Eksporter PDF
+          </Button>
+          <Button variant="secondary" icon="restart_alt" onClick={nullstill}>
+            Start ny vurdering
+          </Button>
+        </div>
       </motion.div>
     );
   }
@@ -135,16 +177,16 @@ function TGStepper({ del }: { del: Bygningsdel }) {
         <button
           type="button"
           onClick={() => svarPå(true)}
-          className="h-12 rounded-lg border-2 border-danger bg-danger-50 text-danger font-bold text-[0.9375rem] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          className="h-12 rounded-md border border-line-strong bg-paper text-navy font-semibold text-[0.9375rem] transition-colors hover:border-navy hover:bg-mist active:scale-[0.99]"
         >
-          Ja — Avvik
+          Ja — avvik
         </button>
         <button
           type="button"
           onClick={() => svarPå(false)}
-          className="h-12 rounded-lg border-2 border-ok bg-ok-50 text-ok font-bold text-[0.9375rem] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          className="h-12 rounded-md border border-line-strong bg-paper text-navy font-semibold text-[0.9375rem] transition-colors hover:border-navy hover:bg-mist active:scale-[0.99]"
         >
-          Nei — OK
+          Nei — ikke avvik
         </button>
       </div>
 
@@ -170,6 +212,55 @@ function Uldal20550() {
 
   const samlet = samletTG(tgSvar);
   const samletStil = TG_KLASSE[samlet];
+
+  async function eksporterUldalPDF() {
+    await lagRapport({
+      tittel: "TG-bibliotek · Uldal-vindu",
+      undertittel: "U-verdi for vindu (NS-EN ISO 10077-1) med produktdata fra SINTEF TG 20550, og tilstandsvurdering etter NS 3424.",
+      standard: "NS-EN ISO 10077-1 · NS 3424",
+      meta: [{ label: "Mål (B × H, karm)", verdi: `${tall(bredde, 2)} × ${tall(høyde, 2)} m, karm ${tall(karmBredde, 2)} m` }],
+      hovedresultat: { label: "Beregnet Uw", verdi: tall(Uw, 3), enhet: "W/m²K" },
+      nokkeltall: [
+        { label: "Samlet tilstandsgrad", verdi: `TG${samlet}` },
+        { label: "Glassareal Ag", verdi: tall(Ag, 3), enhet: "m²" },
+        { label: "Karmareal Af", verdi: tall(Af, 3), enhet: "m²" },
+      ],
+      merknader: [
+        `Sammenligning med TEK17 § 14-2 tiltaksmodell for vinduer (≤ ${tall(TEK17_KRAV, 2)} W/m²K): ${oppfyllerTEK17 ? "innenfor" : "over"} grenseverdien. Veiledende.`,
+        `Samlet vurdering: ${TG_LABEL[samlet]}. ${SAMLET_TEKST[samlet]}`,
+      ],
+      seksjoner: [
+        {
+          type: "tabell",
+          tittel: "Beregning av Uw",
+          kolonner: ["Størrelse", "Uttrykk", "Verdi"],
+          hoyrejuster: [2],
+          rader: [
+            ["Ug / Uf / ψg", "Produktdata", `${tall(Ug, 2)} / ${tall(Uf, 2)} W/m²K, ${tall(ψg, 2)} W/mK`],
+            ["Ag", "(B − 2bk)(H − 2bk)", `${tall(Ag, 4)} m²`],
+            ["Af", "Aw − Ag", `${tall(Af, 4)} m²`],
+            ["lg", "2(Bg + Hg)", `${tall(lg, 3)} m`],
+            ["Uw", "(Ug·Ag + Uf·Af + ψg·lg) / Aw", `${tall(Uw, 3)} W/m²K`],
+          ],
+          uthev: [4],
+        },
+        {
+          type: "tabell",
+          tittel: "Tilstandsvurdering",
+          kolonner: ["Sjekkpunkt", "Tilstandsgrad"],
+          rader: [...SJEKKPUNKTER.map((sp) => [sp.label, TG_LABEL[tgSvar[sp.id]]]), ["Samlet", TG_LABEL[samlet]]],
+          uthev: [SJEKKPUNKTER.length],
+        },
+      ],
+      forutsetninger: ["Produktdata for 3-lags isolerglass, trefiberkarm og varmkant (SINTEF TG 20550)."],
+      referanser: [
+        "NS-EN ISO 10077-1 Bygningers termiske egenskaper — Vinduer, dører og skodder — Beregning av varmegjennomgangskoeffisient.",
+        "NS 3424 Tilstandsanalyse av byggverk.",
+        "SINTEF Teknisk godkjenning TG 20550.",
+      ],
+      filnavn: rapportFilnavn(undefined, "TG_Uldal-vindu"),
+    });
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -214,38 +305,14 @@ function Uldal20550() {
           <Alert tone="danger" title="Ugyldige mål">{målFeil}</Alert>
         ) : (<>
         {/* Resultat */}
-        <div
-          aria-live="polite"
-          className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border-2 px-5 py-4 mb-4 ${oppfyllerTEK17 ? "border-ok bg-ok-50" : "border-danger bg-danger-50"}`}
-        >
-          <ResultValue
-            label={<>Beregnet U<sub>w</sub></>}
-            value={Uw.toFixed(3)}
-            unit="W/m²K"
-            tone={oppfyllerTEK17 ? "ok" : "danger"}
+        <div aria-live="polite" className="grid gap-5 sm:grid-cols-2 items-start rounded-lg border border-line px-5 py-4 mb-4">
+          <ResultValue label={<>Beregnet U<sub>w</sub></>} value={tall(Uw, 3)} unit="W/m²K" tone="default" />
+          <Grensesammenligning
+            tittel="TEK17 · vindu"
+            verdi={Uw}
+            grenser={[{ navn: "§ 14-2 tiltaksmodell", verdi: TEK17_KRAV, innenfor: oppfyllerTEK17 }]}
+            merknad="Veiledende sammenligning for vinduet alene."
           />
-          <div className="text-right">
-            <p className="text-[0.75rem] text-steel mb-1">TEK17-krav: ≤ <span className="num">{TEK17_KRAV}</span> W/m²K</p>
-            <Badge tone={oppfyllerTEK17 ? "ok" : "danger"} icon={oppfyllerTEK17 ? "check" : "close"}>
-              {oppfyllerTEK17 ? "Oppfyller krav" : "Overstiger krav"}
-            </Badge>
-          </div>
-        </div>
-
-        {/* Energi-skala */}
-        <div className="mb-4">
-          <div className="flex justify-between text-[0.6875rem] text-steel mb-1 num">
-            <span>0 W/m²K</span>
-            <span>TEK17: {TEK17_KRAV}</span>
-            <span>1.6 W/m²K</span>
-          </div>
-          <div className="relative h-2 rounded-full bg-line overflow-hidden" aria-hidden>
-            <div
-              className={`absolute left-0 inset-y-0 rounded-full transition-[width] duration-300 ${oppfyllerTEK17 ? "bg-ok" : "bg-danger"}`}
-              style={{ width: `${skalaProsent(Uw)}%` }}
-            />
-            <div className="absolute inset-y-0 w-0.5 bg-navy" style={{ left: `${TEK17_MARKØR_PROSENT}%` }} />
-          </div>
         </div>
 
         {/* Vis beregning */}
@@ -285,6 +352,14 @@ function Uldal20550() {
         </AnimatePresence>
         </>)}
       </Panel>
+
+      {!målFeil && (
+        <div className="flex justify-end -mt-2">
+          <Button variant="primary" icon="picture_as_pdf" onClick={() => eksporterUldalPDF().catch((e) => console.error("[ByggNexus] PDF-feil:", e))}>
+            Eksporter PDF (vindu og TG)
+          </Button>
+        </div>
+      )}
 
       {/* TG-vurdering av Uldal-vinduet */}
       <Panel title="Tilstandsvurdering (NS 3424)" icon="fact_check" description="Vurder hvert sjekkpunkt og velg tilstandsgrad">
@@ -354,7 +429,7 @@ export default function TGBibliotek() {
             <span>
               <span className="block font-display font-extrabold text-[0.9375rem]">Uldal Vinduer — TG 20550</span>
               <span className={`block text-[0.75rem] ${visUldal ? "text-white/75" : "text-steel"}`}>
-                U-verdi kalkulator · TG-vurdering · TEK17-kontroll
+                U-verdi for vindu · TG-vurdering · sammenligning med TEK17
               </span>
             </span>
           </span>
