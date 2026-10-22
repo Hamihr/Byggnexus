@@ -1,140 +1,32 @@
 "use client";
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import { CalculatorLayout, Panel, Field, Input, Select, Button, StatGrid, Stat, Badge, Icon } from "@/components/ui";
+import {
+  type Status, type WBSNode, NODE_W, NODE_H, V_GAP,
+  assignWbsCodes, erNivå1, sumHours, sumBudget, lagNode, hentAlleNoder,
+  fremdriftAndel, beregnStatistikk, pdfLøvTabell, oppdaterNode, fjernNode, leggTilBarn,
+  computeLayout, STANDARD_TRE,
+} from "@/lib/beregninger/wbs";
 
-/* ─── Types ─────────────────────────────────────────────── */
-type Status = "todo" | "doing" | "done";
+/* ─── Farger (SVG/PDF trenger faste verdier – html2canvas løser ikke CSS-variabler i SVG) ─── */
+const C = {
+  navy: "#071B33", navy100: "#E6ECF4", orange: "#FF6500", orangeInk: "#C44A00", orange50: "#FFF3EA",
+  steel: "#64748B", line: "#DFE6F0", lineStrong: "#C9D3E1", mist: "#F3F6FA", blue: "#3563F6",
+};
 
-interface WBSNode {
-  id: string;
-  name: string;
-  wbsCode: string;
-  hours: number;
-  budget: number;
-  status: Status;
-  children: WBSNode[];
-}
-
-/* ─── Konstanter ─────────────────────────────────────────── */
-const NODE_W = 184;
-const NODE_H = 84;
-const H_GAP  = 32;
-const V_GAP  = 88;
-
+// Semantiske statusfarger (samme betydning som før: grå = ikke startet, gul/brun = pågår, grønn = fullført)
 const STATUS_FARGE: Record<Status, { bg: string; label: string }> = {
-  todo:  { bg: "#94a3b8", label: "Ikke startet" },
-  doing: { bg: "#f59e0b", label: "Pågår"        },
-  done:  { bg: "#10b981", label: "Fullført"      },
+  todo:  { bg: "#64748B", label: "Ikke startet" },
+  doing: { bg: "#A15C00", label: "Pågår"        },
+  done:  { bg: "#0F7B4F", label: "Fullført"      },
 };
 
-/* ─── Auto WBS-koder ─────────────────────────────────────── */
-function assignWbsCodes(node: WBSNode, code = "0"): WBSNode {
-  const children = node.children.map((child, i) => {
-    let childCode: string;
-    if (code === "0") {
-      childCode = `${i + 1}.0`;
-    } else if (/^\d+\.0$/.test(code)) {
-      childCode = `${code.split(".")[0]}.${i + 1}`;
-    } else {
-      childCode = `${code}.${i + 1}`;
-    }
-    return assignWbsCodes(child, childCode);
-  });
-  return { ...node, wbsCode: code, children };
-}
-
-/* ─── Roll-up ────────────────────────────────────────────── */
-function sumHours(node: WBSNode): number {
-  if (node.children.length === 0) return node.hours;
-  return node.children.reduce((s, c) => s + sumHours(c), 0);
-}
-function sumBudget(node: WBSNode): number {
-  if (node.children.length === 0) return node.budget;
-  return node.children.reduce((s, c) => s + sumBudget(c), 0);
-}
-
-/* ─── Hjelpefunksjoner ───────────────────────────────────── */
-function lagNode(name = "Ny oppgave"): WBSNode {
-  return {
-    id: Math.random().toString(36).slice(2) + Date.now().toString(36),
-    name, wbsCode: "?", hours: 0, budget: 0, status: "todo", children: [],
-  };
-}
-function hentLøvnoder(node: WBSNode): WBSNode[] {
-  if (node.children.length === 0) return [node];
-  return node.children.flatMap(hentLøvnoder);
-}
-function hentAlleNoder(node: WBSNode): WBSNode[] {
-  return [node, ...node.children.flatMap(hentAlleNoder)];
-}
-
-/* ─── Tre-mutasjoner ─────────────────────────────────────── */
-function oppdaterNode(root: WBSNode, id: string, update: Partial<WBSNode>): WBSNode {
-  if (root.id === id) return { ...root, ...update };
-  return { ...root, children: root.children.map((c) => oppdaterNode(c, id, update)) };
-}
-function fjernNode(root: WBSNode, id: string): WBSNode | null {
-  if (root.id === id) return null;
-  return { ...root, children: root.children.map((c) => fjernNode(c, id)).filter(Boolean) as WBSNode[] };
-}
-function leggTilBarn(root: WBSNode, parentId: string, barn: WBSNode): WBSNode {
-  if (root.id === parentId) return { ...root, children: [...root.children, barn] };
-  return { ...root, children: root.children.map((c) => leggTilBarn(c, parentId, barn)) };
-}
-
-/* ─── SVG Layout ─────────────────────────────────────────── */
-interface LayoutNode { node: WBSNode; x: number; y: number; subtreeW: number; }
-
-function shiftX(items: LayoutNode[], delta: number) {
-  for (const item of items) item.x += delta;
-}
-
-function computeLayout(node: WBSNode, depth = 0): { item: LayoutNode; all: LayoutNode[] } {
-  if (node.children.length === 0) {
-    const item: LayoutNode = { node, x: 0, y: depth * (NODE_H + V_GAP), subtreeW: NODE_W };
-    return { item, all: [item] };
-  }
-  const childResults = node.children.map((c) => computeLayout(c, depth + 1));
-  let cursor = 0;
-  for (const res of childResults) { shiftX(res.all, cursor - res.item.x); cursor += res.item.subtreeW + H_GAP; }
-  const totalChildW = cursor - H_GAP;
-  const subtreeW = Math.max(NODE_W, totalChildW);
-  const childOffset = (subtreeW - totalChildW) / 2;
-  if (childOffset > 0) for (const res of childResults) shiftX(res.all, childOffset);
-  const firstX = childResults[0].item.x;
-  const lastX  = childResults[childResults.length - 1].item.x;
-  const myX    = (firstX + lastX + NODE_W) / 2 - NODE_W / 2;
-  const item: LayoutNode = { node, x: myX, y: depth * (NODE_H + V_GAP), subtreeW };
-  return { item, all: [item, ...childResults.flatMap((r) => r.all)] };
-}
-
-/* ─── Standard tre ───────────────────────────────────────── */
-const STANDARD_TRE: WBSNode = assignWbsCodes({
-  id: "root", name: "Nytt Prosjekt", wbsCode: "0",
-  hours: 0, budget: 0, status: "todo",
-  children: [
-    { id: "n1", name: "Rigging",    wbsCode: "1.0", hours: 0, budget: 0, status: "todo",
-      children: [lagNode("Brakkerigg"), lagNode("Stillas")] },
-    { id: "n2", name: "Bygging",    wbsCode: "2.0", hours: 0, budget: 0, status: "todo",
-      children: [lagNode("Grunnarbeider"), lagNode("Råbygg")] },
-    { id: "n3", name: "Avslutning", wbsCode: "3.0", hours: 0, budget: 0, status: "todo", children: [] },
-  ],
-});
-
-/* ─── Knapp-stiler ───────────────────────────────────────── */
-const inputStyle: React.CSSProperties = {
-  padding: "0.5rem 0.75rem", borderRadius: "0.5rem",
-  border: "1px solid rgba(13,148,136,0.22)",
-  fontSize: "0.875rem", fontFamily: "Manrope, sans-serif",
-  outline: "none", width: "100%", boxSizing: "border-box", backgroundColor: "white",
-};
-const btnPrimary: React.CSSProperties  = { flex: 1, padding: "0.625rem", borderRadius: "0.625rem", border: "none", background: "#0d9488", color: "white", fontWeight: 700, fontSize: "0.875rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" };
-const btnOutline: React.CSSProperties  = { padding: "0.625rem 0.875rem", borderRadius: "0.625rem", border: "1.5px solid #0d9488", backgroundColor: "white", color: "#0d9488", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" };
-const btnDanger: React.CSSProperties   = { padding: "0.625rem 0.875rem", borderRadius: "0.625rem", border: "1.5px solid #dc2626", backgroundColor: "white", color: "#dc2626", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" };
-const btnGhost: React.CSSProperties    = { padding: "0.625rem 0.875rem", borderRadius: "0.625rem", border: "1px solid #cbd5e1", backgroundColor: "white", color: "#64748b", fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" };
+const SVG_FONT = "Inter, Arial, Helvetica, sans-serif";
 
 /* ─── EditModal ──────────────────────────────────────────── */
 function EditModal({ node, onSave, onClose, onAddChild, onDelete }: {
@@ -152,60 +44,78 @@ function EditModal({ node, onSave, onClose, onAddChild, onDelete }: {
   const rolledHours  = sumHours(node);
   const rolledBudget = sumBudget(node);
 
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const tittel = isParent ? "Rediger fase" : "Rediger arbeidspakke";
+
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, backgroundColor: "rgba(0,0,0,0.45)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }}>
-      <div style={{ backgroundColor: "#fdfcfb", borderRadius: "1.25rem", padding: "1.75rem", width: "100%", maxWidth: "28rem", boxShadow: "0 20px 60px rgba(0,0,0,0.18)", border: "1.5px solid rgba(13,148,136,0.15)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "1.25rem" }}>
-          <span style={{ backgroundColor: "rgba(13,148,136,0.1)", color: "#0d9488", borderRadius: "0.5rem", padding: "0.2rem 0.625rem", fontSize: "0.75rem", fontWeight: 700, fontFamily: "Manrope, sans-serif" }}>{node.wbsCode}</span>
-          <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0d9488", margin: 0 }}>{isParent ? "Rediger fase" : "Rediger arbeidspakke"}</h3>
+    <motion.div
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-navy/45 backdrop-blur-sm"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+    >
+      <motion.div
+        role="dialog" aria-modal="true" aria-labelledby="wbs-modal-tittel"
+        className="w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto bg-paper rounded-xl border border-line shadow-pop"
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.18 }}
+      >
+        <header className="flex items-center gap-2.5 px-5 pt-5 pb-4 border-b border-line">
+          <Badge tone="orange" mono>{node.wbsCode}</Badge>
+          <h3 id="wbs-modal-tittel" className="text-[1.05rem] font-extrabold">{tittel}</h3>
+          <button type="button" onClick={onClose} aria-label="Lukk"
+            className="ml-auto grid place-items-center w-10 h-10 -mr-2 rounded-md text-steel hover:bg-navy-100 hover:text-navy">
+            <Icon name="close" size={20} />
+          </button>
+        </header>
+
+        <div className="flex flex-col gap-4 px-5 py-4">
+          <Field label="Navn">
+            <Input type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          </Field>
+
+          <Field label="Estimerte timer" hint={isParent ? "Sum fra under-oppgaver" : undefined}>
+            <Input type="number" unit="t" value={isParent ? rolledHours : hours} disabled={isParent}
+              onChange={(e) => !isParent && setHours(Math.max(0, Number(e.target.value)))} />
+          </Field>
+
+          <Field label="Budsjett" hint={isParent ? "Sum fra under-oppgaver" : undefined}>
+            <Input type="number" unit="NOK" value={isParent ? rolledBudget : budget} disabled={isParent}
+              onChange={(e) => !isParent && setBudget(Math.max(0, Number(e.target.value)))} />
+          </Field>
+
+          {!isParent && (
+            <Field label="Status">
+              <Select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+                <option value="todo">Ikke startet</option>
+                <option value="doing">Pågår</option>
+                <option value="done">Fullført</option>
+              </Select>
+            </Field>
+          )}
         </div>
 
-        <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", marginBottom: "0.875rem" }}>
-          <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>Navn</span>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} autoFocus />
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", marginBottom: "0.875rem" }}>
-          <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>
-            Estimerte timer{isParent && <span style={{ color: "#0d9488", marginLeft: "0.375rem" }}>— sum fra under-oppgaver</span>}
-          </span>
-          <input type="number" value={isParent ? rolledHours : hours} disabled={isParent}
-            onChange={(e) => !isParent && setHours(Math.max(0, Number(e.target.value)))}
-            style={{ ...inputStyle, ...(isParent ? { backgroundColor: "#f1f5f9", color: "#64748b", cursor: "not-allowed" } : {}) }} />
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", marginBottom: isParent ? "1.25rem" : "0.875rem" }}>
-          <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>
-            Budsjett (NOK){isParent && <span style={{ color: "#0d9488", marginLeft: "0.375rem" }}>— sum fra under-oppgaver</span>}
-          </span>
-          <input type="number" value={isParent ? rolledBudget : budget} disabled={isParent}
-            onChange={(e) => !isParent && setBudget(Math.max(0, Number(e.target.value)))}
-            style={{ ...inputStyle, ...(isParent ? { backgroundColor: "#f1f5f9", color: "#64748b", cursor: "not-allowed" } : {}) }} />
-        </label>
-
-        {!isParent && (
-          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", marginBottom: "1.25rem" }}>
-            <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>Status</span>
-            <select value={status} onChange={(e) => setStatus(e.target.value as Status)} style={inputStyle}>
-              <option value="todo">Ikke startet</option>
-              <option value="doing">Pågår</option>
-              <option value="done">Fullført</option>
-            </select>
-          </label>
-        )}
-
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button onClick={() => { onSave({ name, hours: isParent ? node.hours : hours, budget: isParent ? node.budget : budget, status: isParent ? node.status : status }); onClose(); }} style={btnPrimary}>Lagre</button>
-          <button onClick={() => { onAddChild(); onClose(); }} style={btnOutline}>+ Under-oppgave</button>
-          {node.id !== "root" && <button onClick={() => { onDelete(); onClose(); }} style={btnDanger}>Slett</button>}
-          <button onClick={onClose} style={btnGhost}>Avbryt</button>
-        </div>
-      </div>
-    </div>
+        <footer className="flex flex-wrap gap-2 px-5 pb-5">
+          <Button variant="primary" icon="check" className="flex-1"
+            onClick={() => { onSave({ name, hours: isParent ? node.hours : hours, budget: isParent ? node.budget : budget, status: isParent ? node.status : status }); onClose(); }}>
+            Lagre
+          </Button>
+          <Button variant="secondary" icon="add" onClick={() => { onAddChild(); onClose(); }}>Under-oppgave</Button>
+          {node.id !== "root" && <Button variant="danger" icon="delete" onClick={() => { onDelete(); onClose(); }}>Slett</Button>}
+          <Button variant="ghost" onClick={onClose}>Avbryt</Button>
+        </footer>
+      </motion.div>
+    </motion.div>
   );
 }
 
 /* ─── SVG-tre ────────────────────────────────────────────── */
+function aktiver(e: KeyboardEvent, fn: () => void) {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); fn(); }
+}
+
 function WBSTre({ root, onNodeClick, onAddChild }: {
   root: WBSNode;
   onNodeClick: (node: WBSNode) => void;
@@ -218,7 +128,7 @@ function WBSTre({ root, onNodeClick, onAddChild }: {
   const svgW = maxX - minX;
   const svgH = maxY;
 
-  const nodeMap = new Map<string, LayoutNode>();
+  const nodeMap = new Map<string, (typeof allNodes)[number]>();
   for (const ln of allNodes) nodeMap.set(ln.node.id, ln);
 
   const edges: { x1: number; y1: number; x2: number; y2: number }[] = [];
@@ -235,10 +145,11 @@ function WBSTre({ root, onNodeClick, onAddChild }: {
   buildEdges(root);
 
   return (
-    <svg width={svgW} height={svgH} style={{ display: "block", overflow: "visible" }}>
+    <svg width={svgW} height={svgH} style={{ display: "block", overflow: "visible", fontFamily: SVG_FONT }}
+      role="group" aria-label="WBS-tre">
       <defs>
         <filter id="wbs-shadow" x="-25%" y="-25%" width="150%" height="150%">
-          <feDropShadow dx="0" dy="2" stdDeviation="3.5" floodColor="rgba(0,0,0,0.09)" />
+          <feDropShadow dx="0" dy="2" stdDeviation="3.5" floodColor="rgba(7,27,51,0.09)" />
         </filter>
       </defs>
 
@@ -248,7 +159,7 @@ function WBSTre({ root, onNodeClick, onAddChild }: {
         return (
           <path key={i}
             d={`M ${e.x1} ${e.y1} L ${e.x1} ${segY} L ${e.x2} ${segY} L ${e.x2} ${e.y2}`}
-            fill="none" stroke="rgba(13,148,136,0.38)" strokeWidth={1.5}
+            fill="none" stroke={C.lineStrong} strokeWidth={1.5}
             strokeLinecap="round" strokeLinejoin="round"
           />
         );
@@ -260,57 +171,54 @@ function WBSTre({ root, onNodeClick, onAddChild }: {
         const totalB      = sumBudget(node);
         const st          = STATUS_FARGE[node.status];
         const isRoot      = node.id === root.id;
-        const isLevel1    = /^\d+\.0$/.test(node.wbsCode) && !isRoot;
-        const nodeFill    = isRoot ? "#0d9488" : isLevel1 ? "#f0fdfa" : "white";
-        const nodeBorder  = isRoot ? "#0b7a71" : isLevel1 ? "#5eead4" : "rgba(71,85,105,0.18)";
-        const nameColor   = isRoot ? "white" : "#1e293b";
-        const codeColor   = isRoot ? "rgba(255,255,255,0.72)" : "#0d9488";
-        const statColor   = isRoot ? "rgba(255,255,255,0.72)" : "#64748b";
-        const løvUnder    = node.children.length > 0 ? hentLøvnoder(node) : [];
-        const donePct     = løvUnder.length > 0 ? løvUnder.filter((n) => n.status === "done").length / løvUnder.length : 0;
+        const isLevel1    = erNivå1(node.wbsCode, isRoot);
+        const nodeFill    = isRoot ? C.navy : isLevel1 ? C.navy100 : "white";
+        const nodeBorder  = isRoot ? C.navy : isLevel1 ? C.lineStrong : "rgba(7,27,51,0.16)";
+        const nameColor   = isRoot ? "white" : C.navy;
+        const codeColor   = isRoot ? "rgba(255,255,255,0.72)" : C.orangeInk;
+        const statColor   = isRoot ? "rgba(255,255,255,0.72)" : C.steel;
+        const donePct     = fremdriftAndel(node);
         const barW        = NODE_W - 22;
+        const åpne        = () => onNodeClick(node);
+        const leggTil     = () => onAddChild(node.id);
 
         return (
-          <g key={node.id}>
+          <g key={node.id} className="group outline-none" role="button" tabIndex={0}
+            aria-label={`${node.wbsCode} ${node.name}, ${st.label}. Rediger`}
+            onClick={åpne} onKeyDown={(e) => aktiver(e, åpne)} style={{ cursor: "pointer" }}>
             <rect x={nx} y={y} width={NODE_W} height={NODE_H} rx={10} ry={10}
               fill={nodeFill} stroke={nodeBorder} strokeWidth={isRoot ? 0 : isLevel1 ? 1.5 : 1}
-              filter="url(#wbs-shadow)" onClick={() => onNodeClick(node)} style={{ cursor: "pointer" }} />
+              filter="url(#wbs-shadow)" />
+            {/* Tastaturfokus */}
+            <rect x={nx - 3} y={y - 3} width={NODE_W + 6} height={NODE_H + 6} rx={12}
+              fill="none" stroke={C.blue} strokeWidth={2}
+              className="opacity-0 group-focus-visible:opacity-100" pointerEvents="none" />
 
             {/* WBS-kode */}
-            <text x={nx + 10} y={y + 19} fontSize={8.5} fill={codeColor}
-              fontFamily="Manrope, sans-serif" fontWeight={700}
-              onClick={() => onNodeClick(node)} style={{ cursor: "pointer", userSelect: "none" }}>
+            <text x={nx + 10} y={y + 19} fontSize={8.5} fill={codeColor} fontWeight={700} style={{ userSelect: "none" }}>
               {node.wbsCode}
             </text>
 
             {/* Status-badge */}
-            <rect x={nx + NODE_W - 64} y={y + 7} width={56} height={15} rx={7.5} fill={st.bg}
-              onClick={() => onNodeClick(node)} style={{ cursor: "pointer" }} />
+            <rect x={nx + NODE_W - 64} y={y + 7} width={56} height={15} rx={7.5} fill={st.bg} />
             <text x={nx + NODE_W - 36} y={y + 17.5} fontSize={7.5} fill="white" textAnchor="middle"
-              fontFamily="Manrope, sans-serif" fontWeight={700}
-              onClick={() => onNodeClick(node)} style={{ cursor: "pointer", userSelect: "none" }}>
+              fontWeight={700} style={{ userSelect: "none" }}>
               {st.label}
             </text>
 
             {/* Navn */}
-            <text x={nx + 10} y={y + 37} fontSize={11} fill={nameColor}
-              fontFamily="Manrope, sans-serif" fontWeight={700}
-              onClick={() => onNodeClick(node)} style={{ cursor: "pointer", userSelect: "none" }}>
+            <text x={nx + 10} y={y + 37} fontSize={11} fill={nameColor} fontWeight={700} style={{ userSelect: "none" }}>
               {node.name.length > 20 ? node.name.slice(0, 19) + "…" : node.name}
             </text>
 
             {/* Timer + budsjett */}
             {(totalH > 0 || totalB > 0) && (
               <>
-                <text x={nx + 10} y={y + 53} fontSize={8} fill={statColor}
-                  fontFamily="Manrope, sans-serif"
-                  onClick={() => onNodeClick(node)} style={{ cursor: "pointer", userSelect: "none" }}>
+                <text x={nx + 10} y={y + 53} fontSize={8} fill={statColor} style={{ userSelect: "none" }}>
                   {totalH}t
                 </text>
                 {totalB > 0 && (
-                  <text x={nx + 48} y={y + 53} fontSize={8} fill={statColor}
-                    fontFamily="Manrope, sans-serif"
-                    onClick={() => onNodeClick(node)} style={{ cursor: "pointer", userSelect: "none" }}>
+                  <text x={nx + 48} y={y + 53} fontSize={8} fill={statColor} style={{ userSelect: "none" }}>
                     NOK {totalB.toLocaleString("no")}
                   </text>
                 )}
@@ -321,28 +229,29 @@ function WBSTre({ root, onNodeClick, onAddChild }: {
             {node.children.length > 0 && (
               <>
                 <rect x={nx + 10} y={y + 65} width={barW} height={4} rx={2}
-                  fill={isRoot ? "rgba(255,255,255,0.2)" : "rgba(13,148,136,0.12)"} />
-                <rect x={nx + 10} y={y + 65} width={barW * donePct} height={4} rx={2}
-                  fill={isRoot ? "rgba(255,255,255,0.75)" : "#0d9488"} />
+                  fill={isRoot ? "rgba(255,255,255,0.2)" : "rgba(7,27,51,0.1)"} />
+                <rect x={nx + 10} y={y + 65} width={barW * donePct} height={4} rx={2} fill={C.orange} />
               </>
             )}
 
             {/* «+» — skjult i PDF via klassen wbs-plus-btn */}
-            <circle className="wbs-plus-btn"
-              cx={nx + NODE_W - 13} cy={y + NODE_H - 13} r={10}
-              fill={isRoot ? "rgba(255,255,255,0.18)" : "rgba(13,148,136,0.1)"}
-              stroke={isRoot ? "rgba(255,255,255,0.5)" : "#0d9488"} strokeWidth={1}
-              onClick={(e) => { e.stopPropagation(); onAddChild(node.id); }}
-              style={{ cursor: "pointer" }}
-            />
-            <text className="wbs-plus-btn"
-              x={nx + NODE_W - 13} y={y + NODE_H - 9}
-              fontSize={13} fill={isRoot ? "white" : "#0d9488"}
-              textAnchor="middle" fontFamily="Manrope, sans-serif" fontWeight={700}
-              onClick={(e) => { e.stopPropagation(); onAddChild(node.id); }}
-              style={{ cursor: "pointer", userSelect: "none" }}>
-              +
-            </text>
+            <g className="wbs-plus-btn group/plus outline-none" role="button" tabIndex={0}
+              aria-label={`Legg til under-oppgave under ${node.name}`}
+              onClick={(e) => { e.stopPropagation(); leggTil(); }}
+              onKeyDown={(e) => aktiver(e, leggTil)}>
+              {/* Større usynlig trykkflate */}
+              <circle cx={nx + NODE_W - 13} cy={y + NODE_H - 13} r={18} fill="transparent" />
+              <circle cx={nx + NODE_W - 13} cy={y + NODE_H - 13} r={10}
+                fill={isRoot ? "rgba(255,255,255,0.18)" : C.orange50}
+                stroke={isRoot ? "rgba(255,255,255,0.5)" : C.orange} strokeWidth={1} />
+              <circle cx={nx + NODE_W - 13} cy={y + NODE_H - 13} r={13} fill="none" stroke={C.blue} strokeWidth={2}
+                className="opacity-0 group-focus-visible/plus:opacity-100" pointerEvents="none" />
+              <text x={nx + NODE_W - 13} y={y + NODE_H - 9}
+                fontSize={13} fill={isRoot ? "white" : C.orangeInk}
+                textAnchor="middle" fontWeight={700} style={{ userSelect: "none" }}>
+                +
+              </text>
+            </g>
           </g>
         );
       })}
@@ -359,7 +268,7 @@ async function htmlTilCanvas(html: string, bredde: number): Promise<HTMLCanvasEl
   const container = document.createElement("div");
   container.style.cssText = `
     position:fixed; left:-9999px; top:0; z-index:-1;
-    width:${bredde}px; font-family:Manrope,-apple-system,sans-serif;
+    width:${bredde}px; font-family:var(--font-manrope),-apple-system,sans-serif;
     background:white;
   `;
   container.innerHTML = html;
@@ -423,6 +332,7 @@ export default function WBSVisualisering() {
   const oppdater        = useCallback((id: string, u: Partial<WBSNode>) => muterTre((t) => oppdaterNode(t, id, u)), [muterTre]);
   const fjern           = useCallback((id: string) => { if (id !== "root") muterTre((t) => fjernNode(t, id)); }, [muterTre]);
   const leggTilBarnNode = useCallback((parentId: string) => muterTre((t) => leggTilBarn(t, parentId, lagNode())), [muterTre]);
+  const lukkModal       = useCallback(() => setValgtNode(null), []);
 
   /* ─ PDF-EKSPORT (ren html2canvas — ingen jsPDF.text() med norske bokstaver) ─ */
   const eksporterPDF = useCallback(async () => {
@@ -432,6 +342,11 @@ export default function WBSVisualisering() {
     try {
       const html2canvas = (await import("html2canvas")).default;
       const { jsPDF }   = await import("jspdf");
+      const { PDF_FARGER } = await import("@/lib/pdfUtils");
+      const NAVY = `rgb(${PDF_FARGER.navy.join(",")})`;
+      const ORANGE = `rgb(${PDF_FARGER.orange.join(",")})`;
+      const ORANGE_INK = `rgb(${PDF_FARGER.orangeInk.join(",")})`;
+      const MIST = `rgb(${PDF_FARGER.mist.join(",")})`;
 
       /* ── 1. Skjul «+»-knapper midlertidig (SVG DOM-manipulasjon) ── */
       const plusEls = svgContainerRef.current.querySelectorAll<SVGElement>(".wbs-plus-btn");
@@ -453,14 +368,12 @@ export default function WBSVisualisering() {
 
       /* ── 4. Bygg side 1 HTML: header + tre-bilde ── */
       const today  = new Date().toLocaleDateString("no-NO", { year: "numeric", month: "long", day: "numeric" });
-      const totH   = sumHours(tre);
-      const totB   = sumBudget(tre);
-      const løvAnt = hentLøvnoder(tre).length;
+      const { timer: totH, budsjett: totB, pakker: løvAnt } = beregnStatistikk(tre);
       const treeImgSrc = treeCanvas.toDataURL("image/png");
 
       const { PDF_LOGO_DATA } = await import("@/lib/pdfLogo");
       const side1Html = `
-        <div style="background:#0d9488;color:white;padding:18px 24px 14px;">
+        <div style="background:${NAVY};color:white;padding:18px 24px 14px;border-bottom:3px solid ${ORANGE};">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
             <img src="${PDF_LOGO_DATA}" style="width:40px;height:34px;flex-shrink:0;box-sizing:content-box;background:white;border-radius:6px;padding:4px;" />
             <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">ByggNexus — WBS-rapport</div>
@@ -475,13 +388,11 @@ export default function WBSVisualisering() {
       const side1Canvas = await htmlTilCanvas(side1Html, pdfBreddePx);
 
       /* ── 5. Bygg side 2 HTML: detaljert arbeidspakke-tabell ── */
-      const løvnoder = hentAlleNoder(tre).filter((n) => n.children.length === 0);
-      const totalH2  = løvnoder.reduce((s, n) => s + n.hours,  0);
-      const totalB2  = løvnoder.reduce((s, n) => s + n.budget, 0);
+      const { løvnoder, totalH2, totalB2 } = pdfLøvTabell(tre);
 
       const raderHtml = løvnoder.map((n, idx) => `
         <tr style="background:${idx % 2 === 0 ? "white" : "#f8fafc"};">
-          <td style="padding:7px 10px;border:1px solid #e2e8f0;color:#0d9488;font-weight:700;white-space:nowrap;width:70px;">${n.wbsCode}</td>
+          <td style="padding:7px 10px;border:1px solid #e2e8f0;color:${ORANGE_INK};font-weight:700;white-space:nowrap;width:70px;">${n.wbsCode}</td>
           <td style="padding:7px 10px;border:1px solid #e2e8f0;">${n.name}</td>
           <td style="padding:7px 10px;border:1px solid #e2e8f0;width:110px;text-align:center;">
             <span style="background:${STATUS_FARGE[n.status].bg};color:white;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;">${STATUS_FARGE[n.status].label}</span>
@@ -492,14 +403,14 @@ export default function WBSVisualisering() {
       `).join("");
 
       const side2Html = `
-        <div style="background:#0d9488;color:white;padding:18px 24px 14px;">
+        <div style="background:${NAVY};color:white;padding:18px 24px 14px;border-bottom:3px solid ${ORANGE};">
           <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;margin-bottom:4px;">WBS — Arbeidspakker (detaljert)</div>
           <div style="font-size:11px;opacity:0.9;">Prosjekt: ${prosjektNavn} &nbsp;·&nbsp; ${today}</div>
         </div>
         <div style="padding:16px;">
           <table style="width:100%;border-collapse:collapse;font-size:12px;">
             <thead>
-              <tr style="background:#0d9488;color:white;">
+              <tr style="background:${NAVY};color:white;">
                 <th style="padding:9px 10px;text-align:left;font-weight:700;width:70px;">WBS-kode</th>
                 <th style="padding:9px 10px;text-align:left;font-weight:700;">Arbeidspakke</th>
                 <th style="padding:9px 10px;text-align:center;font-weight:700;width:110px;">Status</th>
@@ -509,12 +420,12 @@ export default function WBSVisualisering() {
             </thead>
             <tbody>
               ${raderHtml}
-              <tr style="background:#f0fdfa;border-top:2px solid #0d9488;">
+              <tr style="background:${MIST};border-top:2px solid ${NAVY};">
                 <td style="padding:9px 10px;border:1px solid #e2e8f0;"></td>
-                <td style="padding:9px 10px;border:1px solid #e2e8f0;font-weight:800;color:#0d9488;">TOTALT</td>
+                <td style="padding:9px 10px;border:1px solid #e2e8f0;font-weight:800;color:${NAVY};">TOTALT</td>
                 <td style="padding:9px 10px;border:1px solid #e2e8f0;"></td>
-                <td style="padding:9px 10px;border:1px solid #e2e8f0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;">${totalH2}</td>
-                <td style="padding:9px 10px;border:1px solid #e2e8f0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;">${totalB2.toLocaleString("no")}</td>
+                <td style="padding:9px 10px;border:1px solid #e2e8f0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;color:${ORANGE_INK};">${totalH2}</td>
+                <td style="padding:9px 10px;border:1px solid #e2e8f0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;color:${ORANGE_INK};">${totalB2.toLocaleString("no")}</td>
               </tr>
             </tbody>
           </table>
@@ -561,130 +472,124 @@ export default function WBSVisualisering() {
   }, []);
 
   /* Sanntids-statistikk */
-  const stats = useMemo(() => {
-    const løv = hentLøvnoder(tre);
-    return {
-      timer:    sumHours(tre),
-      budsjett: sumBudget(tre),
-      pakker:   løv.length,
-      fremdrift: løv.length > 0 ? Math.round((løv.filter((n) => n.status === "done").length / løv.length) * 100) : 0,
-    };
-  }, [tre]);
+  const stats = useMemo(() => beregnStatistikk(tre), [tre]);
+
+  const actions = (
+    <>
+      {user && draftStatus !== "idle" && (
+        <Badge tone={draftStatus === "saved" ? "ok" : "neutral"} icon={draftStatus === "saved" ? "cloud_done" : "cloud_sync"}>
+          {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+        </Badge>
+      )}
+      <Button variant="danger" icon="restart_alt" onClick={nullstill}>Nullstill</Button>
+      <Button variant="primary" icon={eksporterer ? "hourglass_top" : "picture_as_pdf"} onClick={eksporterPDF}
+        disabled={eksporterer} aria-busy={eksporterer}>
+        {eksporterer ? "Genererer PDF…" : "Last ned PDF"}
+      </Button>
+    </>
+  );
+
+  const result = (
+    <StatGrid>
+      <Stat label="Totale timer"  value={`${stats.timer}t`}                            icon="schedule" />
+      <Stat label="Totalbudsjett" value={`NOK ${stats.budsjett.toLocaleString("no")}`} icon="payments" tone="primary" />
+      <Stat label="Arbeidspakker" value={`${stats.pakker} stk`}                        icon="account_tree" />
+      <Stat label="Fremdrift"     value={`${stats.fremdrift}%`}                        icon="task_alt" tone={stats.fremdrift === 100 ? "ok" : "default"} />
+    </StatGrid>
+  );
+
+  const guide = (
+    <ul className="list-disc pl-5 space-y-1.5">
+      <li>Klikk (eller trykk Enter på) en node for å redigere navn, timer, budsjett og status.</li>
+      <li>Trykk «+» på en node for å legge til en under-oppgave. WBS-kodene nummereres automatisk (1.0, 1.1, 1.1.1 …).</li>
+      <li>Timer og budsjett registreres på arbeidspakkene (nodene uten under-oppgaver). Faser og prosjektroten viser summen av alle arbeidspakker under seg.</li>
+      <li>Fremdrift = andel fullførte arbeidspakker. Dra for å panorere, bruk zoomknappene eller rullehjulet for å zoome.</li>
+      <li>Treet lagres i nettleserfanen, og som kladd når du er innlogget.</li>
+    </ul>
+  );
 
   return (
     <>
-      {valgtNode && (
-        <EditModal node={valgtNode}
-          onSave={(u) => oppdater(valgtNode.id, u)}
-          onClose={() => setValgtNode(null)}
-          onAddChild={() => leggTilBarnNode(valgtNode.id)}
-          onDelete={() => fjern(valgtNode.id)}
-        />
-      )}
+      <AnimatePresence>
+        {valgtNode && (
+          <EditModal key={valgtNode.id} node={valgtNode}
+            onSave={(u) => oppdater(valgtNode.id, u)}
+            onClose={lukkModal}
+            onAddChild={() => leggTilBarnNode(valgtNode.id)}
+            onDelete={() => fjern(valgtNode.id)}
+          />
+        )}
+      </AnimatePresence>
 
-      <div style={{ maxWidth: "100%", padding: "2rem 2rem 4rem" }}>
+      <CalculatorLayout wide actions={actions} result={result} guide={guide}>
+        <Panel title="Prosjektstruktur" icon="device_hub"
+          description="Interaktiv WBS · Klikk node for å redigere · «+» for å legge til under-oppgave">
+          <Field label="Prosjektnavn" className="max-w-md mb-4">
+            <Input value={prosjektNavn}
+              onChange={(e) => { setProsjektNavn(e.target.value); oppdater("root", { name: e.target.value }); }} />
+          </Field>
 
-        {/* ── Topplinje ── */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1.75rem" }}>
-          <div>
-            <input value={prosjektNavn}
-              onChange={(e) => { setProsjektNavn(e.target.value); oppdater("root", { name: e.target.value }); }}
-              style={{ fontSize: "clamp(1.25rem,3vw,1.75rem)", fontWeight: 800, color: "#0d9488", border: "none", background: "transparent", fontFamily: "Manrope, sans-serif", letterSpacing: "-0.02em", padding: 0, outline: "none" }}
-            />
-            <p style={{ fontSize: "0.8125rem", color: "#64748b", marginTop: "0.25rem" }}>
-              Interaktiv WBS · Klikk node for å redigere · «+» for å legge til under-oppgave
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap", alignItems: "center" }}>
-            {user && draftStatus !== "idle" && (
-              <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
-                  {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
-                </span>
-                {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
-              </span>
-            )}
-            <button onClick={nullstill} style={{ padding: "0.5rem 1rem", borderRadius: "0.625rem", border: "1.5px solid #dc2626", backgroundColor: "white", color: "#dc2626", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Nullstill</button>
-            <button onClick={eksporterPDF} disabled={eksporterer}
-              style={{ padding: "0.5rem 1.25rem", borderRadius: "0.625rem", background: eksporterer ? "#94a3b8" : "linear-gradient(135deg,#0d9488,#0f766e)", border: "none", color: "white", fontWeight: 700, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: eksporterer ? "wait" : "pointer", display: "flex", alignItems: "center", gap: "0.375rem" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>
-              {eksporterer ? "Genererer PDF…" : "Last ned PDF"}
-            </button>
-          </div>
-        </div>
-
-        {/* ── Statistikk-bar ── */}
-        <div style={{ display: "flex", gap: "1rem", marginBottom: "1.5rem", flexWrap: "wrap" }}>
-          {([
-            { label: "Totale timer",  val: `${stats.timer}t`,                            ikon: "schedule"     },
-            { label: "Totalbudsjett", val: `NOK ${stats.budsjett.toLocaleString("no")}`, ikon: "payments"     },
-            { label: "Arbeidspakker", val: `${stats.pakker} stk`,                        ikon: "account_tree" },
-            { label: "Fremdrift",     val: `${stats.fremdrift}%`,                        ikon: "task_alt"     },
-          ] as const).map((s) => (
-            <div key={s.label} style={{ display: "flex", alignItems: "center", gap: "0.625rem", padding: "0.625rem 1rem", borderRadius: "0.75rem", backgroundColor: "white", border: "1px solid rgba(13,148,136,0.13)", boxShadow: "0 1px 4px rgba(0,0,0,0.05)" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#0d9488" }}>{s.ikon}</span>
-              <div>
-                <div style={{ fontSize: "0.6875rem", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>{s.label}</div>
-                <div style={{ fontSize: "0.9375rem", fontWeight: 800, color: "#1e293b" }}>{s.val}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* ── SVG-tre med pan/zoom ── */}
-        <div style={{ border: "1.5px solid rgba(13,148,136,0.13)", borderRadius: "1.25rem", backgroundColor: "#fdfcfb", overflow: "hidden", height: "70vh", position: "relative" }}>
-          <TransformWrapper initialScale={0.85} minScale={0.2} maxScale={2.5} centerOnInit>
-            {({ zoomIn, zoomOut, resetTransform }) => (
-              <>
-                <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }} contentStyle={{ padding: "2.5rem" }}>
-                  {/*
-                    pdfCaptureRef: wrapper med 24px padding — hindrer at kant-bokser kuttes i PDF
-                    svgContainerRef: brukes til å finne og skjule «+»-knapper midlertidig
-                  */}
-                  <div ref={pdfCaptureRef} style={{ display: "inline-block", padding: "24px", backgroundColor: "#fdfcfb", borderRadius: "12px" }}>
-                    <div ref={svgContainerRef} style={{ display: "inline-block" }}>
-                      <WBSTre root={tre}
-                        onNodeClick={(node) => {
-                          const fersk = hentAlleNoder(tre).find((n) => n.id === node.id);
-                          if (fersk) setValgtNode(fersk);
-                        }}
-                        onAddChild={leggTilBarnNode}
-                      />
+          {/* ── SVG-tre med pan/zoom ── */}
+          <div className="relative h-[60vh] sm:h-[70vh] min-h-[22rem] overflow-hidden rounded-lg border border-line bg-mist blueprint-grid">
+            <TransformWrapper initialScale={0.85} minScale={0.2} maxScale={2.5} centerOnInit>
+              {({ zoomIn, zoomOut, resetTransform }) => (
+                <>
+                  <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }} contentStyle={{ padding: "2.5rem" }}>
+                    {/*
+                      pdfCaptureRef: wrapper med 24px padding — hindrer at kant-bokser kuttes i PDF
+                      svgContainerRef: brukes til å finne og skjule «+»-knapper midlertidig
+                    */}
+                    <div ref={pdfCaptureRef} style={{ display: "inline-block", padding: "24px", backgroundColor: "#fdfcfb", borderRadius: "12px" }}>
+                      <div ref={svgContainerRef} style={{ display: "inline-block" }}>
+                        <WBSTre root={tre}
+                          onNodeClick={(node) => {
+                            const fersk = hentAlleNoder(tre).find((n) => n.id === node.id);
+                            if (fersk) setValgtNode(fersk);
+                          }}
+                          onAddChild={leggTilBarnNode}
+                        />
+                      </div>
                     </div>
+                  </TransformComponent>
+
+                  {/* Zoom-kontroller */}
+                  <div className="absolute bottom-3 right-3 z-10 flex flex-col gap-1.5">
+                    {([
+                      { fn: () => zoomIn(),         ikon: "add",                 title: "Zoom inn"     },
+                      { fn: () => zoomOut(),        ikon: "remove",              title: "Zoom ut"      },
+                      { fn: () => resetTransform(), ikon: "center_focus_strong", title: "Tilbakestill visning" },
+                    ] as const).map((ctrl) => (
+                      <button key={ctrl.ikon} type="button" onClick={ctrl.fn} title={ctrl.title} aria-label={ctrl.title}
+                        className="grid place-items-center w-10 h-10 rounded-md border border-line-strong bg-paper text-navy shadow-card hover:border-navy hover:bg-mist transition-colors">
+                        <Icon name={ctrl.ikon} size={18} />
+                      </button>
+                    ))}
                   </div>
-                </TransformComponent>
+                </>
+              )}
+            </TransformWrapper>
+          </div>
 
-                {/* Zoom-kontroller */}
-                <div style={{ position: "absolute", bottom: "1rem", right: "1rem", display: "flex", flexDirection: "column", gap: "0.375rem", zIndex: 10 }}>
-                  {([
-                    { fn: () => zoomIn(),         ikon: "add",                 title: "Zoom inn"      },
-                    { fn: () => zoomOut(),        ikon: "remove",              title: "Zoom ut"       },
-                    { fn: () => resetTransform(), ikon: "center_focus_strong", title: "Tilbakestill"  },
-                  ] as const).map((ctrl) => (
-                    <button key={ctrl.ikon} onClick={ctrl.fn} title={ctrl.title}
-                      style={{ width: "2.25rem", height: "2.25rem", borderRadius: "0.625rem", border: "1px solid rgba(13,148,136,0.2)", backgroundColor: "white", boxShadow: "0 2px 8px rgba(0,0,0,0.1)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#0d9488" }}>{ctrl.ikon}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </TransformWrapper>
-        </div>
-
-        {/* ── Forklaring ── */}
-        <div style={{ display: "flex", gap: "1rem", marginTop: "1rem", flexWrap: "wrap", alignItems: "center" }}>
-          {Object.entries(STATUS_FARGE).map(([k, v]) => (
-            <div key={k} style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-              <div style={{ width: "8px", height: "8px", borderRadius: "2px", backgroundColor: v.bg }} />
-              <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{v.label}</span>
-            </div>
-          ))}
-          <span style={{ fontSize: "0.75rem", color: "#94a3b8", marginLeft: "0.5rem" }}>
-            · Teal = prosjektrot &nbsp;·&nbsp; Lys teal = fasemål &nbsp;·&nbsp; Hvit = arbeidspakke
-          </span>
-        </div>
-      </div>
+          {/* ── Forklaring ── */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-[0.75rem] text-steel">
+            {Object.entries(STATUS_FARGE).map(([k, v]) => (
+              <span key={k} className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: v.bg }} aria-hidden />
+                {v.label}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-2 rounded-[2px] bg-navy" aria-hidden />Prosjektrot
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-2 rounded-[2px] bg-navy-100 border border-line-strong" aria-hidden />Fasemål
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-2 rounded-[2px] bg-paper border border-line-strong" aria-hidden />Arbeidspakke
+            </span>
+          </div>
+        </Panel>
+      </CalculatorLayout>
     </>
   );
 }
