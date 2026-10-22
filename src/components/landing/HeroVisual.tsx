@@ -11,7 +11,9 @@ function kanBruke3D(): boolean {
   if (!window.matchMedia("(min-width: 1024px)").matches) return false;
   try {
     const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // frigjør test-konteksten
+    return !!gl;
   } catch {
     return false;
   }

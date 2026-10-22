@@ -82,6 +82,7 @@ export default function CalculatorLayout({
   guide,
   guideTitle = "Veiledning og formler",
   wide = false,
+  mobilSammendrag,
 }: {
   title?: ReactNode;
   description?: ReactNode;
@@ -92,6 +93,8 @@ export default function CalculatorLayout({
   guide?: ReactNode;
   guideTitle?: string;
   wide?: boolean;
+  /** Kort hovedresultat som vises i en fast linje nederst på mobil (lenker til resultatpanelet). */
+  mobilSammendrag?: ReactNode;
 }) {
   const pathname = usePathname();
   const k = finnKalkulator(pathname);
@@ -132,13 +135,28 @@ export default function CalculatorLayout({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] gap-6 items-start">
             <div className="flex flex-col gap-6 min-w-0">{children}</div>
-            <aside aria-label="Resultat og veiledning" className="flex flex-col gap-6 min-w-0">
+            <aside id="resultat" aria-label="Resultat og veiledning" className="flex flex-col gap-6 min-w-0 scroll-mt-20">
               {result}
               {guidePanel}
             </aside>
           </div>
         )}
       </div>
+      {mobilSammendrag && !wide && (
+        <>
+          <div className="h-16 lg:hidden" aria-hidden />
+          <a
+            href="#resultat"
+            className="lg:hidden fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-line bg-paper/95 backdrop-blur px-4 h-14 text-navy"
+          >
+            <span className="flex items-baseline gap-2 min-w-0">
+              <span className="w-[3px] self-stretch bg-orange" aria-hidden />
+              {mobilSammendrag}
+            </span>
+            <span className="text-[0.8125rem] font-semibold whitespace-nowrap">Se resultat ↓</span>
+          </a>
+        </>
+      )}
     </div>
   );
 }

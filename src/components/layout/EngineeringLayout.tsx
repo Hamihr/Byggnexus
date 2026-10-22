@@ -16,6 +16,7 @@ export default function EngineeringLayout({
   result,
   actions,
   wide,
+  mobilSammendrag,
 }: {
   title: string;
   subtitle?: string;
@@ -28,9 +29,10 @@ export default function EngineeringLayout({
   result?: ReactNode;
   actions?: ReactNode;
   wide?: boolean;
+  mobilSammendrag?: ReactNode;
 }) {
   return (
-    <CalculatorLayout title={title} description={subtitle} standard={standard} guide={guide} result={result} actions={actions} wide={wide}>
+    <CalculatorLayout title={title} description={subtitle} standard={standard} guide={guide} result={result} actions={actions} wide={wide} mobilSammendrag={mobilSammendrag}>
       {children}
     </CalculatorLayout>
   );
@@ -55,7 +57,7 @@ export function GuideFormula({ children }: { children: ReactNode }) {
 
 export function GuideExampleButton({ onClick, label = "Last inn eksempel" }: { onClick: () => void; label?: string }) {
   return (
-    <Button variant="secondary" size="sm" icon="science" onClick={onClick} full className="mt-2">
+    <Button variant="secondary" size="sm" icon="science" onClick={onClick} full className="mt-2 !h-auto min-h-8 py-1.5 !whitespace-normal !justify-start text-left leading-snug">
       {label}
     </Button>
   );
