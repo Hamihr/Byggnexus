@@ -403,7 +403,7 @@ export default function OvervannKalkulator() {
           <div className="rounded-lg border border-line bg-mist px-3.5 py-2.5 text-[0.8125rem]">
             <span className="text-steel">Nedbørintensitet: </span>
             <span className="num text-steel">I = {I_base} × {klimafaktor} = </span>
-            <span className="num font-semibold text-orange-ink">{I_design.toFixed(1)} l/(s·ha)</span>
+            <span className="num font-semibold text-navy">{I_design.toFixed(1)} l/(s·ha)</span>
           </div>
         </div>
       </Panel>

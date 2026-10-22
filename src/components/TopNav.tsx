@@ -240,7 +240,7 @@ export default function TopNav() {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-50 bg-paper border-b border-line">
-      <div className="relative mx-auto max-w-[80rem] h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-4">
+      <div className="relative mx-auto max-w-[80rem] 2xl:max-w-[88rem] h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-4">
         <Link href="/" aria-label="ByggNexus – til forsiden" className="shrink-0 rounded-md">
           <Logo height="2rem" />
         </Link>

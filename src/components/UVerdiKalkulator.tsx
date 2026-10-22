@@ -135,7 +135,7 @@ function SortableLayerRow({ layer, index, r, rTot, updateLayer, removeLayer, akt
           {["Isolasjon", "Betong/Murverk", "Tre/Plater"].map((g) => (
             <optgroup key={g} label={g}>
               {MATERIALS.filter((m) => m.gruppe === g).map((m) => (
-                <option key={m.label} value={m.label}>{m.label} (λ={m.lambda})</option>
+                <option key={m.label} value={m.label}>{m.label}</option>
               ))}
             </optgroup>
           ))}

@@ -92,7 +92,7 @@ export default function LandingPage() {
       {/* ═══ Hero ═══ */}
       <section className="relative overflow-hidden border-b border-line bg-paper" aria-labelledby="hero-tittel">
         <div className="absolute inset-0 blueprint-grid opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden />
-        <div className="relative mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+        <div className="relative mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
           <div className="max-w-xl">
             <p style={{ animationDelay: "0ms" }} className="inn inline-flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-orange-ink">
               <span className="h-px w-8 bg-orange" aria-hidden /> <Skrivemaskin tekst="Fagverktøy for bygg og anlegg" />
@@ -123,9 +123,9 @@ export default function LandingPage() {
 
       {/* ═══ Tillit og verdi ═══ */}
       <section aria-label="Hva ByggNexus tilbyr" className="border-b border-line bg-paper">
-        <motion.ul {...VIS_VED_SCROLL} variants={RAD} className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-line">
+        <motion.ul {...VIS_VED_SCROLL} variants={RAD} className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-line">
           {[
-            { Ikon: Ruler, t: "Med referanse til norske standarder", s: "NS 3031 · NS-EN ISO 6946 · NS 5814" },
+            { Ikon: Ruler, t: "Norske standarder", s: "NS 3031 · NS-EN ISO 6946 · NS 5814" },
             { Ikon: Globe, t: "Rett i nettleseren", s: "Ingen installasjon" },
             { Ikon: FileText, t: "PDF-rapporter", s: "Fra de fleste verktøyene" },
             { Ikon: Unlock, t: "Gratis å bruke", s: "Innlogging er valgfritt" },
@@ -142,7 +142,7 @@ export default function LandingPage() {
       </section>
 
       {/* ═══ Utvalgte verktøy ═══ */}
-      <section id="fagverktoy" aria-labelledby="utvalgt-tittel" className="scroll-mt-20 mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+      <section id="fagverktoy" aria-labelledby="utvalgt-tittel" className="scroll-mt-20 mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
         <motion.div {...VIS_VED_SCROLL} variants={RAD} className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
             <motion.p variants={INN} className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-orange-ink">Utvalgte fagverktøy</motion.p>
@@ -181,7 +181,7 @@ export default function LandingPage() {
 
       {/* ═══ Slik fungerer ByggNexus ═══ */}
       <section id="slik-fungerer" aria-labelledby="slik-tittel" className="scroll-mt-20 border-y border-line bg-paper">
-        <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+        <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
           <motion.div {...VIS_VED_SCROLL} variants={RAD} className="max-w-2xl">
             <motion.p variants={INN} className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-orange-ink">Ingeniørarbeid i praksis</motion.p>
             <motion.h2 id="slik-tittel" variants={INN} className="mt-3 text-[2rem] sm:text-[2.5rem] font-extrabold leading-tight tracking-[-0.03em]">
@@ -227,7 +227,7 @@ export default function LandingPage() {
       </section>
 
       {/* ═══ Om ByggNexus ═══ */}
-      <section aria-labelledby="bakgrunn" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+      <section aria-labelledby="bakgrunn" className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
         <motion.div {...VIS_VED_SCROLL} variants={RAD} className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
             <motion.p variants={INN} className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-orange-ink">Bakgrunnen</motion.p>
@@ -258,7 +258,7 @@ export default function LandingPage() {
       {/* ═══ Avsluttende handling ═══ */}
       <section aria-labelledby="cta-tittel" className="relative overflow-hidden bg-navy">
         <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:24px_24px]" aria-hidden />
-        <motion.div {...VIS_VED_SCROLL} variants={RAD} className="relative mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-16 sm:py-20 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <motion.div {...VIS_VED_SCROLL} variants={RAD} className="relative mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-16 sm:py-20 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <motion.h2 id="cta-tittel" variants={INN} className="text-[1.75rem] sm:text-[2.25rem] font-extrabold leading-tight tracking-[-0.03em] text-white max-w-xl">
             Finn riktig fagverktøy for prosjektet ditt
           </motion.h2>

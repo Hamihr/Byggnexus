@@ -51,7 +51,7 @@ export default function HomeDashboard() {
   return (
     <div>
       <div className="border-b border-line bg-paper">
-        <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[0.8125rem] text-steel first-letter:uppercase">{dato || " "}</p>
             <h1 className="mt-1 text-[1.75rem] font-extrabold">{hilsen}</h1>
@@ -61,7 +61,7 @@ export default function HomeDashboard() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
+      <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
         <div className="grid gap-6 lg:grid-cols-2 items-start">
           <Panel title="Fortsett der du slapp" description="Sist åpnet på denne enheten" icon="history" bodyClassName="p-2">
             {sistBrukt.length === 0 ? (

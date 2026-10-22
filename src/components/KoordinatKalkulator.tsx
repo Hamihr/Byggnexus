@@ -1203,7 +1203,7 @@ export default function KoordinatKalkulator() {
                                 A = 0,5 (p − q) m² =&nbsp;
                                 {arealResult ? (
                                   <>
-                                    <span className="text-[1.0625rem] text-orange-ink">{f3(arealResult.areal)}</span>
+                                    <span className="text-[1.0625rem] text-navy">{f3(arealResult.areal)}</span>
                                     <span className="font-normal ml-1">m²</span>
                                     <span className="font-normal text-steel text-[0.8125rem] ml-3">
                                       = {fDekar(arealResult.areal)} dekar

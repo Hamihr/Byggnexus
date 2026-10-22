@@ -494,7 +494,7 @@ export default function VarmetapsKalkulator() {
               {pN(klima.inne_temp) !== null && pN(klima.inne_temp) !== 17 && pN(klima.gt) !== null && (
                 <Alert tone="info" title={`Gt-korreksjon for T_inne = ${klima.inne_temp} °C`}>
                   <span className="num">{klima.gt}</span> (ref. 17°C) {res.gt_korr >= 0 ? "+" : ""}<span className="num">{f0(res.gt_korr)}</span> ={" "}
-                  <strong className="num text-orange-ink">{f0(res.gt)} Kd/år</strong> (brukes i beregningen)
+                  <strong className="num text-navy">{f0(res.gt)} Kd/år</strong> (brukes i beregningen)
                 </Alert>
               )}
 
@@ -509,8 +509,8 @@ export default function VarmetapsKalkulator() {
 
           {/* ── Bygningsdeler (transmisjon) ── */}
           <Panel title="Bygningsdeler (transmisjon)" icon="home"
-            description="Røde U-verdier overskrider TEK17-krav."
-            actions={<span className="num text-[0.8125rem] font-semibold text-orange-ink whitespace-nowrap">H_T = {f2(res.H_T)} W/K</span>}>
+            description="U-verdier over grenseverdien i verktøyet markeres i gult."
+            actions={<span className="num text-[0.8125rem] font-semibold text-navy whitespace-nowrap">H_T = {f2(res.H_T)} W/K</span>}>
             <div className="overflow-x-auto -mx-4 sm:-mx-5 px-4 sm:px-5">
               <table className="bn-table min-w-[620px]">
                 <caption className="sr-only">Bygningsdeler med areal og U-verdi</caption>
@@ -553,7 +553,7 @@ export default function VarmetapsKalkulator() {
                               value={d.u_verdi} onChange={e => updateDel(i, "u_verdi", e.target.value)} placeholder={`≤${uMax}`} />
                             {uOver && <p id={`vt-u-${d.uid}`} className="mt-0.5 text-[0.6875rem] text-warn text-right">Over grenseverdi ≤ {String(uMax).replace(".", ",")}</p>}
                           </td>
-                          <td className="num text-right font-semibold text-orange-ink">
+                          <td className="num text-right font-semibold text-navy">
                             {hti > 0 ? f2(hti) : "—"}
                           </td>
                           <td className="text-center !px-1">
@@ -576,7 +576,7 @@ export default function VarmetapsKalkulator() {
 
           {/* ── Kuldebroer ── */}
           <Panel title="Kuldebroer" icon="ac_unit"
-            actions={<span className="num text-[0.8125rem] font-semibold text-orange-ink whitespace-nowrap">H_kb = {f2(res.H_kb)} W/K</span>}>
+            actions={<span className="num text-[0.8125rem] font-semibold text-navy whitespace-nowrap">H_kb = {f2(res.H_kb)} W/K</span>}>
             <Segmented
               label="Metode for kuldebroer"
               value={kbModus}
@@ -593,7 +593,7 @@ export default function VarmetapsKalkulator() {
                   <div className="rounded-lg bg-mist border border-line px-3.5 py-3 text-[0.8125rem]">
                     <span className="font-semibold text-navy">Sjablonverdi:</span>
                     <span className="ml-2 text-steel-700">
-                      H_kb = 0,03 × BRA = 0,03 × <span className="num font-semibold text-navy">{pN(klima.bra) ?? "—"}</span> = <span className="num font-semibold text-orange-ink">{f2(res.H_kb)} W/K</span>
+                      H_kb = 0,03 × BRA = 0,03 × <span className="num font-semibold text-navy">{pN(klima.bra) ?? "—"}</span> = <span className="num font-semibold text-navy">{f2(res.H_kb)} W/K</span>
                     </span>
                     <p className="mt-1 text-[0.75rem] text-steel">Forenklet metode iht. TEK17 §14-3 — bytt til Detaljert for nøyaktig beregning per kuldebru.</p>
                   </div>
@@ -620,7 +620,7 @@ export default function VarmetapsKalkulator() {
                                   <td className="min-w-[10rem]"><input aria-label={`Navn, kuldebru ${i + 1}`} className={TABLE_CONTROL} value={b.navn} onChange={e => updateKb(i, "navn", e.target.value)} placeholder="Fundamentkant, hjørne…" /></td>
                                   <td><input aria-label={`ψ-verdi, kuldebru ${i + 1} [W/mK]`} inputMode="decimal" className={`${TABLE_CONTROL} num text-right`} value={b.psi} onChange={e => updateKb(i, "psi", e.target.value)} placeholder="0.000" /></td>
                                   <td><input aria-label={`Lengde, kuldebru ${i + 1} [m]`} inputMode="decimal" className={`${TABLE_CONTROL} num text-right`} value={b.lengde} onChange={e => updateKb(i, "lengde", e.target.value)} placeholder="0.0" /></td>
-                                  <td className="num text-right font-semibold text-orange-ink">{prod > 0 ? f2(prod) : "—"}</td>
+                                  <td className="num text-right font-semibold text-navy">{prod > 0 ? f2(prod) : "—"}</td>
                                   <td className="text-center !px-1">
                                     <button type="button" onClick={() => removeKb(b.uid)} aria-label={`Slett kuldebru ${i + 1}`}
                                       className="grid place-items-center w-10 h-10 rounded-md text-steel hover:text-danger hover:bg-danger-50 transition-colors">
@@ -694,13 +694,13 @@ export default function VarmetapsKalkulator() {
                   <tr className="bg-orange-50">
                     <td>Reelt infiltrasjonstall</td>
                     <td className="num font-bold">n_inf</td>
-                    <td className="num text-right font-bold text-orange-ink">{nInfDisplay}</td>
+                    <td className="num text-right font-bold text-navy">{nInfDisplay}</td>
                     <td className="num">h⁻¹</td>
                   </tr>
                   <tr className="bg-orange-50">
                     <td className="font-semibold">Varmetapskoeffisient for infiltrasjon</td>
                     <td className="num font-bold">H_inf</td>
-                    <td className="num text-right font-bold text-orange-ink text-[0.9375rem]">{res.H_inf > 0 ? f2(res.H_inf) : "—"}</td>
+                    <td className="num text-right font-bold text-navy text-[0.9375rem]">{res.H_inf > 0 ? f2(res.H_inf) : "—"}</td>
                     <td className="num font-semibold">W/K</td>
                   </tr>
                 </tbody>
@@ -712,7 +712,7 @@ export default function VarmetapsKalkulator() {
               {res.H_inf > 0 && (
                 <span className="text-navy">
                   {" "}{nInfFormel}
-                  <span className="font-semibold text-orange-ink">{f2(res.H_inf)} W/K</span>
+                  <span className="font-semibold text-navy">{f2(res.H_inf)} W/K</span>
                 </span>
               )}
             </p>
@@ -730,7 +730,7 @@ export default function VarmetapsKalkulator() {
             </FieldGrid>
             {res.H_vent > 0 && (
               <p className="mt-3 num text-[0.8125rem] text-steel break-words">
-                H_vent = 0,33 × {vent.q_vent} × (1 − {vent.eta}%) = <span className="font-semibold text-orange-ink">{f2(res.H_vent)} W/K</span>
+                H_vent = 0,33 × {vent.q_vent} × (1 − {vent.eta}%) = <span className="font-semibold text-navy">{f2(res.H_vent)} W/K</span>
               </p>
             )}
           </Panel>
@@ -756,7 +756,7 @@ export default function VarmetapsKalkulator() {
               <div className="mt-4 rounded-lg bg-mist border border-line px-3.5 py-3 text-[0.8125rem] text-steel-700">
                 <span className="font-semibold text-navy">Gratisvarme: </span>
                 Personvarme <span className="num">{f0(res.Q_pers)}</span> + Belysning/utstyr <span className="num">{f0(res.Q_equip)}</span> + Sol <span className="num">{f0(res.Q_sol)}</span> ={" "}
-                <span className="num font-semibold text-orange-ink">{f0(res.Q_gains)} kWh/år</span>
+                <span className="num font-semibold text-navy">{f0(res.Q_gains)} kWh/år</span>
                 <span className="ml-2">(utnyttelse 95%)</span>
               </div>
             )}

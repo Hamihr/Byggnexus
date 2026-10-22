@@ -324,3 +324,11 @@
   .skriv-tegn { opacity: 1; animation: none; }
   .skriv-markor { display: none; }
 }
+
+/* ── Tynt rullefelt (fast resultatkolonne på PC) ── */
+.tynn-rullefelt {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+.tynn-rullefelt::-webkit-scrollbar { width: 6px; }
+.tynn-rullefelt::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 3px; }

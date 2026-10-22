@@ -25,7 +25,7 @@ export function PageHeader({
 }) {
   return (
     <div className="border-b border-line bg-paper">
-      <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 pt-5 pb-5 sm:pt-6">
+      <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 pt-5 pb-5 sm:pt-6">
         {crumbs && crumbs.length > 0 && (
           <nav aria-label="Brødsmulesti" className="mb-3">
             <ol className="flex flex-wrap items-center gap-1 text-[0.75rem] text-steel">
@@ -125,7 +125,7 @@ export default function CalculatorLayout({
         crumbs={crumbs}
         icon={k ? <KalkulatorIkon href={k.href} size={22} /> : undefined}
       />
-      <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {wide ? (
           <div className="flex flex-col gap-6 min-w-0">
             {result}
@@ -133,9 +133,14 @@ export default function CalculatorLayout({
             {guidePanel}
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_26rem] gap-6 2xl:gap-8 items-start">
             <div className="flex flex-col gap-6 min-w-0">{children}</div>
-            <aside id="resultat" aria-label="Resultat og veiledning" className="flex flex-col gap-6 min-w-0 scroll-mt-20">
+            {/* PC: kolonnen blir stående synlig mens man fyller ut skjemaet; ruller selv hvis den er høyere enn vinduet */}
+            <aside
+              id="resultat"
+              aria-label="Resultat og veiledning"
+              className="flex flex-col gap-6 min-w-0 scroll-mt-20 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-1 tynn-rullefelt"
+            >
               {result}
               {guidePanel}
             </aside>
