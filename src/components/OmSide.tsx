@@ -16,20 +16,7 @@ export default function OmSide() {
       {/* ── 1. Om ByggNexus ── */}
       <section>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.25rem" }}>
-          <div
-            style={{
-              width: "2.5rem",
-              height: "2.5rem",
-              borderRadius: "0.75rem",
-              background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
-          >
-            <span style={{ color: "white", fontSize: "0.8rem", fontWeight: 800 }}>BN</span>
-          </div>
+          <img src="/logo-ikon.png" alt="" style={{ height: "2.5rem", width: "auto", aspectRatio: "411 / 351", flexShrink: 0 }} />
           <div>
             <p style={{ fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.1em", color: "var(--color-outline)", textTransform: "uppercase", marginBottom: "0.2rem" }}>
               Digital Presisjon i Byggfag
