@@ -320,7 +320,7 @@ export default function OvervannKalkulator() {
 
   return (
     <EngineeringLayout
-      title="Overvann — Dimensjonering"
+      title="Overvann"
       standard="SVV V110 / TEK17"
       category="Tekniske Beregninger"
       categoryHref="/kalkulatorer"

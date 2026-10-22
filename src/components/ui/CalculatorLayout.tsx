@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { finnKalkulator, kategoriNavn } from "@/lib/kalkulatorer";
+import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "./Icon";
 import { Badge } from "./Feedback";
 
@@ -20,7 +21,7 @@ export function PageHeader({
   standard?: string;
   actions?: ReactNode;
   crumbs?: { label: string; href?: string }[];
-  icon?: string;
+  icon?: string | ReactNode;
 }) {
   return (
     <div className="border-b border-line bg-paper">
@@ -45,7 +46,7 @@ export function PageHeader({
           <div className="flex items-start gap-3 min-w-0">
             {icon && (
               <span className="hidden sm:grid place-items-center w-11 h-11 rounded-lg bg-navy text-white shrink-0">
-                <Icon name={icon} size={22} />
+                {typeof icon === "string" ? <Icon name={icon} size={22} /> : icon}
               </span>
             )}
             <div className="min-w-0">
@@ -114,12 +115,12 @@ export default function CalculatorLayout({
   return (
     <div className="min-h-full">
       <PageHeader
-        title={title ?? k?.navn}
+        title={k?.navn ?? title}
         description={description ?? k?.beskrivelse}
         standard={standard ?? k?.standard}
         actions={actions}
         crumbs={crumbs}
-        icon={k?.ikon}
+        icon={k ? <KalkulatorIkon href={k.href} size={22} /> : undefined}
       />
       <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {wide ? (

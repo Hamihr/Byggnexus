@@ -12,6 +12,7 @@ import LoginButton from "@/components/LoginButton";
 import { Panel } from "@/components/ui/Card";
 import { Alert, EmptyState } from "@/components/ui/Feedback";
 import { ButtonLink } from "@/components/ui/Button";
+import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "@/components/ui/Icon";
 
 // Faste snarveier (de mest brukte kalkulatorene)
@@ -68,7 +69,7 @@ export default function HomeDashboard() {
               <li key={k.href}>
                 <Link href={k.href} className="group flex flex-col items-center text-center gap-2 h-full rounded-xl border border-line bg-paper px-3 py-4 shadow-card hover:border-navy/40 hover:-translate-y-0.5 hover:shadow-card-hover transition-[border-color,box-shadow,transform]">
                   <span className="grid place-items-center w-10 h-10 rounded-lg bg-navy-100 text-navy group-hover:bg-navy group-hover:text-white transition-colors">
-                    <Icon name={k.ikon} size={20} />
+                    <KalkulatorIkon href={k.href} size={20} />
                   </span>
                   <span className="text-[0.8125rem] font-semibold text-navy leading-snug">{k.navn}</span>
                   {k.standard && <span className="num text-[0.6875rem] text-steel">{k.standard}</span>}
@@ -89,7 +90,7 @@ export default function HomeDashboard() {
                 {sistBrukt.map((k) => (
                   <li key={k.href}>
                     <Link href={k.href} className="group flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-mist">
-                      <Icon name={k.ikon} size={18} className="text-navy" />
+                      <KalkulatorIkon href={k.href} size={18} className="text-navy" />
                       <span className="flex-1 min-w-0 text-[0.875rem] font-medium text-navy truncate">{k.navn}</span>
                       <Icon name="arrow_forward" size={16} className="text-line-strong group-hover:text-navy transition-colors" />
                     </Link>

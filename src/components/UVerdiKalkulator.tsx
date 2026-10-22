@@ -357,7 +357,7 @@ export default function UVerdiKalkulator() {
       const NAVY: [number, number, number] = [...PDF_FARGER.navy];
       const dato    = new Date().toLocaleDateString("nb-NO");
 
-      const redraw = () => drawPDFHeader(doc, "U-verdi Kalkulator", dato, pageW);
+      const redraw = () => drawPDFHeader(doc, "U-verdi", dato, pageW);
       const footer = (pageNum: number) => {
         doc.setFontSize(7); doc.setTextColor(160, 160, 160);
         doc.text(`Side ${pageNum}  |  NS-EN ISO 6946 · TEK17`, margin, pageH - 5);
@@ -618,7 +618,7 @@ export default function UVerdiKalkulator() {
 
   return (
     <EngineeringLayout
-      title="U-verdi Kalkulator"
+      title="U-verdi"
       standard="NS-EN ISO 6946"
       category="Tekniske Beregninger"
       categoryHref="/kalkulatorer"

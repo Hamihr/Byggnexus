@@ -255,7 +255,7 @@ export default function LCCKalkulator() {
 
   return (
     <EngineeringLayout
-      title="LCC-Kalkulator"
+      title="LCC-kalkulator"
       subtitle="Lønnsomhetsvurdering av energitiltak med nåverdimetoden"
       standard="NS-EN 15459 · Finansdepartementet"
       category="ENØK & Bygningsfysikk"

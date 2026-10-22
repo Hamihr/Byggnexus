@@ -7,12 +7,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import Logo from "@/components/Logo";
 import LoginButton from "@/components/LoginButton";
 import Icon from "@/components/ui/Icon";
-import { KALKULATORER, KATEGORIER } from "@/lib/kalkulatorer";
+import { KALKULATORER, KATEGORIER, finnKalkulator } from "@/lib/kalkulatorer";
 import { apneSok } from "@/lib/sistBrukt";
-import {
-  Shield, ClipboardCheck, Workflow, Grid3x3, ScanSearch, HardHat, Hourglass, Activity, Network,
-  Layers, CloudRain, Thermometer, PiggyBank, Crosshair, ArrowRight, type LucideIcon,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import KalkulatorIkon from "@/components/KalkulatorIkon";
 
 const LENKER = [
   { href: "/kalkulatorer", label: "Alle kalkulatorer" },
@@ -42,28 +40,11 @@ function SokKnapp({ kompakt = false }: { kompakt?: boolean }) {
   );
 }
 
-/** Megameny: tre kolonner, ett ikon og navn per kalkulator (som designskissen). */
-const MENY: { tittel: string; lenker: { href: string; navn: string; Ikon: LucideIcon }[] }[] = [
-  { tittel: "HMS og risiko", lenker: [
-    { href: "/ros", navn: "ROS-analyse", Ikon: Shield },
-    { href: "/sja", navn: "SJA-generator", Ikon: ClipboardCheck },
-    { href: "/bowtie", navn: "Bow tie-analyse", Ikon: Workflow },
-    { href: "/skaderisiko", navn: "Risikovurdering", Ikon: Grid3x3 },
-    { href: "/tg", navn: "TG-bibliotek", Ikon: ScanSearch },
-    { href: "/sha-plan", navn: "SHA-plangenerator", Ikon: HardHat },
-  ] },
-  { tittel: "Prosjektstyring", lenker: [
-    { href: "/pert-standard", navn: "Trippelanslag", Ikon: Hourglass },
-    { href: "/pert-avansert", navn: "Trippelanslag avansert", Ikon: Activity },
-    { href: "/wbs", navn: "WBS-kalkulator", Ikon: Network },
-  ] },
-  { tittel: "Tekniske beregninger", lenker: [
-    { href: "/u-verdi", navn: "U-verdi", Ikon: Layers },
-    { href: "/overvann", navn: "Overvann", Ikon: CloudRain },
-    { href: "/varmetap", navn: "Varmetap og energibehov", Ikon: Thermometer },
-    { href: "/lcc", navn: "LCC-kalkulator", Ikon: PiggyBank },
-    { href: "/koordinat", navn: "Koordinatkalkulator", Ikon: Crosshair },
-  ] },
+/** Megameny: tre kolonner, ett ikon og navn per kalkulator (som designskissen). Navn hentes fra registeret. */
+const MENY: { tittel: string; hrefs: string[] }[] = [
+  { tittel: "HMS og risiko", hrefs: ["/ros", "/sja", "/bowtie", "/skaderisiko", "/tg", "/sha-plan"] },
+  { tittel: "Prosjektstyring", hrefs: ["/pert-standard", "/pert-avansert", "/wbs"] },
+  { tittel: "Tekniske beregninger", hrefs: ["/u-verdi", "/overvann", "/varmetap", "/lcc", "/koordinat"] },
 ];
 
 function Megameny({ id, onLukk }: { id: string; onLukk: () => void }) {
@@ -81,12 +62,12 @@ function Megameny({ id, onLukk }: { id: string; onLukk: () => void }) {
           <div key={kol.tittel} className="px-5 py-5">
             <p className="px-3 mb-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel-700">{kol.tittel}</p>
             <ul className="flex flex-col">
-              {kol.lenker.map(({ href, navn, Ikon }) => (
+              {kol.hrefs.map((href) => (
                 <li key={href}>
                   <Link href={href} onClick={onLukk}
                     className="group flex items-center gap-3 px-3 h-11 rounded-md text-[1rem] text-navy hover:bg-mist focus-visible:bg-mist">
-                    <Ikon size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 group-hover:text-orange group-focus-visible:text-orange transition-colors" aria-hidden />
-                    {navn}
+                    <KalkulatorIkon href={href} size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 group-hover:text-orange group-focus-visible:text-orange transition-colors" />
+                    {finnKalkulator(href)?.navn}
                   </Link>
                 </li>
               ))}
@@ -139,7 +120,7 @@ function Mobilmeny({ id, onLukk, pathname }: { id: string; onLukk: () => void; p
                   <Link href={k.href} onClick={onLukk}
                     aria-current={pathname === k.href ? "page" : undefined}
                     className={`flex items-center gap-3 h-11 px-1 text-[0.875rem] ${pathname === k.href ? "font-semibold text-orange-ink" : "text-navy"}`}>
-                    <Icon name={k.ikon} size={18} className="text-steel" />
+                    <KalkulatorIkon href={k.href} size={18} className="text-steel" />
                     {k.navn}
                   </Link>
                 </li>

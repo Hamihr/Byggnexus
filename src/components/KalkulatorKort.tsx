@@ -3,6 +3,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import type { Kalkulator } from "@/lib/kalkulatorer";
 import { kategoriNavn } from "@/lib/kalkulatorer";
+import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "@/components/ui/Icon";
 
 /** Kalkulatorkort: hele kortet er én lenke (stor trykkflate, tydelig fokus). */
@@ -23,7 +24,7 @@ export default function KalkulatorKort({ k, visKategori = false }: { k: Kalkulat
         <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r bg-orange scale-y-0 group-hover:scale-y-100 transition-transform duration-200 origin-center" aria-hidden />
         <div className="flex items-start justify-between gap-3">
           <span className="grid place-items-center w-10 h-10 rounded-lg bg-navy-100 text-navy group-hover:bg-navy group-hover:text-white transition-colors">
-            <Icon name={k.ikon} size={20} />
+            <KalkulatorIkon href={k.href} size={20} />
           </span>
           {k.standard && (
             <span className="num text-[0.6875rem] text-steel border border-line rounded-sm px-1.5 py-0.5 whitespace-nowrap">{k.standard}</span>

@@ -239,7 +239,7 @@ export default function BowTieAnalyse() {
     try {
       const nodeRows = pdfNodeRader(state);
       await generateByggNexusPDF({
-        title: "Bow Tie-analyse",
+        title: "Bow tie-analyse",
         prosjekt: prosjektNavn || undefined,
         dato: prosjektDato,
         standard: "NS 5814:2021",
