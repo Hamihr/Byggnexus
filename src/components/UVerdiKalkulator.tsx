@@ -1,12 +1,17 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { BlockMath } from "react-katex";
+import { AnimatePresence, motion } from "framer-motion";
 import EngineeringLayout, {
   GuideSection,
   GuideFormula,
   GuideExampleButton,
 } from "@/components/layout/EngineeringLayout";
-import { drawPDFHeader } from "@/lib/pdfUtils";
+import {
+  Panel, Field, Input, Select, FieldGrid, TABLE_CONTROL, Button, Badge, Alert, Icon,
+  ResultPanel, ResultValue, ResultList, ResultRow,
+} from "@/components/ui";
+import { drawPDFHeader, PDF_FARGER } from "@/lib/pdfUtils";
 import { onAuthStateChanged, signInWithPopup, type User } from "firebase/auth";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { auth, googleProvider, db } from "@/lib/firebase";
@@ -27,212 +32,22 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import toast from "react-hot-toast";
-
-/* ── Types ── */
-type AirDirection = "horisontal" | "opp" | "ned";
-type Tek17Type = "yttervegg" | "tak" | "gulv-fri" | "gulv-grunn" | "vindu";
-
-interface Layer {
-  id: number;
-  material: string;
-  lambda: number;
-  lambdaOverride: boolean;
-  thickness: number; // mm
-  airDirection?: AirDirection;
-}
-
-/* ── Materialbibliotek (Glava/Rockwool + NS-EN ISO 10456) ── */
-const MATERIALS: { label: string; lambda: number; gruppe: string }[] = [
-  { label: "Mineralull (standard)",       lambda: 0.036, gruppe: "Isolasjon" },
-  { label: "Mineralull (lav λ)",          lambda: 0.033, gruppe: "Isolasjon" },
-  { label: "Steinull",                    lambda: 0.034, gruppe: "Isolasjon" },
-  { label: "EPS",                         lambda: 0.038, gruppe: "Isolasjon" },
-  { label: "XPS",                         lambda: 0.034, gruppe: "Isolasjon" },
-  { label: "Polyuretan PUR/PIR",          lambda: 0.025, gruppe: "Isolasjon" },
-  { label: "Trefiberisolasjon",           lambda: 0.040, gruppe: "Isolasjon" },
-  { label: "Betong",                      lambda: 1.70,  gruppe: "Betong/Murverk" },
-  { label: "Lettbetong",                  lambda: 0.30,  gruppe: "Betong/Murverk" },
-  { label: "Murverk",                     lambda: 0.79,  gruppe: "Betong/Murverk" },
-  { label: "Teglstein",                   lambda: 0.60,  gruppe: "Betong/Murverk" },
-  { label: "Kalk/sementpuss",             lambda: 0.87,  gruppe: "Betong/Murverk" },
-  { label: "Treverk/Konstruksjonsvirke",  lambda: 0.13,  gruppe: "Tre/Plater" },
-  { label: "Gipsplate",                   lambda: 0.25,  gruppe: "Tre/Plater" },
-  { label: "Trefiberpanel",               lambda: 0.13,  gruppe: "Tre/Plater" },
-  { label: "Kryssfinér",                  lambda: 0.14,  gruppe: "Tre/Plater" },
-  { label: "OSB-plate",                   lambda: 0.13,  gruppe: "Tre/Plater" },
-  { label: "Luft",                        lambda: 0,     gruppe: "" },
-  { label: "Annet",                       lambda: 0,     gruppe: "" },
-];
-
-function lambdaForMaterial(name: string): number {
-  return MATERIALS.find((m) => m.label === name)?.lambda ?? 0;
-}
-
-/* ── Luftlag: fast R per NS-EN ISO 6946:2017 Tabell 2 ── */
-const AIR_R: Record<AirDirection, number> = { horisontal: 0.18, opp: 0.13, ned: 0.22 };
-const AIR_DIR_LABELS: Record<AirDirection, string> = {
-  horisontal: "Horisontal varmestrøm (vegg) — R = 0,18",
-  opp:        "Oppadgående varmestrøm (tak) — R = 0,13",
-  ned:        "Nedadgående varmestrøm (gulv) — R = 0,22",
-};
-
-/* ── ΔU_tb forhåndsvalg per NS-EN ISO 14683 ── */
-const DELTA_PRESETS = [
-  { value: 0.02, label: "0,02 W/m²K — Detaljerte kuldebroberegninger utført" },
-  { value: 0.05, label: "0,05 W/m²K — Standard (NS-EN ISO 14683)" },
-  { value: 0.10, label: "0,10 W/m²K — Forenklet / eldre konstruksjon" },
-];
-const DELTA_PRESET_VALUES = DELTA_PRESETS.map((p) => p.value);
-
-/* ── TEK17 §14-3 minstekrav + §14-2(2) tiltaksmodellen (boliger) ── */
-const TEK17_GRENSER: Record<Tek17Type, { minstekrav: number; tiltaksmodell: number; label: string }> = {
-  yttervegg:    { minstekrav: 0.22, tiltaksmodell: 0.18, label: "Yttervegg" },
-  tak:          { minstekrav: 0.18, tiltaksmodell: 0.13, label: "Tak/loft" },
-  "gulv-fri":   { minstekrav: 0.18, tiltaksmodell: 0.13, label: "Gulv mot det fri" },
-  "gulv-grunn": { minstekrav: 0.18, tiltaksmodell: 0.10, label: "Gulv mot grunn/kjeller" },
-  vindu:        { minstekrav: 1.20, tiltaksmodell: 0.80, label: "Vindu/glassdør (inkl. karm)" },
-};
-
-/* ── Auto Rsi/Rse per konstruksjonstype (ISO 6946 Tabell 1) ── */
-const RSI_RSE_DEFAULTS: Record<Tek17Type, { rsi: number; rse: number }> = {
-  yttervegg:    { rsi: 0.13, rse: 0.04 },
-  tak:          { rsi: 0.10, rse: 0.04 },
-  "gulv-fri":   { rsi: 0.13, rse: 0.04 },
-  "gulv-grunn": { rsi: 0.17, rse: 0.00 },
-  vindu:        { rsi: 0.13, rse: 0.04 },
-};
-
-/* ── SVG lag-farger ── */
-const LAYER_COLORS = [
-  "#c8e6c9", "#ffe082", "#b3e5fc", "#f8bbd0",
-  "#d1c4e9", "#ffccbc", "#b2dfdb", "#fce4ec",
-  "#e8f5e9", "#fff9c4",
-];
-
-/* ── Eksempel-konstruksjoner ── */
-const TEK17_WALL: Omit<Layer, "id">[] = [
-  { material: "Gipsplate",                 lambda: 0.25,  lambdaOverride: false, thickness: 13  },
-  { material: "Mineralull (standard)",     lambda: 0.036, lambdaOverride: false, thickness: 198 },
-  { material: "OSB-plate",                 lambda: 0.13,  lambdaOverride: false, thickness: 12  },
-  { material: "Annet",                     lambda: 0.35,  lambdaOverride: true,  thickness: 3   },
-  { material: "Treverk/Konstruksjonsvirke", lambda: 0.13, lambdaOverride: false, thickness: 23  },
-];
-const TEK17_TAK: Omit<Layer, "id">[] = [
-  { material: "Gipsplate",             lambda: 0.25,  lambdaOverride: false, thickness: 13  },
-  { material: "Mineralull (standard)", lambda: 0.036, lambdaOverride: false, thickness: 350 },
-  { material: "OSB-plate",             lambda: 0.13,  lambdaOverride: false, thickness: 18  },
-];
-const TEK17_GULV: Omit<Layer, "id">[] = [
-  { material: "Betong", lambda: 1.70,  lambdaOverride: false, thickness: 100 },
-  { material: "EPS",    lambda: 0.038, lambdaOverride: false, thickness: 250 },
-  { material: "Betong", lambda: 1.70,  lambdaOverride: false, thickness: 60  },
-];
-// NS 3700 passivhus yttervegg — U ≈ 0,11 W/m²K
-const PASSIVHUS_WALL: Omit<Layer, "id">[] = [
-  { material: "Gipsplate",                  lambda: 0.25,  lambdaOverride: false, thickness: 13  },
-  { material: "Mineralull (standard)",      lambda: 0.036, lambdaOverride: false, thickness: 300 },
-  { material: "OSB-plate",                  lambda: 0.13,  lambdaOverride: false, thickness: 12  },
-  { material: "Treverk/Konstruksjonsvirke", lambda: 0.13,  lambdaOverride: false, thickness: 23  },
-];
+import {
+  type AirDirection, type Tek17Type, type Layer,
+  MATERIALS, AIR_DIR_LABELS, DELTA_PRESETS, DELTA_PRESET_VALUES, TEK17_GRENSER, RSI_RSE_DEFAULTS,
+  TEK17_WALL, TEK17_TAK, TEK17_GULV, PASSIVHUS_WALL, SVG_W,
+  beregnLagR, beregnRTot, beregnU, beregnUKorr, finnUgyldigeLag, tek17Kontroll, isolasjonsTips,
+  oppdaterLag, beregnTverrsnitt,
+} from "@/lib/beregninger/uverdi";
 
 let idCounter = 100;
 function makeLayer(base: Omit<Layer, "id">): Layer {
   return { ...base, id: ++idCounter };
 }
 
-/* ── Delte stiler ── */
-const S = {
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: "0.875rem",
-    boxShadow: "0 1px 6px rgba(0,81,71,0.07)",
-    padding: "1.25rem 1.375rem",
-    marginBottom: "1.25rem",
-  } as React.CSSProperties,
-  label: {
-    fontSize: "0.6875rem",
-    fontWeight: 700,
-    letterSpacing: "0.07em",
-    textTransform: "uppercase" as const,
-    color: "#64748b",
-    marginBottom: "0.25rem",
-    display: "block",
-  },
-  inputUnderline: {
-    width: "100%",
-    background: "none",
-    border: "none",
-    borderBottom: "1.5px solid rgba(0,81,71,0.2)",
-    fontSize: "0.875rem",
-    fontFamily: "Manrope, sans-serif",
-    color: "#1e293b",
-    outline: "none",
-    padding: "0.25rem 0",
-    transition: "border-color 150ms",
-    boxSizing: "border-box" as const,
-  } as React.CSSProperties,
-  inputNumber: {
-    width: "100%",
-    background: "none",
-    border: "none",
-    borderBottom: "1.5px solid rgba(0,81,71,0.2)",
-    fontSize: "0.875rem",
-    fontFamily: "Manrope, sans-serif",
-    color: "#1e293b",
-    outline: "none",
-    padding: "0.25rem 0.125rem",
-    transition: "border-color 150ms",
-    boxSizing: "border-box" as const,
-    textAlign: "right" as const,
-  } as React.CSSProperties,
-  inputSelect: {
-    width: "100%",
-    background: "#fff",
-    border: "1.5px solid #e2e8f0",
-    borderRadius: "0.375rem",
-    fontSize: "0.8125rem",
-    fontFamily: "Manrope, sans-serif",
-    color: "#1e293b",
-    outline: "none",
-    padding: "0.3125rem 0.25rem",
-    boxSizing: "border-box" as const,
-  } as React.CSSProperties,
-  inputBoxed: {
-    width: "100%",
-    padding: "0.4375rem 0.625rem",
-    border: "1.5px solid #e2e8f0",
-    borderRadius: "0.5rem",
-    fontSize: "0.875rem",
-    fontFamily: "Manrope, sans-serif",
-    color: "#1e293b",
-    backgroundColor: "#fff",
-    outline: "none",
-    boxSizing: "border-box" as const,
-  } as React.CSSProperties,
-  btn: {
-    padding: "0.4375rem 0.875rem",
-    borderRadius: "0.5rem",
-    border: "none",
-    cursor: "pointer",
-    fontFamily: "Manrope, sans-serif",
-    fontWeight: 600,
-    fontSize: "0.8125rem",
-  } as React.CSSProperties,
-  thCell: {
-    fontSize: "0.65rem",
-    fontWeight: 700,
-    letterSpacing: "0.06em",
-    textTransform: "uppercase" as const,
-    color: "#ffffff",
-    backgroundColor: "#005147",
-    padding: "0.5rem 0.5rem",
-    textAlign: "left" as const,
-  } as React.CSSProperties,
-  tdCell: {
-    padding: "0.3125rem 0.375rem",
-    verticalAlign: "middle" as const,
-  } as React.CSSProperties,
-};
+const NUM_CELL = `${TABLE_CONTROL} num text-right aria-[invalid=true]:border-danger`;
+const ICON_BTN = "grid place-items-center w-10 h-10 rounded-md text-steel hover:bg-navy-100 hover:text-navy transition-colors";
+const STEG_LABEL = "text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-steel mt-4 mb-2";
 
 /* ── Sortable rad-komponent ── */
 interface SortableLayerRowProps {
@@ -240,97 +55,85 @@ interface SortableLayerRowProps {
   index: number;
   r: number;
   rTot: number;
-  rowBg: string;
   updateLayer: (id: number, field: keyof Layer, value: string | number | boolean) => void;
   removeLayer: (id: number) => void;
 }
 
-function SortableLayerRow({ layer, index, r, rTot, rowBg, updateLayer, removeLayer }: SortableLayerRowProps) {
+function SortableLayerRow({ layer, index, r, rTot, updateLayer, removeLayer }: SortableLayerRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: layer.id });
   const rPct = rTot > 0 ? (r / rTot) * 100 : 0;
-  const trStyle: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    borderBottom: "1px solid #f1f5f9",
-    backgroundColor: isDragging ? "#e8f5f3" : rowBg,
-    opacity: isDragging ? 0.85 : 1,
-  };
+  const nr = index + 1;
 
   return (
-    <tr ref={setNodeRef} style={trStyle}>
+    <motion.tr
+      ref={setNodeRef}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: isDragging ? 0.85 : 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={isDragging ? "bg-blue-50 relative z-10" : ""}
+    >
       {/* Drag-håndtak + nummer */}
-      <td style={{ ...S.tdCell, textAlign: "center" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+      <td className="!px-1">
+        <div className="flex items-center gap-0.5">
           <button
+            type="button"
             {...attributes}
             {...listeners}
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "grab",
-              padding: "2px 4px",
-              color: "#94a3b8",
-              display: "flex",
-              alignItems: "center",
-              touchAction: "none",
-            }}
+            className={`${ICON_BTN} cursor-grab touch-none`}
+            aria-label={`Dra lag ${nr} for å endre rekkefølge`}
             title="Dra for å endre rekkefølge"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>drag_indicator</span>
+            <Icon name="drag_indicator" size={18} />
           </button>
-          <span style={{ fontSize: "0.625rem", color: "#94a3b8", fontWeight: 700, lineHeight: 1 }}>{index + 1}</span>
+          <span className="num text-[0.75rem] font-semibold text-steel w-4">{nr}</span>
         </div>
       </td>
 
       {/* Materiale */}
-      <td style={S.tdCell}>
+      <td>
         <select
           value={layer.material}
           onChange={(e) => updateLayer(layer.id, "material", e.target.value)}
-          style={S.inputSelect}
+          className={TABLE_CONTROL}
+          aria-label={`Materiale, lag ${nr}`}
         >
-          <optgroup label="Isolasjon">
-            {MATERIALS.filter((m) => m.gruppe === "Isolasjon").map((m) => (
-              <option key={m.label} value={m.label}>{m.label} (λ={m.lambda})</option>
-            ))}
-          </optgroup>
-          <optgroup label="Betong/Murverk">
-            {MATERIALS.filter((m) => m.gruppe === "Betong/Murverk").map((m) => (
-              <option key={m.label} value={m.label}>{m.label} (λ={m.lambda})</option>
-            ))}
-          </optgroup>
-          <optgroup label="Tre/Plater">
-            {MATERIALS.filter((m) => m.gruppe === "Tre/Plater").map((m) => (
-              <option key={m.label} value={m.label}>{m.label} (λ={m.lambda})</option>
-            ))}
-          </optgroup>
+          {["Isolasjon", "Betong/Murverk", "Tre/Plater"].map((g) => (
+            <optgroup key={g} label={g}>
+              {MATERIALS.filter((m) => m.gruppe === g).map((m) => (
+                <option key={m.label} value={m.label}>{m.label} (λ={m.lambda})</option>
+              ))}
+            </optgroup>
+          ))}
           <option value="Luft">Luft (fast R per ISO 6946)</option>
           <option value="Annet">Annet (angi λ manuelt)</option>
         </select>
       </td>
 
       {/* Tykkelse */}
-      <td style={{ ...S.tdCell, textAlign: "right" }}>
+      <td className="text-right">
         {layer.material === "Luft" ? (
-          <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontStyle: "italic" }}>≥5mm (fast)</span>
+          <span className="text-[0.75rem] text-steel italic">≥5mm (fast)</span>
         ) : (
           <input
             type="number" min={0} step={1} value={layer.thickness}
             onChange={(e) => updateLayer(layer.id, "thickness", parseFloat(e.target.value) || 0)}
-            style={{ ...S.inputNumber, borderBottomColor: layer.thickness <= 0 ? "#ef4444" : "rgba(0,81,71,0.2)" }}
-            onFocus={(e) => (e.currentTarget.style.borderBottomColor = "#005147")}
-            onBlur={(e)  => (e.currentTarget.style.borderBottomColor = layer.thickness <= 0 ? "#ef4444" : "rgba(0,81,71,0.2)")}
+            className={NUM_CELL}
+            aria-label={`Tykkelse i mm, lag ${nr}`}
+            aria-invalid={layer.thickness <= 0}
           />
         )}
       </td>
 
       {/* Lambda */}
-      <td style={{ ...S.tdCell, textAlign: "right" }}>
+      <td className="text-right">
         {layer.material === "Luft" ? (
           <select
             value={layer.airDirection ?? "horisontal"}
             onChange={(e) => updateLayer(layer.id, "airDirection", e.target.value as AirDirection)}
-            style={{ ...S.inputSelect, fontSize: "0.7rem" }}
+            className={TABLE_CONTROL}
+            aria-label={`Varmestrømretning for luftlag, lag ${nr}`}
           >
             <option value="horisontal">Vegg — 0,18</option>
             <option value="opp">Tak — 0,13</option>
@@ -343,39 +146,32 @@ function SortableLayerRow({ layer, index, r, rTot, rowBg, updateLayer, removeLay
               updateLayer(layer.id, "lambda", parseFloat(e.target.value) || 0);
               updateLayer(layer.id, "lambdaOverride", true);
             }}
-            style={{ ...S.inputNumber, borderBottomColor: (layer.lambda <= 0 && layer.material !== "Annet") ? "#ef4444" : "rgba(0,81,71,0.2)" }}
-            onFocus={(e) => (e.currentTarget.style.borderBottomColor = "#005147")}
-            onBlur={(e)  => (e.currentTarget.style.borderBottomColor = (layer.lambda <= 0 && layer.material !== "Annet") ? "#ef4444" : "rgba(0,81,71,0.2)")}
+            className={NUM_CELL}
+            aria-label={`Varmekonduktivitet λ i W/mK, lag ${nr}`}
+            aria-invalid={layer.lambda <= 0 && layer.material !== "Annet"}
           />
         )}
       </td>
 
       {/* R-verdi */}
-      <td style={{ ...S.tdCell, textAlign: "right" }}>
-        <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "#005147", fontVariantNumeric: "tabular-nums" }}>
-          {r.toFixed(4)}
-        </span>
-      </td>
+      <td className="text-right num font-semibold text-orange-ink">{r.toFixed(4)}</td>
 
       {/* R-bidrag % */}
-      <td style={{ ...S.tdCell, textAlign: "right" }}>
-        <span style={{ fontSize: "0.75rem", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
-          {rTot > 0 ? rPct.toFixed(1) + "%" : "—"}
-        </span>
-      </td>
+      <td className="text-right num text-[0.75rem] text-steel">{rTot > 0 ? rPct.toFixed(1) + "%" : "—"}</td>
 
       {/* Slett */}
-      <td style={{ ...S.tdCell, textAlign: "center" }}>
+      <td className="!px-1">
         <button
+          type="button"
           onClick={() => removeLayer(layer.id)}
-          style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8",
-            padding: "0.25rem", borderRadius: "0.375rem", display: "flex", alignItems: "center" }}
+          className={`${ICON_BTN} hover:!bg-danger-50 hover:!text-danger`}
+          aria-label={`Fjern lag ${nr}`}
           title="Fjern lag"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>delete</span>
+          <Icon name="delete" size={18} />
         </button>
       </td>
-    </tr>
+    </motion.tr>
   );
 }
 
@@ -438,7 +234,6 @@ export default function UVerdiKalkulator() {
   /* Firestore auto-save */
   const draftData = useMemo(
     () => ({ rsi, rse, layers, tek17Type, deltaUTb, prosjektnavn, ansvarlig }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [rsi, rse, layers, tek17Type, deltaUTb, prosjektnavn, ansvarlig]
   );
   const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {
@@ -461,66 +256,26 @@ export default function UVerdiKalkulator() {
   }, [tek17Type, rsiManuallySet]);
 
   /* Beregninger */
-  const layerR = useMemo(
-    () => layers.map((l) =>
-      l.material === "Luft"
-        ? AIR_R[l.airDirection ?? "horisontal"]
-        : l.lambda > 0 && !isNaN(l.lambda) ? (l.thickness / 1000) / l.lambda : 0
-    ),
-    [layers]
-  );
-  const rTot   = useMemo(() => rsi + layerR.reduce((a, b) => a + b, 0) + rse, [rsi, rse, layerR]);
-  const uValue = useMemo(() => (rTot > 0 ? 1 / rTot : 0), [rTot]);
-  const uKorr  = uValue + deltaUTb;
+  const layerR = useMemo(() => beregnLagR(layers), [layers]);
+  const rTot   = useMemo(() => beregnRTot(rsi, rse, layerR), [rsi, rse, layerR]);
+  const uValue = useMemo(() => beregnU(rTot), [rTot]);
+  const uKorr  = beregnUKorr(uValue, deltaUTb);
 
-  const ugyldigeLag = useMemo(
-    () => layers.filter((l) =>
-      l.material !== "Luft" && l.material !== "Annet" &&
-      (l.thickness <= 0 || l.lambda <= 0 || isNaN(l.lambda))
-    ),
-    [layers]
-  );
+  const ugyldigeLag = useMemo(() => finnUgyldigeLag(layers), [layers]);
 
   /* TEK17 tre-nivå sjekk */
-  const grense = TEK17_GRENSER[tek17Type];
-  const passesTiltaksmodell = uKorr <= grense.tiltaksmodell;
-  const passesMinstekrav    = uKorr <= grense.minstekrav;
-  const tek17Status = passesTiltaksmodell ? "tiltaks" : passesMinstekrav ? "minstekrav" : "ingen";
-
-  const STATUS = {
-    tiltaks:    { bg: "#f0fdf4", border: "#16a34a", text: "#16a34a", icon: "check_circle"  as const },
-    minstekrav: { bg: "#fefce8", border: "#ca8a04", text: "#92400e", icon: "warning"       as const },
-    ingen:      { bg: "#fff1f2", border: "#dc2626", text: "#dc2626", icon: "cancel"        as const },
-  };
-  const ss = STATUS[tek17Status];
+  const { grense, passesTiltaksmodell, passesMinstekrav, tek17Status } = tek17Kontroll(uKorr, tek17Type);
+  const statusTone = tek17Status === "tiltaks" ? "ok" : tek17Status === "minstekrav" ? "warn" : "danger";
 
   /* Isolasjonstips — mangler X mm for tiltaksmodellen */
-  const isolationHint = useMemo(() => {
-    if (tek17Status === "tiltaks") return null;
-    const isolasjonsLag = layers.filter((l) => MATERIALS.find((m) => m.label === l.material && m.gruppe === "Isolasjon"));
-    if (isolasjonsLag.length === 0) return null;
-    const lastIso = isolasjonsLag[isolasjonsLag.length - 1];
-    const targetU = grense.tiltaksmodell - deltaUTb;
-    if (targetU <= 0) return null;
-    const targetRtot = 1 / targetU;
-    const extraR = targetRtot - rTot;
-    if (extraR <= 0) return null;
-    const extraMm = Math.ceil(extraR * lastIso.lambda * 1000);
-    return { mm: extraMm, material: lastIso.material };
-  }, [tek17Status, layers, grense, deltaUTb, rTot]);
+  const isolationHint = useMemo(
+    () => isolasjonsTips(tek17Status, layers, grense, deltaUTb, rTot),
+    [tek17Status, layers, grense, deltaUTb, rTot]
+  );
 
   /* Lag-mutasjoner */
   const updateLayer = useCallback((id: number, field: keyof Layer, value: string | number | boolean) => {
-    setLayers((prev) => prev.map((l) => {
-      if (l.id !== id) return l;
-      if (field === "material" && typeof value === "string") {
-        if (value === "Luft")
-          return { ...l, material: "Luft", lambda: 0, lambdaOverride: false, airDirection: l.airDirection ?? "horisontal" };
-        const preset = lambdaForMaterial(value);
-        return { ...l, material: value, lambda: preset > 0 ? preset : l.lambda, lambdaOverride: preset === 0, airDirection: undefined };
-      }
-      return { ...l, [field]: value };
-    }));
+    setLayers((prev) => prev.map((l) => (l.id !== id ? l : oppdaterLag(l, field, value))));
   }, []);
 
   const addLayer = useCallback(() =>
@@ -599,7 +354,7 @@ export default function UVerdiKalkulator() {
       const pageH   = doc.internal.pageSize.getHeight();
       const margin  = 14;
       const HDR_H   = 18;
-      const TEAL: [number, number, number] = [0, 81, 71];
+      const NAVY: [number, number, number] = [...PDF_FARGER.navy];
       const dato    = new Date().toLocaleDateString("nb-NO");
 
       const redraw = () => drawPDFHeader(doc, "U-verdi Kalkulator", dato, pageW);
@@ -644,10 +399,11 @@ export default function UVerdiKalkulator() {
           ? tek17Status === "tiltaks"    ? [220, 252, 231]
           : tek17Status === "minstekrav" ? [254, 249, 195]
           :                               [254, 226, 226]
-          : [240, 248, 246];
+          : [...PDF_FARGER.mist];
+        const fg: RGBTuple = i === 4 ? NAVY : [...PDF_FARGER.orangeInk];
         doc.setFillColor(...bg);
         doc.roundedRect(bx, y, boxW, boxH, 2, 2, "F");
-        doc.setTextColor(...TEAL); doc.setFont("helvetica", "bold"); doc.setFontSize(i === 4 ? 6.5 : 10);
+        doc.setTextColor(...fg); doc.setFont("helvetica", "bold"); doc.setFontSize(i === 4 ? 6.5 : 10);
         doc.text(kr.value, bx + 2, y + 8);
         doc.setTextColor(100, 100, 100); doc.setFont("helvetica", "normal"); doc.setFontSize(6);
         doc.text(kr.label, bx + 2, y + 13);
@@ -679,7 +435,7 @@ export default function UVerdiKalkulator() {
         head: [["Parameter", "Beskrivelse", "Tykkelse (mm)", "λ (W/mK)", "R (m²K/W)", "R-bidrag"]],
         body: tableRows,
         margin: { left: margin, right: margin },
-        headStyles:          { fillColor: TEAL, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
+        headStyles:          { fillColor: NAVY, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
         bodyStyles:          { fontSize: 7.5, textColor: [50, 50, 50] },
         alternateRowStyles:  { fillColor: [248, 250, 252] },
         columnStyles: {
@@ -708,7 +464,7 @@ export default function UVerdiKalkulator() {
           if (y + imgH + 10 > pageH - 15) {
             doc.addPage(); redraw(); y = HDR_H + 8;
           }
-          doc.setTextColor(...TEAL); doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+          doc.setTextColor(...NAVY); doc.setFont("helvetica", "bold"); doc.setFontSize(8);
           doc.text("Tverrsnitt (proporsjonal skala)", margin, y);
           y += 4;
           doc.addImage(imgData, "PNG", margin, y, imgW, imgH);
@@ -728,7 +484,7 @@ export default function UVerdiKalkulator() {
           ["Byggforsk / SINTEF Byggforskserien 451 — Konstruksjonsdetaljer og materialdata for norske byggedetaljer (Glava, Rockwool)."],
         ],
         margin: { left: margin, right: margin },
-        headStyles:  { fillColor: TEAL, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
+        headStyles:  { fillColor: NAVY, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
         bodyStyles:  { fontSize: 6.5, textColor: [100, 100, 100] },
         didDrawPage: (data) => { redraw(); footer(data.pageNumber); },
       });
@@ -742,29 +498,14 @@ export default function UVerdiKalkulator() {
   }
 
   /* SVG tverrsnitt */
-  const SVG_BAR_H = 80, SVG_BAR_Y = 30, SVG_H = 150, SVG_W = 500, AIR_SVG_W = 30;
-  const airCount       = layers.filter((l) => l.material === "Luft").length;
-  const solidThickness = layers.reduce((s, l) => l.material === "Luft" ? s : s + l.thickness, 0);
-  const solidSVGW      = Math.max(SVG_W - airCount * AIR_SVG_W, 10);
-
-  const svgLayers = useMemo(() => {
-    let x = 0;
-    return layers.map((l, i) => {
-      const isAir = l.material === "Luft";
-      const w = isAir ? AIR_SVG_W : solidThickness > 0 ? (l.thickness / solidThickness) * solidSVGW : 0;
-      const color = isAir ? "url(#airHatch)" : LAYER_COLORS[i % LAYER_COLORS.length];
-      const rect = { x, w, color };
-      x += w;
-      return { ...l, ...rect, isAir };
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, solidThickness, solidSVGW]);
+  const SVG_BAR_H = 80, SVG_BAR_Y = 30, SVG_H = 150;
+  const { airCount, solidThickness, svgLayers } = useMemo(() => beregnTverrsnitt(layers), [layers]);
 
   /* Guide-panel */
   const guide = (
     <>
       <GuideSection title="Varmegjennomgang">
-        <p style={{ marginBottom: "0.5rem" }}>
+        <p className="mb-2">
           U-verdien angir varmestrøm gjennom 1 m² per grad temperaturforskjell.
           Lavere U-verdi = bedre isolasjon.
         </p>
@@ -773,35 +514,31 @@ export default function UVerdiKalkulator() {
 
       <GuideSection title="Formel">
         <GuideFormula>
-          <div style={{ fontSize: "0.8125rem", color: "#005147", fontFamily: "monospace" }}>
-            U = 1 / (Rsi + ΣRn + Rse)
-          </div>
-          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.25rem" }}>
-            Rn = dn / λn &nbsp;|&nbsp; U_korr = U + ΔU_tb
-          </div>
+          <div className="num text-[0.8125rem] text-navy">U = 1 / (Rsi + ΣRn + Rse)</div>
+          <div className="num text-[0.75rem] text-steel mt-1">Rn = dn / λn &nbsp;|&nbsp; U_korr = U + ΔU_tb</div>
         </GuideFormula>
       </GuideSection>
 
       <GuideSection title="TEK17-krav (boliger)">
-        <table style={{ width: "100%", fontSize: "0.75rem", borderCollapse: "collapse" }}>
+        <table className="w-full text-[0.75rem] border-collapse">
           <thead>
-            <tr>
-              <th style={{ textAlign: "left",  padding: "0.2rem 0", color: "#64748b", fontWeight: 700, fontSize: "0.625rem" }}>Bygningsdel</th>
-              <th style={{ textAlign: "right", padding: "0.2rem 0", color: "#ca8a04", fontWeight: 700, fontSize: "0.625rem" }}>§14-3 min.</th>
-              <th style={{ textAlign: "right", padding: "0.2rem 0", color: "#005147", fontWeight: 700, fontSize: "0.625rem" }}>§14-2 tiltaks.</th>
+            <tr className="text-[0.625rem] font-semibold text-steel">
+              <th className="text-left py-1">Bygningsdel</th>
+              <th className="text-right py-1">§14-3 min.</th>
+              <th className="text-right py-1">§14-2 tiltaks.</th>
             </tr>
           </thead>
           <tbody>
             {(Object.values(TEK17_GRENSER)).map((g) => (
-              <tr key={g.label} style={{ borderTop: "1px solid #f1f5f9" }}>
-                <td style={{ padding: "0.2rem 0", color: "#334155", fontSize: "0.7rem" }}>{g.label}</td>
-                <td style={{ padding: "0.2rem 0", color: "#ca8a04", fontWeight: 700, textAlign: "right" }}>≤{g.minstekrav.toFixed(2)}</td>
-                <td style={{ padding: "0.2rem 0", color: "#005147", fontWeight: 700, textAlign: "right" }}>≤{g.tiltaksmodell.toFixed(2)}</td>
+              <tr key={g.label} className="border-t border-line">
+                <td className="py-1 text-steel-700">{g.label}</td>
+                <td className="py-1 text-right num font-semibold text-warn">≤{g.minstekrav.toFixed(2)}</td>
+                <td className="py-1 text-right num font-semibold text-ok">≤{g.tiltaksmodell.toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p style={{ fontSize: "0.625rem", color: "#94a3b8", marginTop: "0.375rem" }}>
+        <p className="text-[0.6875rem] text-steel mt-1.5">
           Alle verdier W/m²K. §14-3 = absolutt minimum. §14-2 = preakseptert ytelse.
         </p>
       </GuideSection>
@@ -813,6 +550,72 @@ export default function UVerdiKalkulator() {
     </>
   );
 
+  /* Resultat (høyre kolonne) */
+  const statusTekst =
+    tek17Status === "tiltaks"
+      ? `Tilfredsstiller tiltaksmodellen §14-2 — U_korr ${uKorr.toFixed(3)} ≤ ${grense.tiltaksmodell} W/m²K`
+      : tek17Status === "minstekrav"
+      ? `Oppfyller kun minstekrav §14-3 — U_korr ${uKorr.toFixed(3)} ≤ ${grense.minstekrav}, men > ${grense.tiltaksmodell} W/m²K`
+      : `Tilfredsstiller ikke minstekrav §14-3 — U_korr ${uKorr.toFixed(3)} > ${grense.minstekrav} W/m²K`;
+
+  const result = (
+    <ResultPanel title="Resultat">
+      <ResultValue label="U_korrigert (U + ΔU_tb)" value={uKorr.toFixed(3)} unit="W/m²K" tone={statusTone} />
+      <ResultList className="mt-3">
+        <ResultRow label="R_tot" value={rTot.toFixed(3)} unit="m²K/W" />
+        <ResultRow label="U-verdi (uten ΔU_tb)" value={uValue.toFixed(3)} unit="W/m²K" />
+        <ResultRow label="ΔU_tb kuldebroer" value={deltaUTb.toFixed(3)} unit="W/m²K" />
+      </ResultList>
+
+      {/* TEK17 tre-nivå indikator */}
+      <div className="mt-4">
+        <Alert
+          tone={statusTone}
+          icon={tek17Status === "tiltaks" ? "check_circle" : tek17Status === "minstekrav" ? "warning" : "cancel"}
+          title={statusTekst}
+        >
+          {tek17Status === "minstekrav" && (
+            <p className="text-[0.75rem]">
+              Absolutt minstekrav er oppfylt. For godkjenning via tiltaksmodellen kreves ytterligere isolasjon,
+              eller bruk av omfordelingsmodellen (§14-2(2)) der kompensasjon mellom bygningsdeler er tillatt.
+            </p>
+          )}
+        </Alert>
+      </div>
+      <ul className="mt-3 flex flex-col gap-1.5 text-[0.75rem]">
+        <li className="flex items-center gap-2">
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${passesMinstekrav ? "bg-[#E59400]" : "bg-danger"}`} aria-hidden />
+          <span className="text-steel-700">§14-3 Minstekrav: ≤{grense.minstekrav} W/m²K</span>
+          <span className={`ml-auto font-bold ${passesMinstekrav ? "text-warn" : "text-danger"}`}>
+            {passesMinstekrav ? "✓" : "✗"}<span className="sr-only">{passesMinstekrav ? " oppfylt" : " ikke oppfylt"}</span>
+          </span>
+        </li>
+        <li className="flex items-center gap-2">
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${passesTiltaksmodell ? "bg-ok" : "bg-danger"}`} aria-hidden />
+          <span className="text-steel-700">§14-2 Tiltaksmodellen: ≤{grense.tiltaksmodell} W/m²K</span>
+          <span className={`ml-auto font-bold ${passesTiltaksmodell ? "text-ok" : "text-danger"}`}>
+            {passesTiltaksmodell ? "✓" : "✗"}<span className="sr-only">{passesTiltaksmodell ? " oppfylt" : " ikke oppfylt"}</span>
+          </span>
+        </li>
+      </ul>
+    </ResultPanel>
+  );
+
+  const actions = (
+    <>
+      <Button
+        variant="secondary"
+        onClick={lagreProsjekt}
+        disabled={saving}
+        icon={savedOk ? "check_circle" : user ? "save" : "login"}
+        className={savedOk ? "!border-ok !text-ok" : ""}
+      >
+        {savedOk ? "Lagret!" : saving ? "Lagrer…" : user ? "Lagre" : "Logg inn"}
+      </Button>
+      <Button variant="primary" onClick={eksporterPDF} icon="picture_as_pdf">Eksporter PDF</Button>
+    </>
+  );
+
   return (
     <EngineeringLayout
       title="U-verdi Kalkulator"
@@ -820,327 +623,242 @@ export default function UVerdiKalkulator() {
       category="Tekniske Beregninger"
       categoryHref="/kalkulatorer"
       guide={guide}
+      result={result}
+      actions={actions}
     >
       {/* ── Prosjektinfo ── */}
-      <div style={S.card}>
-        <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-          {([
-            { label: "Prosjektnavn", value: prosjektnavn, setter: setProsjektnavn, placeholder: "Navn på prosjekt…" },
-            { label: "Ansvarlig",    value: ansvarlig,    setter: setAnsvarlig,    placeholder: "Navn på ansvarlig…" },
-          ] as const).map(({ label, value, setter, placeholder }) => (
-            <div key={label} style={{ flex: 1, minWidth: "180px" }}>
-              <label style={S.label}>{label}</label>
-              <input
-                type="text"
-                value={value}
-                onChange={(e) => setter(e.target.value)}
-                placeholder={placeholder}
-                style={S.inputUnderline}
-                onFocus={(e) => (e.currentTarget.style.borderBottomColor = "#005147")}
-                onBlur={(e)  => (e.currentTarget.style.borderBottomColor = "rgba(0,81,71,0.2)")}
-              />
-            </div>
-          ))}
-          {user && draftStatus !== "idle" && (
-            <span style={{ fontSize: "0.65rem", color: draftStatus === "saved" ? "#16a34a" : "#94a3b8", display: "flex", alignItems: "center", gap: "0.25rem", paddingBottom: "0.25rem" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>
-                {draftStatus === "saved" ? "cloud_done" : "cloud_sync"}
-              </span>
-              {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
-            </span>
-          )}
-        </div>
-      </div>
+      <Panel
+        title="Prosjekt"
+        icon="folder"
+        actions={user && draftStatus !== "idle" ? (
+          <Badge tone={draftStatus === "saved" ? "ok" : "neutral"} icon={draftStatus === "saved" ? "cloud_done" : "cloud_sync"}>
+            {draftStatus === "saving" ? "Lagrer kladd…" : "Kladd lagret"}
+          </Badge>
+        ) : undefined}
+      >
+        <FieldGrid>
+          <Field label="Prosjektnavn" optional>
+            <Input type="text" value={prosjektnavn} onChange={(e) => setProsjektnavn(e.target.value)} placeholder="Navn på prosjekt…" />
+          </Field>
+          <Field label="Ansvarlig" optional>
+            <Input type="text" value={ansvarlig} onChange={(e) => setAnsvarlig(e.target.value)} placeholder="Navn på ansvarlig…" />
+          </Field>
+        </FieldGrid>
+      </Panel>
 
-      {/* ── Konstruksjonstype og Rsi/Rse ── */}
-      <div style={S.card}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
-          <p style={{ ...S.label, margin: 0 }}>Konstruksjonstype</p>
-          <select
-            value={tek17Type}
-            onChange={(e) => { setTek17Type(e.target.value as Tek17Type); setRsiManuallySet(false); }}
-            style={{ ...S.inputSelect, width: "auto", minWidth: "220px" }}
-          >
-            <option value="yttervegg">Yttervegg</option>
-            <option value="tak">Tak/loft</option>
-            <option value="gulv-fri">Gulv mot det fri</option>
-            <option value="gulv-grunn">Gulv mot grunn/kjeller</option>
-            <option value="vindu">Vindu/glassdør</option>
-          </select>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+      {/* ── Konstruksjonstype, Rsi/Rse og kuldebroer ── */}
+      <Panel title="Konstruksjon" icon="home_work">
+        <div className="flex flex-col gap-4">
+          <Field label="Konstruksjonstype">
+            <Select
+              value={tek17Type}
+              onChange={(e) => { setTek17Type(e.target.value as Tek17Type); setRsiManuallySet(false); }}
+            >
+              <option value="yttervegg">Yttervegg</option>
+              <option value="tak">Tak/loft</option>
+              <option value="gulv-fri">Gulv mot det fri</option>
+              <option value="gulv-grunn">Gulv mot grunn/kjeller</option>
+              <option value="vindu">Vindu/glassdør</option>
+            </Select>
+          </Field>
           <div>
-            <label style={S.label}>Rsi (m²K/W) — Innvendig overgangsm.</label>
-            <input type="number" step="0.01" value={rsi}
-              onChange={(e) => { setRsi(parseFloat(e.target.value) || 0); setRsiManuallySet(true); }}
-              style={S.inputBoxed} />
+            <FieldGrid>
+              <Field label="Rsi — innvendig overgangsmotstand">
+                <Input type="number" step="0.01" unit="m²K/W" value={rsi}
+                  onChange={(e) => { setRsi(parseFloat(e.target.value) || 0); setRsiManuallySet(true); }} />
+              </Field>
+              <Field label="Rse — utvendig overgangsmotstand">
+                <Input type="number" step="0.01" unit="m²K/W" value={rse}
+                  onChange={(e) => { setRse(parseFloat(e.target.value) || 0); setRsiManuallySet(true); }} />
+              </Field>
+            </FieldGrid>
+            <p className="mt-1.5 text-[0.75rem] text-steel">
+              Standardverdier per NS-EN ISO 6946 Tabell 1. Oppdateres automatisk ved bytte av konstruksjonstype.
+            </p>
           </div>
-          <div>
-            <label style={S.label}>Rse (m²K/W) — Utvendig overgangsm.</label>
-            <input type="number" step="0.01" value={rse}
-              onChange={(e) => { setRse(parseFloat(e.target.value) || 0); setRsiManuallySet(true); }}
-              style={S.inputBoxed} />
-          </div>
+          <FieldGrid>
+            <Field label="ΔU_tb kuldebroer (NS-EN ISO 14683)">
+              <Select
+                value={DELTA_PRESET_VALUES.includes(deltaUTb) ? deltaUTb.toString() : "custom"}
+                onChange={(e) => { if (e.target.value !== "custom") setDeltaUTb(parseFloat(e.target.value)); else setDeltaUTb(0); }}
+              >
+                {DELTA_PRESETS.map((p) => (
+                  <option key={p.value} value={p.value.toString()}>{p.label}</option>
+                ))}
+                <option value="custom">Egendefinert…</option>
+              </Select>
+            </Field>
+            {!DELTA_PRESET_VALUES.includes(deltaUTb) && (
+              <Field label="Egendefinert ΔU_tb">
+                <Input type="number" step="0.01" min={0} max={0.5} unit="W/m²K" value={deltaUTb}
+                  onChange={(e) => setDeltaUTb(Math.max(0, parseFloat(e.target.value) || 0))}
+                  placeholder="F.eks. 0.08" />
+              </Field>
+            )}
+          </FieldGrid>
         </div>
-        <p style={{ fontSize: "0.7rem", color: "#94a3b8", marginTop: "0.5rem" }}>
-          Standardverdier per NS-EN ISO 6946 Tabell 1. Oppdateres automatisk ved bytte av konstruksjonstype.
-        </p>
-      </div>
+      </Panel>
 
       {/* ── Konstruksjonslag ── */}
-      <div style={S.card}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.875rem" }}>
-          <p style={{ ...S.label, margin: 0 }}>Konstruksjonslag</p>
-          <button onClick={addLayer}
-            style={{ ...S.btn, backgroundColor: "#005147", color: "#fff", display: "flex", alignItems: "center", gap: "0.375rem" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>add</span>
-            Legg til lag
-          </button>
-        </div>
-
-        <div style={{ overflowX: "auto" }}>
+      <Panel
+        title="Konstruksjonslag"
+        icon="layers"
+        description="Fra innside til utside. Dra i håndtaket for å endre rekkefølge."
+        bodyClassName="p-0"
+        actions={<Button variant="navy" size="sm" icon="add" onClick={addLayer} className="!h-10">Legg til lag</Button>}
+      >
+        <div className="overflow-x-auto">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={layers.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "600px" }}>
+              <table className="bn-table min-w-[640px]">
                 <thead>
                   <tr>
-                    <th style={{ ...S.thCell, width: "5%",  textAlign: "center" }}>#</th>
-                    <th style={{ ...S.thCell, width: "30%" }}>Materiale</th>
-                    <th style={{ ...S.thCell, width: "14%", textAlign: "right" }}>Tykkelse (mm)</th>
-                    <th style={{ ...S.thCell, width: "16%", textAlign: "right" }}>λ (W/mK)</th>
-                    <th style={{ ...S.thCell, width: "14%", textAlign: "right" }}>R (m²K/W)</th>
-                    <th style={{ ...S.thCell, width: "9%",  textAlign: "right" }}>R%</th>
-                    <th style={{ ...S.thCell, width: "12%" }}></th>
+                    <th className="w-[9%]">#</th>
+                    <th className="w-[31%]">Materiale</th>
+                    <th className="w-[14%] !text-right">Tykkelse (mm)</th>
+                    <th className="w-[16%] !text-right">λ (W/mK)</th>
+                    <th className="w-[13%] !text-right">R (m²K/W)</th>
+                    <th className="w-[9%] !text-right">R%</th>
+                    <th className="w-[8%]"><span className="sr-only">Handlinger</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {layers.map((layer, i) => (
-                    <SortableLayerRow
-                      key={layer.id}
-                      layer={layer}
-                      index={i}
-                      r={layerR[i]}
-                      rTot={rTot}
-                      rowBg={i % 2 === 0 ? "#fff" : "#f8fafc"}
-                      updateLayer={updateLayer}
-                      removeLayer={removeLayer}
-                    />
-                  ))}
+                  <AnimatePresence initial={false}>
+                    {layers.map((layer, i) => (
+                      <SortableLayerRow
+                        key={layer.id}
+                        layer={layer}
+                        index={i}
+                        r={layerR[i]}
+                        rTot={rTot}
+                        updateLayer={updateLayer}
+                        removeLayer={removeLayer}
+                      />
+                    ))}
+                  </AnimatePresence>
                 </tbody>
               </table>
             </SortableContext>
           </DndContext>
         </div>
-      </div>
+        {layers.length === 0 && (
+          <p className="px-5 py-4 text-[0.8125rem] text-steel">Ingen lag. Trykk «Legg til lag» for å starte.</p>
+        )}
+      </Panel>
 
       {/* ── Valideringsvarsling ── */}
       {ugyldigeLag.length > 0 && (
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.625rem", padding: "0.75rem 1rem",
-          backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: "0.625rem", marginBottom: "0.75rem" }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#ef4444", flexShrink: 0, marginTop: "0.05rem" }}>warning</span>
-          <div style={{ fontSize: "0.8125rem", color: "#b91c1c", lineHeight: 1.55 }}>
-            <strong>Ugyldig input:</strong>{" "}
-            {ugyldigeLag.map((l) => l.material).join(", ")} har tykkelse eller λ ≤ 0. Disse lagene bidrar ikke til R_tot.
-          </div>
-        </div>
+        <Alert tone="danger" title="Ugyldig input">
+          {ugyldigeLag.map((l) => l.material).join(", ")} har tykkelse eller λ ≤ 0. Disse lagene bidrar ikke til R_tot.
+        </Alert>
       )}
 
       {/* ── Isolasjonstips ── */}
       {isolationHint && (
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.625rem", padding: "0.75rem 1rem",
-          backgroundColor: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "0.625rem", marginBottom: "0.75rem" }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#2563eb", flexShrink: 0, marginTop: "0.05rem" }}>info</span>
-          <div style={{ fontSize: "0.8125rem", color: "#1d4ed8", lineHeight: 1.55 }}>
-            Legg til ca. <strong>{isolationHint.mm} mm</strong> ekstra {isolationHint.material.toLowerCase()} for å nå
-            tiltaksmodellen (§14-2, ≤{grense.tiltaksmodell} W/m²K).
-          </div>
-        </div>
+        <Alert tone="info">
+          Legg til ca. <strong>{isolationHint.mm} mm</strong> ekstra {isolationHint.material.toLowerCase()} for å nå
+          tiltaksmodellen (§14-2, ≤{grense.tiltaksmodell} W/m²K).
+        </Alert>
       )}
 
-      {/* ── Resultater ── */}
-      <div style={{ ...S.card, borderLeft: `4px solid ${ss.border}` }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.875rem", flexWrap: "wrap", gap: "0.5rem" }}>
-          <span style={{ ...S.label, margin: 0 }}>Resultater</span>
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-            <button onClick={lagreProsjekt} disabled={saving}
-              style={{ ...S.btn,
-                backgroundColor: savedOk ? "#16a34a" : user ? "#005147" : "transparent",
-                color: user || savedOk ? "#fff" : "#005147",
-                border: user || savedOk ? "none" : "1.5px solid #005147",
-                opacity: saving ? 0.7 : 1, display: "flex", alignItems: "center", gap: "0.375rem" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>
-                {savedOk ? "check_circle" : user ? "save" : "login"}
-              </span>
-              {savedOk ? "Lagret!" : saving ? "Lagrer…" : user ? "Lagre" : "Logg inn"}
-            </button>
-            <button onClick={eksporterPDF}
-              style={{ ...S.btn, backgroundColor: "#723521", color: "#fff", display: "flex", alignItems: "center", gap: "0.375rem" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>
-              PDF
-            </button>
-          </div>
-        </div>
-
-        {/* Nøkkeltall */}
-        <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", alignItems: "flex-start", marginBottom: "1rem" }}>
-          <div style={{ flex: 1, minWidth: "100px" }}>
-            <p style={S.label}>R_tot</p>
-            <p style={{ fontSize: "1.125rem", fontWeight: 800, color: "#005147", margin: 0, fontVariantNumeric: "tabular-nums" }}>
-              {rTot.toFixed(3)} <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "#64748b" }}>m²K/W</span>
-            </p>
-          </div>
-          <div style={{ flex: 1, minWidth: "130px" }}>
-            <p style={S.label}>U-verdi (uten ΔU_tb)</p>
-            <p style={{ fontSize: "1.375rem", fontWeight: 800, color: "#005147", margin: 0, fontVariantNumeric: "tabular-nums" }}>
-              {uValue.toFixed(3)} <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "#64748b" }}>W/m²K</span>
-            </p>
-          </div>
-          <div style={{ flex: 1, minWidth: "210px" }}>
-            <p style={S.label}>ΔU_tb kuldebroer (NS-EN ISO 14683)</p>
-            <select
-              value={DELTA_PRESET_VALUES.includes(deltaUTb) ? deltaUTb.toString() : "custom"}
-              onChange={(e) => { if (e.target.value !== "custom") setDeltaUTb(parseFloat(e.target.value)); else setDeltaUTb(0); }}
-              style={S.inputBoxed}>
-              {DELTA_PRESETS.map((p) => (
-                <option key={p.value} value={p.value.toString()}>{p.label}</option>
-              ))}
-              <option value="custom">Egendefinert…</option>
-            </select>
-            {!DELTA_PRESET_VALUES.includes(deltaUTb) && (
-              <input type="number" step="0.01" min={0} max={0.5} value={deltaUTb}
-                onChange={(e) => setDeltaUTb(Math.max(0, parseFloat(e.target.value) || 0))}
-                style={{ ...S.inputBoxed, marginTop: "0.375rem" }} placeholder="F.eks. 0.08" />
-            )}
-          </div>
-          <div style={{ flex: 1, minWidth: "130px" }}>
-            <p style={S.label}>U_korrigert</p>
-            <p style={{ fontSize: "1.75rem", fontWeight: 800, color: ss.text, margin: 0, fontVariantNumeric: "tabular-nums" }}>
-              {uKorr.toFixed(3)} <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "#64748b" }}>W/m²K</span>
-            </p>
-          </div>
-        </div>
-
-        {/* TEK17 tre-nivå indikator */}
-        <div style={{ padding: "0.75rem 1rem", borderRadius: "0.625rem", backgroundColor: ss.bg, border: `1px solid ${ss.border}` }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.625rem" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: ss.text }}>{ss.icon}</span>
-            <span style={{ fontSize: "0.875rem", fontWeight: 700, color: ss.text }}>
-              {tek17Status === "tiltaks"
-                ? `Tilfredsstiller tiltaksmodellen §14-2 — U_korr ${uKorr.toFixed(3)} ≤ ${grense.tiltaksmodell} W/m²K`
-                : tek17Status === "minstekrav"
-                ? `Oppfyller kun minstekrav §14-3 — U_korr ${uKorr.toFixed(3)} ≤ ${grense.minstekrav}, men > ${grense.tiltaksmodell} W/m²K`
-                : `Tilfredsstiller ikke minstekrav §14-3 — U_korr ${uKorr.toFixed(3)} > ${grense.minstekrav} W/m²K`
-              }
-            </span>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", fontSize: "0.75rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-              <span style={{ width: 10, height: 10, borderRadius: "50%", backgroundColor: passesMinstekrav ? "#ca8a04" : "#dc2626", flexShrink: 0 }} />
-              <span style={{ color: "#64748b" }}>§14-3 Minstekrav: ≤{grense.minstekrav} W/m²K</span>
-              <span style={{ fontWeight: 700, color: passesMinstekrav ? "#ca8a04" : "#dc2626" }}>{passesMinstekrav ? "✓" : "✗"}</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
-              <span style={{ width: 10, height: 10, borderRadius: "50%", backgroundColor: passesTiltaksmodell ? "#16a34a" : "#dc2626", flexShrink: 0 }} />
-              <span style={{ color: "#64748b" }}>§14-2 Tiltaksmodellen: ≤{grense.tiltaksmodell} W/m²K</span>
-              <span style={{ fontWeight: 700, color: passesTiltaksmodell ? "#16a34a" : "#dc2626" }}>{passesTiltaksmodell ? "✓" : "✗"}</span>
-            </div>
-          </div>
-          {tek17Status === "minstekrav" && (
-            <p style={{ fontSize: "0.7rem", color: "#92400e", marginTop: "0.5rem", lineHeight: 1.5 }}>
-              Absolutt minstekrav er oppfylt. For godkjenning via tiltaksmodellen kreves ytterligere isolasjon,
-              eller bruk av omfordelingsmodellen (§14-2(2)) der kompensasjon mellom bygningsdeler er tillatt.
-            </p>
-          )}
-        </div>
-      </div>
-
       {/* ── SVG tverrsnitt ── */}
-      <div style={S.card}>
-        <p style={{ ...S.label, marginBottom: "0.875rem" }}>Tverrsnitt (innside → utside, proporsjonal)</p>
+      <Panel title="Tverrsnitt" icon="view_week" description="Innside → utside, proporsjonal skala.">
         {layers.length === 0 || (solidThickness === 0 && airCount === 0) ? (
-          <p style={{ color: "#94a3b8", fontSize: "0.8125rem" }}>Legg til lag for å se tverrsnitt.</p>
+          <p className="text-[0.8125rem] text-steel">Legg til lag for å se tverrsnitt.</p>
         ) : (
-          <div ref={svgContainerRef} style={{ overflowX: "auto", backgroundColor: "#fff" }}>
-            <svg width="100%" viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+          <div ref={svgContainerRef} className="overflow-x-auto bg-paper">
+            <svg width="100%" viewBox={`0 0 ${SVG_W} ${SVG_H}`} role="img"
+              aria-label="Tverrsnitt av konstruksjonen fra innside til utside"
               style={{ display: "block", minWidth: "320px", maxWidth: "560px" }}>
               <defs>
                 <pattern id="airHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="8" stroke="#5bb3ad" strokeWidth="2" opacity="0.45" />
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#3563F6" strokeWidth="2" opacity="0.45" />
                 </pattern>
               </defs>
-              <text x={4} y={SVG_BAR_Y - 6} fontSize="8" fill="#64748b" fontFamily="Manrope, sans-serif" fontWeight="700">INNSIDE</text>
-              <text x={SVG_W - 4} y={SVG_BAR_Y - 6} fontSize="8" fill="#64748b" fontFamily="Manrope, sans-serif" fontWeight="700" textAnchor="end">UTSIDE</text>
+              <text x={4} y={SVG_BAR_Y - 6} fontSize="8" fill="#64748B" fontWeight="700">INNSIDE</text>
+              <text x={SVG_W - 4} y={SVG_BAR_Y - 6} fontSize="8" fill="#64748B" fontWeight="700" textAnchor="end">UTSIDE</text>
               {svgLayers.map((l, i) => (
                 <g key={l.id}>
                   <rect x={l.x} y={SVG_BAR_Y} width={Math.max(l.w, 1)} height={SVG_BAR_H}
-                    fill={l.color} stroke="#e2e8f0" strokeWidth={0.75} />
+                    fill={l.color} stroke="#DFE6F0" strokeWidth={0.75} />
                   {l.w > 28 && (
                     <text x={l.x + l.w / 2} y={SVG_BAR_Y + SVG_BAR_H / 2 - 5}
                       textAnchor="middle" dominantBaseline="middle" fontSize="7.5"
-                      fill={l.isAir ? "#005147" : "#1e293b"} fontFamily="Manrope, sans-serif" fontWeight="700">
+                      fill="#071B33" fontWeight="700">
                       {l.isAir ? "Luft" : (l.material.length > 12 ? l.material.slice(0, 11) + "…" : l.material)}
                     </text>
                   )}
                   {l.w > 22 && (
                     <text x={l.x + l.w / 2} y={SVG_BAR_Y + SVG_BAR_H / 2 + 9}
                       textAnchor="middle" fontSize="7"
-                      fill={l.isAir ? "#005147" : "#64748b"} fontFamily="Manrope, sans-serif" fontWeight={l.isAir ? "700" : "400"}>
+                      fill={l.isAir ? "#071B33" : "#475569"} fontWeight={l.isAir ? "700" : "400"}>
                       {l.isAir ? `R=${layerR[i].toFixed(2)}` : `${l.thickness}mm`}
                     </text>
                   )}
                   <text x={l.x + l.w / 2} y={SVG_BAR_Y + SVG_BAR_H + 14}
-                    textAnchor="middle" fontSize="7" fill="#94a3b8" fontFamily="Manrope, sans-serif">{i + 1}</text>
+                    textAnchor="middle" fontSize="7" fill="#64748B">{i + 1}</text>
                   {i > 0 && (
                     <line x1={l.x} y1={SVG_BAR_Y - 4} x2={l.x} y2={SVG_BAR_Y + SVG_BAR_H + 4}
-                      stroke="#b0bec5" strokeWidth={0.75} />
+                      stroke="#C9D3E1" strokeWidth={0.75} />
                   )}
                 </g>
               ))}
               <rect x={0} y={SVG_BAR_Y} width={SVG_W} height={SVG_BAR_H}
-                fill="none" stroke="#64748b" strokeWidth={1.5} />
+                fill="none" stroke="#071B33" strokeWidth={1.5} />
             </svg>
-            <p style={{ fontSize: "0.7rem", color: "#94a3b8", marginTop: "0.375rem" }}>
+            <p className="text-[0.75rem] text-steel mt-1.5">
               Tallene under svarer til lagnummer i tabellen over.
             </p>
           </div>
         )}
-      </div>
+      </Panel>
 
       {/* ── Vis beregning ── */}
-      <div style={S.card}>
-        <button onClick={() => setShowCalc((v) => !v)}
-          style={{ width: "100%", background: "none", border: "none", cursor: "pointer",
-            display: "flex", justifyContent: "space-between", alignItems: "center", padding: 0, fontFamily: "Manrope, sans-serif" }}>
-          <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "#005147" }}>Vis beregning</span>
-          <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "#005147" }}>
-            {showCalc ? "expand_less" : "expand_more"}
-          </span>
+      <Panel bodyClassName="p-0">
+        <button
+          type="button"
+          onClick={() => setShowCalc((v) => !v)}
+          aria-expanded={showCalc}
+          aria-controls="u-verdi-beregning"
+          className="w-full flex items-center justify-between gap-2 px-4 sm:px-5 min-h-12 text-left font-semibold text-navy hover:bg-mist rounded-xl"
+        >
+          <span className="flex items-center gap-2"><Icon name="functions" size={18} className="text-steel" />Vis beregning</span>
+          <Icon name={showCalc ? "expand_less" : "expand_more"} size={20} className="text-steel" />
         </button>
-        {showCalc && (
-          <div style={{ marginTop: "1rem" }}>
-            <p style={{ ...S.label, marginBottom: "0.5rem" }}>Steg 1 — R for hvert lag</p>
-            {layers.map((l, i) => (
-              <div key={l.id} style={{ marginBottom: "0.5rem" }}>
-                {l.material === "Luft" ? (
-                  <BlockMath math={`R_{${i + 1}} = ${layerR[i].toFixed(2)}\\,\\text{m}^2\\text{K/W}\\;\\text{(fast, ISO 6946 Tabell 2)}`} />
-                ) : (
-                  <BlockMath math={`R_{${i + 1}} = \\frac{${(l.thickness / 1000).toFixed(3)}\\,\\text{m}}{${l.lambda}\\,\\text{W/mK}} = ${layerR[i].toFixed(4)}\\,\\text{m}^2\\text{K/W}`} />
-                )}
-              </div>
-            ))}
-            <p style={{ ...S.label, marginTop: "1rem", marginBottom: "0.5rem" }}>Steg 2 — R_tot</p>
-            <BlockMath math={`R_{tot} = ${rsi} + ${layers.map((_, i) => layerR[i].toFixed(4)).join(" + ")} + ${rse} = ${rTot.toFixed(4)}\\,\\text{m}^2\\text{K/W}`} />
-            <p style={{ ...S.label, marginTop: "1rem", marginBottom: "0.5rem" }}>Steg 3 — U-verdi</p>
-            <BlockMath math={`U = \\frac{1}{${rTot.toFixed(4)}} = ${uValue.toFixed(3)}\\,\\text{W/m}^2\\text{K}`} />
-            <p style={{ ...S.label, marginTop: "1rem", marginBottom: "0.5rem" }}>Steg 4 — Kuldebrokorreksjon (NS-EN ISO 14683)</p>
-            <BlockMath math={`U_{korr} = ${uValue.toFixed(3)} + ${deltaUTb.toFixed(3)} = ${uKorr.toFixed(3)}\\,\\text{W/m}^2\\text{K}`} />
-            <p style={{ fontSize: "0.8125rem", color: "#64748b", marginTop: "0.375rem" }}>
-              §14-3 minstekrav ≤{grense.minstekrav} | §14-2 tiltaksmodell ≤{grense.tiltaksmodell} W/m²K
-              → {tek17Status === "tiltaks" ? "✓ Tiltaksmodellen oppfylt" : tek17Status === "minstekrav" ? "△ Kun minstekrav oppfylt" : "✗ Ikke godkjent"}
-            </p>
-          </div>
-        )}
-      </div>
+        <AnimatePresence initial={false}>
+          {showCalc && (
+            <motion.div
+              id="u-verdi-beregning"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="px-4 sm:px-5 pb-5 border-t border-line overflow-x-auto text-navy"
+            >
+              <p className={STEG_LABEL}>Steg 1 — R for hvert lag</p>
+              {layers.map((l, i) => (
+                <div key={l.id} className="mb-2">
+                  {l.material === "Luft" ? (
+                    <BlockMath math={`R_{${i + 1}} = ${layerR[i].toFixed(2)}\\,\\text{m}^2\\text{K/W}\\;\\text{(fast, ISO 6946 Tabell 2)}`} />
+                  ) : (
+                    <BlockMath math={`R_{${i + 1}} = \\frac{${(l.thickness / 1000).toFixed(3)}\\,\\text{m}}{${l.lambda}\\,\\text{W/mK}} = ${layerR[i].toFixed(4)}\\,\\text{m}^2\\text{K/W}`} />
+                  )}
+                </div>
+              ))}
+              <p className={STEG_LABEL}>Steg 2 — R_tot</p>
+              <BlockMath math={`R_{tot} = ${rsi} + ${layers.map((_, i) => layerR[i].toFixed(4)).join(" + ")} + ${rse} = ${rTot.toFixed(4)}\\,\\text{m}^2\\text{K/W}`} />
+              <p className={STEG_LABEL}>Steg 3 — U-verdi</p>
+              <BlockMath math={`U = \\frac{1}{${rTot.toFixed(4)}} = ${uValue.toFixed(3)}\\,\\text{W/m}^2\\text{K}`} />
+              <p className={STEG_LABEL}>Steg 4 — Kuldebrokorreksjon (NS-EN ISO 14683)</p>
+              <BlockMath math={`U_{korr} = ${uValue.toFixed(3)} + ${deltaUTb.toFixed(3)} = ${uKorr.toFixed(3)}\\,\\text{W/m}^2\\text{K}`} />
+              <p className="text-[0.8125rem] text-steel mt-1.5">
+                §14-3 minstekrav ≤{grense.minstekrav} | §14-2 tiltaksmodell ≤{grense.tiltaksmodell} W/m²K
+                → {tek17Status === "tiltaks" ? "✓ Tiltaksmodellen oppfylt" : tek17Status === "minstekrav" ? "△ Kun minstekrav oppfylt" : "✗ Ikke godkjent"}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Panel>
     </EngineeringLayout>
   );
 }

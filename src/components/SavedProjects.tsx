@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Panel } from "@/components/ui/Card";
 import { Badge, EmptyState } from "@/components/ui/Feedback";
 import Icon from "@/components/ui/Icon";
+import { TEK17_GRENSER, type Tek17Status } from "@/lib/beregninger/uverdi";
 
 interface UVerdiCalc {
   id: string;
@@ -21,16 +22,18 @@ interface UVerdiCalc {
   konstruksjonstype: string;
   uVerdi: number;
   uKorrigert: number;
-  meetsTek17: boolean;
+  tek17Status?: Tek17Status;
+  /** Eldre felt — ble aldri lagret av U-verdi, beholdt som reserve */
+  meetsTek17?: boolean;
   lag: { material: string; tykkelse: number }[];
   timestamp: Timestamp | null;
 }
 
-const KONSTRUKSJONSTYPE_LABEL: Record<string, string> = {
-  yttervegg: "Yttervegg",
-  tak: "Tak",
-  "gulv-fri": "Gulv mot det fri",
-  gulv: "Gulv på grunn",
+// Samme status og tekster som U-verdi-kalkulatoren viser
+const STATUS: Record<Tek17Status, { tekst: string; farge: string; ikon: string }> = {
+  tiltaks:    { tekst: "Oppfyller tiltaksmodellen", farge: "text-ok",     ikon: "check_circle" },
+  minstekrav: { tekst: "Oppfyller kun minstekrav",  farge: "text-warn",   ikon: "error" },
+  ingen:      { tekst: "Oppfyller ikke TEK17",      farge: "text-danger", ikon: "cancel" },
 };
 
 export default function SavedProjects() {
@@ -92,7 +95,8 @@ export default function SavedProjects() {
                   day: "2-digit", month: "short", year: "numeric",
                 })
               : "—";
-            const konstruksjonsLabel = KONSTRUKSJONSTYPE_LABEL[c.konstruksjonstype] ?? c.konstruksjonstype;
+            const konstruksjonsLabel = TEK17_GRENSER[c.konstruksjonstype as keyof typeof TEK17_GRENSER]?.label ?? c.konstruksjonstype;
+            const status = STATUS[c.tek17Status ?? (c.meetsTek17 ? "minstekrav" : "ingen")] ?? STATUS.ingen;
             return (
               <li key={c.id}>
                 <Link href="/u-verdi" className="block h-full rounded-lg border border-line bg-paper p-4 hover:border-navy/40 hover:shadow-card-hover transition-[border-color,box-shadow]">
@@ -101,12 +105,12 @@ export default function SavedProjects() {
                     <span className="text-[0.75rem] text-steel">{dato}</span>
                   </div>
                   <p className="mt-2 text-[0.875rem] font-semibold text-navy">{konstruksjonsLabel}</p>
-                  <p className={`mt-1 num text-[1.375rem] font-semibold ${c.meetsTek17 ? "text-ok" : "text-danger"}`}>
+                  <p className={`mt-1 num text-[1.375rem] font-semibold ${status.farge}`}>
                     {c.uKorrigert?.toFixed(3)} <span className="text-[0.75rem] font-normal text-steel">W/m²K</span>
                   </p>
-                  <p className={`mt-1 flex items-center gap-1 text-[0.75rem] font-semibold ${c.meetsTek17 ? "text-ok" : "text-danger"}`}>
-                    <Icon name={c.meetsTek17 ? "check_circle" : "cancel"} size={14} />
-                    {c.meetsTek17 ? "Oppfyller TEK17" : "Oppfyller ikke TEK17"}
+                  <p className={`mt-1 flex items-center gap-1 text-[0.75rem] font-semibold ${status.farge}`}>
+                    <Icon name={status.ikon} size={14} />
+                    {status.tekst}
                   </p>
                   <p className="mt-2 text-[0.75rem] text-steel truncate">
                     {c.lag?.length ?? 0} lag · {c.lag?.slice(0, 3).map((l) => l.material).join(", ")}
