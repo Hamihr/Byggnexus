@@ -90,11 +90,19 @@
 - [x] 3. Forside (3D-modell, animasjon, tekst)
 - [x] 4. U-verdi som referanse (resultat, 3D/2D-snitt, kompakt skjema, TEK17-språk, felles PDF-mal)
 - [x] 4b. easyui.site-komponenter tilpasset: megameny (morphing-mekanikk), innloggingskort (kun Google), skrivemaskin (CSS)
-- [ ] ⏸ Godkjenning fra bruker
-- [ ] 5. Resten av kalkulatorene
-- [ ] 6. Oversikt, dashbord, PDF for alle + 4 nye eksporter
-- [ ] 7. QA
+- [x] ⏸ Godkjenning fra bruker
+- [x] 5. Resten av kalkulatorene
+- [x] 6. Oversikt, dashbord, PDF for alle (TG var eneste uten eksport — har nå to)
+- [x] 7. QA
 
 ## Funn i beregningslogikk (ikke endret — krever faglig avklaring)
 - Varmetap (`src/lib/beregninger/varmetap.ts`): `q_limit = bra <= 250 ? 95 : 95 + 1400/bra`. TEK17 § 14-2 energiramme for småhus er etter vår forståelse 100 + 1600/m² oppvarmet BRA. Vises nå som «grenseverdi i verktøyet», ikke som TEK17-oppfyllelse.
 - Varmetap: `TEK17_U.vindu = 0.80` (tiltaksmodellen); minstekravet i § 14-3 er 1,2 W/m²K.
+
+## Review (fase 3)
+- 18 ruter × desktop/mobil: 0 konsollfeil, én H1 per side, ingen vannrett rulling, 0 døde lenker.
+- 3D-reserve verifisert: redusert bevegelse, uten WebGL og mobil → stillbilde (forside) / 2D-snitt (U-verdi).
+- PDF testet: U-verdi, Varmetap, LCC, Overvann, PERT standard/avansert, Koordinat (areal), TG (2), ROS, SJA, SHA, Bow tie, WBS.
+- Beregningslogikk uendret (eneste endring i src/lib/beregninger: faste id-er for Bow tie-standardnoder). 148/148 tester.
+- Fikset underveis: hydreringsfeil i Bow tie, skjulte piler i sløyfediagram, ikoner som brøt linjer, λ/Δ/≤ i PDF, PDF-størrelser.
+- Åpne punkter: SJA «Ansvarlig» er forhåndsutfylt med «Hamim Ihrari»; Varmetap-grenser (se funn over); Om-siden kaller fortsatt verktøyet «pedagogisk».

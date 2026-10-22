@@ -4,7 +4,7 @@ import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { finnKalkulator, KALKULATORER, type Kalkulator } from "@/lib/kalkulatorer";
+import { finnKalkulator, kategoriNavn, KALKULATORER, type Kalkulator } from "@/lib/kalkulatorer";
 import { useSistBrukt } from "@/lib/sistBrukt";
 import RecentTools from "@/components/RecentTools";
 import SavedProjects from "@/components/SavedProjects";
@@ -62,25 +62,8 @@ export default function HomeDashboard() {
       </div>
 
       <div className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
-        <section aria-labelledby="hurtig">
-          <h2 id="hurtig" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">Hurtigtilgang</h2>
-          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {HURTIGAKSESS.map((k) => (
-              <li key={k.href}>
-                <Link href={k.href} className="group flex flex-col items-center text-center gap-2 h-full rounded-xl border border-line bg-paper px-3 py-4 shadow-card hover:border-navy/40 hover:-translate-y-0.5 hover:shadow-card-hover transition-[border-color,box-shadow,transform]">
-                  <span className="grid place-items-center w-10 h-10 rounded-lg bg-navy-100 text-navy group-hover:bg-navy group-hover:text-white transition-colors">
-                    <KalkulatorIkon href={k.href} size={20} />
-                  </span>
-                  <span className="text-[0.8125rem] font-semibold text-navy leading-snug">{k.navn}</span>
-                  {k.standard && <span className="num text-[0.6875rem] text-steel">{k.standard}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-
         <div className="grid gap-6 lg:grid-cols-2 items-start">
-          <Panel title="Sist brukt på denne enheten" icon="schedule" bodyClassName="p-2">
+          <Panel title="Fortsett der du slapp" description="Sist åpnet på denne enheten" icon="history" bodyClassName="p-2">
             {sistBrukt.length === 0 ? (
               <EmptyState icon="schedule" title="Ingen kalkulatorer åpnet ennå">
                 Kalkulatorene du åpner, vises her slik at du raskt kommer tilbake.
@@ -90,8 +73,14 @@ export default function HomeDashboard() {
                 {sistBrukt.map((k) => (
                   <li key={k.href}>
                     <Link href={k.href} className="group flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-mist">
-                      <KalkulatorIkon href={k.href} size={18} className="text-navy" />
-                      <span className="flex-1 min-w-0 text-[0.875rem] font-medium text-navy truncate">{k.navn}</span>
+                      <span className="grid place-items-center w-9 h-9 rounded-md bg-navy-100 text-navy shrink-0 group-hover:bg-navy group-hover:text-white transition-colors">
+                        <KalkulatorIkon href={k.href} size={18} />
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[0.875rem] font-semibold text-navy truncate">{k.navn}</span>
+                        <span className="block text-[0.75rem] text-steel truncate">{kategoriNavn(k.kategori)}{k.standard ? ` · ${k.standard}` : ""}</span>
+                      </span>
+                      <span className="text-[0.8125rem] font-semibold text-navy opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">Åpne</span>
                       <Icon name="arrow_forward" size={16} className="text-line-strong group-hover:text-navy transition-colors" />
                     </Link>
                   </li>
@@ -107,13 +96,30 @@ export default function HomeDashboard() {
               fordeler={[
                 "Lagre U-verdiberegninger og åpne dem igjen senere",
                 "Kladder lagres automatisk i skyen mens du jobber",
-                "«Fortsett der du slapp» på tvers av enheter",
+                "Sist brukte verktøy synkronisert på tvers av enheter",
               ]}
             />
           ) : (
             <RecentTools />
           )}
         </div>
+
+        <section aria-labelledby="hurtig">
+          <h2 id="hurtig" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">Hurtigtilgang</h2>
+          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {HURTIGAKSESS.map((k) => (
+              <li key={k.href}>
+                <Link href={k.href} className="group flex flex-col items-center text-center gap-2 h-full rounded-lg border border-line bg-paper px-3 py-4 hover:border-navy/40 hover:shadow-card-hover transition-[border-color,box-shadow]">
+                  <span className="grid place-items-center w-10 h-10 rounded-lg bg-navy-100 text-navy group-hover:bg-navy group-hover:text-white transition-colors">
+                    <KalkulatorIkon href={k.href} size={20} />
+                  </span>
+                  <span className="text-[0.8125rem] font-semibold text-navy leading-snug">{k.navn}</span>
+                  {k.standard && <span className="num text-[0.6875rem] text-steel">{k.standard}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <SavedProjects />
 

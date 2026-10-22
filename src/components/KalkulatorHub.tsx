@@ -61,14 +61,22 @@ export default function KalkulatorHub() {
             value={filter}
             onChange={setFilter}
             size="sm"
-            options={[{ value: "alle", label: "Alle" }, ...KATEGORIER.map((k) => ({ value: k.id, label: k.navn }))]}
+            options={[
+              { value: "alle", label: <>Alle <span className="num text-steel">{KALKULATORER.length}</span></> },
+              ...KATEGORIER.map((k) => ({
+                value: k.id,
+                label: <>{k.navn} <span className="num text-steel">{KALKULATORER.filter((x) => x.kategori === k.id).length}</span></>,
+              })),
+            ]}
           />
         </div>
 
-        <p className="sr-only" aria-live="polite">{treff.length} kalkulatorer vises</p>
+        <p className={søk.trim() || filter !== "alle" ? "mb-4 text-[0.8125rem] text-steel-700" : "sr-only"} aria-live="polite">
+          {treff.length} {treff.length === 1 ? "kalkulator" : "kalkulatorer"} vises
+        </p>
 
         {treff.length === 0 ? (
-          <div className="bg-paper border border-line rounded-xl">
+          <div className="bg-paper border border-line rounded-lg">
             <EmptyState
               title={`Ingen kalkulatorer passer «${søk}»`}
               action={<Button variant="secondary" icon="close" onClick={() => { setSøk(""); setFilter("alle"); }}>Nullstill søk og filter</Button>}
@@ -104,7 +112,7 @@ export default function KalkulatorHub() {
         )}
 
         <Alert tone="info" className="mt-10">
-          Beregningene bygger på norske standarder og er ment som støtteverktøy. Kritiske beregninger skal kontrolleres av ansvarlig prosjekterende.
+          Verktøyene har referanse til norske standarder og er ment som støtteverktøy. Beregninger i reelle prosjekter skal kontrolleres av ansvarlig prosjekterende.
         </Alert>
       </div>
     </div>

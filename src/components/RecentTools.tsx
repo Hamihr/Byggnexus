@@ -35,7 +35,7 @@ export default function RecentTools() {
   if (!userId || tools.length === 0) return null;
 
   return (
-    <Panel title="Fortsett der du slapp" description="Synkronisert med kontoen din" icon="history" bodyClassName="p-2">
+    <Panel title="Sist brukt på tvers av enheter" description="Synkronisert med kontoen din" icon="cloud" bodyClassName="p-2">
       <ul>
         {tools.map((tool) => (
           <li key={tool.href}>
