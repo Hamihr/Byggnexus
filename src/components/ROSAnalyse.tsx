@@ -398,16 +398,6 @@ export default function ROSAnalyse() {
               {pdfLaster ? "Genererer…" : "Eksporter PDF"}
             </MotionButton>
 
-            <a href="/laer-ros" style={{
-              display: "inline-flex", alignItems: "center", gap: "0.375rem",
-              padding: "0.625rem 1rem", color: "rgba(255,255,255,0.75)",
-              borderRadius: "0.75rem", border: "1.5px solid rgba(255,255,255,0.2)",
-              fontSize: "0.8125rem", fontWeight: 500, textDecoration: "none",
-            }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>auto_stories</span>
-              Teori
-            </a>
-
             <MotionButton onClick={nullstill} style={{
               display: "inline-flex", alignItems: "center", gap: "0.375rem",
               padding: "0.625rem 1rem", color: "rgba(255,255,255,0.65)",

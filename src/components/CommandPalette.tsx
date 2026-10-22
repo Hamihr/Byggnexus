@@ -3,16 +3,11 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ALLE_VERKTØY } from "./Sidebar";
-import type { Article } from "@/lib/content";
 
 const TEAL = "#005147";
 
-interface Props {
-  articles: Article[];
-}
-
 interface Treff {
-  type: "verktøy" | "artikkel";
+  type: "verktøy";
   href: string;
   label: string;
   sub: string;
@@ -25,7 +20,7 @@ function leseSistBruktHrefs(): string[] {
   catch { return []; }
 }
 
-export default function CommandPalette({ articles }: Props) {
+export default function CommandPalette() {
   const router = useRouter();
   const [åpen, setÅpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -69,17 +64,10 @@ export default function CommandPalette({ articles }: Props) {
       ];
     }
 
-    const verktøyTreff: Treff[] = ALLE_VERKTØY
+    return ALLE_VERKTØY
       .filter(v => v.label.toLowerCase().includes(q) || v.href.includes(q))
       .map(v => ({ type: "verktøy", href: v.href, label: v.label, sub: "Verktøy", ikon: v.ikon }));
-
-    const artikkelTreff: Treff[] = articles
-      .filter(a => a.title.toLowerCase().includes(q) || a.categoryLabel.toLowerCase().includes(q))
-      .slice(0, 4)
-      .map(a => ({ type: "artikkel", href: `/kategori/${a.category}/${a.slug}`, label: a.title, sub: a.categoryLabel, ikon: "article" }));
-
-    return [...verktøyTreff, ...artikkelTreff];
-  }, [query, articles]);
+  }, [query]);
 
   const velg = useCallback((t: Treff) => {
     router.push(t.href);
@@ -135,7 +123,7 @@ export default function CommandPalette({ articles }: Props) {
             value={query}
             onChange={e => { setQuery(e.target.value); setValgt(0); }}
             onKeyDown={handleKeyDown}
-            placeholder="Søk blant verktøy og artikler…"
+            placeholder="Søk blant kalkulatorer…"
             style={{
               flex: 1, border: "none", outline: "none", fontSize: "1rem",
               fontFamily: "Manrope, sans-serif", color: "#1e293b", background: "transparent",

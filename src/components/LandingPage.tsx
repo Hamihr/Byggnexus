@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { STAGGER, ITEM } from "@/lib/animations";
+import { ITEM } from "@/lib/animations";
 import LoginButton from "@/components/LoginButton";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -52,9 +52,7 @@ const TOOL_CATEGORIES = [
       { icon: "analytics",     title: "ROS-Analyse",                desc: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 med fargekodede risikotall og PDF.", href: "/ros" },
       { icon: "verified_user", title: "SJA-Generator",             desc: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport.", href: "/sja" },
       { icon: "device_hub",    title: "WBS-Kalkulator",            desc: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport.", href: "/wbs" },
-      { icon: "area_chart",    title: "S-kurve: Kumulativ kostnad", desc: "EVM Dashboard — S-kurve med SPI og CPI for fremdrifts- og kostnadsindeks i sanntid.", href: "/evm" },
       { icon: "bar_chart",     title: "Trippelanslag",             desc: "Forventet varighet te = (a + 4m + b) / 6 — PERT-metoden for usikkerhetsstyring.", href: "/pert-standard" },
-      { icon: "calculate",     title: "Kalkyle & Risiko",          desc: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453.", href: "/kalkyle-risiko" },
     ] as ToolEntry[],
   },
   {
@@ -77,57 +75,14 @@ const TOOL_CATEGORIES = [
   },
 ];
 
-// ── Læringsmoduler ────────────────────────────────────────────────────────────
-
-const LEARNING_MODULES = [
-  {
-    id: "enok",
-    label: "ENØK & Bygningsfysikk",
-    icon: "energy_savings_leaf",
-    color: "#dcfce7",
-    iconColor: "#15803d",
-    articles: 9,
-    topics: ["U-verdier og klimaskall", "NS3031 og TEK17", "Graddagstall og energiberegning", "Kuldebroer og LCC"],
-    href: "/kategori/enok",
-  },
-  {
-    id: "loh",
-    label: "Lokal Overvannshåndtering",
-    icon: "water",
-    color: "#e0f2fe",
-    iconColor: "#0369a1",
-    articles: 7,
-    topics: ["Den rasjonelle formel", "Tre-trinns strategi", "Fordrøyning og magasinering", "IVF-kurver og NEVINA"],
-    href: "/kategori/loh",
-  },
-  {
-    id: "hms-kost",
-    label: "HMS, Risiko & Kostnadsstyring",
-    icon: "shield",
-    color: "#ccfbf1",
-    iconColor: "#005147",
-    articles: 5,
-    topics: [
-      "Risikobegrepet og risikomatrisen",
-      "NS 5814, NS 5815 og risikovurdering",
-      "Trippelanslag og forventningsverdi",
-      "Risikoavsetning og budsjett",
-      "WBS og dynamisk Excel",
-    ],
-    href: "/kategori/hms",
-  },
-];
-
 // ── Statistikk-banner ─────────────────────────────────────────────────────────
 
 const STATS = [
-  { num: "18", label: "Fagverktøy", icon: "build" },
-  { num: "22", label: "Læringsartikler", icon: "menu_book" },
-  { num: "3",  label: "Fagkategorier", icon: "category" },
+  { num: "14", label: "Fagverktøy", icon: "build" },
   { num: "100%", label: "Lokalt i nettleser", icon: "lock" },
 ];
 
-// Animasjons-varianter importeres fra @/lib/animations (STAGGER, ITEM)
+// Animasjons-varianter importeres fra @/lib/animations (ITEM)
 // — én enkelt kilde til sannhet for hele portalen.
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -243,7 +198,7 @@ export default function LandingPage() {
 
           {/* Nav-lenker */}
           <nav className="hidden md:flex" style={{ alignItems: "center", gap: "2rem" }}>
-            {[["#fagverktoy","Fagverktøy"],["#laer","Læremner"],["#om","Om prosjektet"]].map(([href, label]) => (
+            {[["#fagverktoy","Fagverktøy"],["#om","Om prosjektet"]].map(([href, label]) => (
               <a
                 key={href} href={href}
                 style={{ fontSize: "0.875rem", fontWeight: 500, color: "#64748b", textDecoration: "none", transition: "color 150ms" }}
@@ -291,7 +246,7 @@ export default function LandingPage() {
             style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "#d1fae5", color: "#005147", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1.5rem" }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>verified_user</span>
-            18 fagverktøy · 22 læringsartikler
+            14 fagverktøy
           </motion.div>
 
           <motion.h1
@@ -305,7 +260,7 @@ export default function LandingPage() {
             variants={ITEM}
             style={{ fontSize: "1.0625rem", lineHeight: 1.72, color: "#64748b", maxWidth: "30rem", marginBottom: "2.25rem" }}
           >
-            18 profesjonelle fagverktøy basert på Norsk Standard — for presisjon og effektivitet i hverdagen.
+            14 profesjonelle fagverktøy basert på Norsk Standard — for presisjon og effektivitet i hverdagen.
           </motion.p>
 
           <motion.div variants={ITEM} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -353,8 +308,8 @@ export default function LandingPage() {
             variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.13, delayChildren: 0.05 } } }}
           >
             {[
-              { label: "6 utvalgte verktøy",  icon: "star",      bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "HMS, Risiko & Kostnadsstyring" },
-              { label: "18 verktøy totalt",   icon: "dashboard", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "Se alle i KalkulatorHub" },
+              { label: "4 utvalgte verktøy",  icon: "star",      bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "HMS, Risiko & Kostnadsstyring" },
+              { label: "14 verktøy totalt",   icon: "dashboard", bg: "#ccfbf1", color: "#065f46", border: "#5eead4", count: "Se alle i KalkulatorHub" },
             ].map(({ label, icon, bg, color, border, count }) => (
               <motion.div
                 key={label}
@@ -388,7 +343,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1rem", lineHeight: 1.12 }}
             >
-              18 verktøy. Én plattform. Null kompromiss.
+              14 verktøy. Én plattform. Null kompromiss.
             </motion.h2>
             <motion.p
               variants={ITEM}
@@ -441,7 +396,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
             >
-              10 utvalgte verktøy. HMS, Risiko, Kostnad & Teknisk.
+              8 utvalgte verktøy. HMS, Risiko, Kostnad & Teknisk.
             </motion.h2>
             <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "36rem" }}>
               Alle verktøy er bygget på gjeldende standarder — ingen innlogging, ingen ventetid.
@@ -511,107 +466,22 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              {/* CTA — Se alle 18 verktøy */}
+              {/* CTA — Se alle 14 verktøy */}
               <motion.div variants={ITEM} style={{ marginTop: "2.5rem", textAlign: "center" }}>
                 <p style={{ fontSize: "0.9375rem", color: "#64748b", marginBottom: "1.25rem" }}>
-                  ByggNexus tilbyr nå 18 profesjonelle fagverktøy for ingeniører.
+                  ByggNexus tilbyr nå 14 profesjonelle fagverktøy for ingeniører.
                 </p>
                 <Link
                   href="/hub"
                   className="btn-primary"
                   style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.9375rem", padding: "0.75rem 1.75rem", textDecoration: "none" }}
                 >
-                  Utforsk alle 18 ingeniørverktøy
+                  Utforsk alle 14 ingeniørverktøy
                   <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
                 </Link>
               </motion.div>
             </motion.div>
           ))}
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════════
-          LÆRINGSSENTER
-      ════════════════════════════════════════════════════════════════════ */}
-      <section id="laer" style={{ background: "#f1f5f9", padding: "6rem 1.5rem" }}>
-        <div style={{ maxWidth: "75rem", margin: "0 auto" }}>
-
-          {/* Seksjon-header */}
-          <motion.div
-            style={{ marginBottom: "3.5rem" }}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-80px" }}
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }}
-          >
-            <motion.div
-              variants={ITEM}
-              style={{ display: "inline-block", background: "#fef9c3", color: "#a16207", padding: "0.375rem 0.875rem", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "1rem" }}
-            >
-              Læringssenter
-            </motion.div>
-            <motion.h2
-              variants={ITEM}
-              style={{ fontSize: "clamp(1.75rem, 4vw, 2.625rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "0.875rem", lineHeight: 1.1 }}
-            >
-              Forstå teorien bak verktøyene.
-            </motion.h2>
-            <motion.p variants={ITEM} style={{ fontSize: "1.0625rem", color: "#64748b", maxWidth: "38rem" }}>
-              Dypdykk i NS 5814, barrierestyring og byggherreforskriften. 22 fagartikler fordelt på 4 kategorier.
-            </motion.p>
-          </motion.div>
-
-          {/* Læringsmodul-grid */}
-          <motion.div
-            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(20rem, 1fr))", gap: "1.25rem" }}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            variants={STAGGER}
-          >
-            {LEARNING_MODULES.map((mod) => (
-              <motion.div key={mod.id} variants={ITEM}>
-                <Link href={mod.href} style={{ textDecoration: "none", display: "block", height: "100%" }}>
-                  <motion.div
-                    className="card"
-                    style={{ height: "100%", cursor: "pointer", padding: "1.5rem" }}
-                    whileHover={{ y: -4, boxShadow: "0 20px 48px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.04)" }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    {/* Header */}
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>
-                      <div style={{ width: "2.75rem", height: "2.75rem", borderRadius: "0.75rem", background: mod.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: "22px", color: mod.iconColor }}>{mod.icon}</span>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", background: "#f1f5f9", padding: "0.25rem 0.625rem", borderRadius: "9999px" }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: "13px", color: "#64748b" }}>menu_book</span>
-                        <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#64748b" }}>{mod.articles} artikler</span>
-                      </div>
-                    </div>
-
-                    <h3 style={{ fontWeight: 800, fontSize: "1rem", color: "#1e293b", margin: "0 0 0.75rem", letterSpacing: "-0.02em" }}>
-                      {mod.label}
-                    </h3>
-
-                    {/* Emne-liste */}
-                    <ul style={{ listStyle: "none", padding: 0, margin: "0 0 1.25rem", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                      {mod.topics.map((topic) => (
-                        <li key={topic} style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8125rem", color: "#64748b" }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: "13px", color: "#94a3b8", flexShrink: 0 }}>check_circle</span>
-                          {topic}
-                        </li>
-                      ))}
-                    </ul>
-
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 700, color: "#005147" }}>
-                      Les artiklene
-                      <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_forward</span>
-                    </div>
-                  </motion.div>
-                </Link>
-              </motion.div>
-            ))}
-          </motion.div>
         </div>
       </section>
 
@@ -637,7 +507,7 @@ export default function LandingPage() {
               variants={ITEM}
               style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.04em", color: "#1e293b", marginBottom: "1.5rem", lineHeight: 1.12 }}
             >
-              Ett hode. 18 verktøy.
+              Ett hode. 14 verktøy.
             </motion.h2>
 
             {/* Sitat-boks */}
@@ -656,7 +526,7 @@ export default function LandingPage() {
               }}
             >
               ByggNexus er broen mellom tunge standarder og moderne digitalisering, egenhendig utviklet av{" "}
-              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak, lå til grunn. Resultatet er 18 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
+              <strong style={{ color: "#005147" }}>Hamim Ihrari</strong>. Behovet for et system som ikke bare regner riktig, men som også forklarer logikken bak, lå til grunn. Resultatet er 14 egenkodede moduler som setter en ny standard for digitalt ingeniørarbeid.
             </motion.blockquote>
 
             <motion.div
@@ -665,7 +535,7 @@ export default function LandingPage() {
             >
               {[
                 { icon: "person",  label: "Utviklet av", value: "Hamim Ihrari" },
-                { icon: "build",   label: "Verktøy",     value: "18 moduler" },
+                { icon: "build",   label: "Verktøy",     value: "14 moduler" },
                 { icon: "gavel",   label: "Standard",    value: "NS 5814:2021" },
               ].map(({ icon, label, value }) => (
                 <div key={label} className="card" style={{ padding: "1rem 1.25rem", display: "flex", alignItems: "center", gap: "0.875rem" }}>
@@ -702,7 +572,7 @@ export default function LandingPage() {
             variants={ITEM}
             style={{ fontSize: "1.0625rem", color: "rgba(255,255,255,0.65)", marginBottom: "2.25rem" }}
           >
-            Alle 18 verktøy venter. Ingen konto, ingen ventetid.
+            Alle 14 verktøy venter. Ingen konto, ingen ventetid.
           </motion.p>
           <motion.div variants={ITEM} style={{ display: "flex", gap: "0.875rem", justifyContent: "center", flexWrap: "wrap" }}>
             <Link
@@ -714,14 +584,14 @@ export default function LandingPage() {
               Åpne app
               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_forward</span>
             </Link>
-            <a
-              href="#laer"
+            <Link
+              href="/kalkulatorer"
               style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", background: "rgba(255,255,255,0.12)", color: "#ffffff", fontWeight: 600, fontSize: "0.9375rem", padding: "0.875rem 2rem", borderRadius: "0.75rem", textDecoration: "none", border: "1px solid rgba(255,255,255,0.2)", transition: "background 150ms" }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.18)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.12)")}
             >
-              Utforsk læremner
-            </a>
+              Se alle kalkulatorer
+            </Link>
           </motion.div>
         </motion.div>
       </section>

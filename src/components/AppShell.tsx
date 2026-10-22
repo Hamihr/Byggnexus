@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "./Sidebar";
 import CommandPalette from "./CommandPalette";
-import type { Article } from "@/lib/content";
 import {
   SIDEBAR_OPEN,
   SIDEBAR_CLOSE,
@@ -16,20 +15,11 @@ import {
   OVERLAY_TRANSITION,
 } from "@/lib/animations";
 
-interface Category {
-  id: string;
-  label: string;
-  icon: string;
-  description: string;
-}
-
 interface Props {
   children: React.ReactNode;
-  categories: Category[];
-  articles: Article[];
 }
 
-export default function AppShell({ children, categories, articles }: Props) {
+export default function AppShell({ children }: Props) {
   const pathname = usePathname();
   const isLanding = pathname === "/";
 
@@ -109,7 +99,7 @@ export default function AppShell({ children, categories, articles }: Props) {
         initial={false}
         transition={SIDEBAR_TRANSITION}
       >
-        <Sidebar categories={categories} articles={articles} onClose={close} />
+        <Sidebar onClose={close} />
       </motion.div>
 
       {/* ── Hovedinnhold ── */}
@@ -118,7 +108,7 @@ export default function AppShell({ children, categories, articles }: Props) {
       </main>
 
       {/* ── Command Palette (Cmd+K / Ctrl+K) ── */}
-      <CommandPalette articles={articles} />
+      <CommandPalette />
     </>
   );
 }

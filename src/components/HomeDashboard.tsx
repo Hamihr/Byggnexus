@@ -3,19 +3,6 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 
-interface Kategori {
-  id: string;
-  label: string;
-  icon: string;
-  description: string;
-}
-
-interface Props {
-  categories: Kategori[];
-  articleCounts: Record<string, number>;
-  totalArticles: number;
-}
-
 // ─── Topp-6 verktøy (fast) ────────────────────────────────────────────────────
 const HURTIGAKSESS = [
   { href: "/ros",        ikon: "analytics",     label: "ROS-Analyse",      sub: "NS 5814:2021",       bg: "#d1fae5", color: "#005147" },
@@ -25,13 +12,6 @@ const HURTIGAKSESS = [
   { href: "/u-verdi",    ikon: "layers",        label: "U-verdi",          sub: "NS-EN ISO 6946",      bg: "#fef3c7", color: "#92400e" },
   { href: "/overvann",   ikon: "water_drop",    label: "Overvann",         sub: "SVV V110",            bg: "#e0f2fe", color: "#0369a1" },
 ];
-
-// ─── Kategori-farger ──────────────────────────────────────────────────────────
-const KAT_STIL: Record<string, { bg: string; border: string; chipBg: string; chipColor: string; iconColor: string }> = {
-  "enok":    { bg: "#f0fdf4", border: "#bbf7d0", chipBg: "#d1fae5", chipColor: "#065f46", iconColor: "#15803d" },
-  "loh":     { bg: "#f0f9ff", border: "#bae6fd", chipBg: "#e0f2fe", chipColor: "#0369a1", iconColor: "#0369a1" },
-  "hms":     { bg: "#f0fdf4", border: "#bbf7d0", chipBg: "#d1fae5", chipColor: "#065f46", iconColor: "#005147" },
-};
 
 // ─── Hilsen basert på tid ─────────────────────────────────────────────────────
 function getHilsen(): string {
@@ -49,7 +29,7 @@ function getDatoStreng(): string {
 }
 
 // ─── Hoved-komponent ──────────────────────────────────────────────────────────
-export default function HomeDashboard({ categories, articleCounts, totalArticles }: Props) {
+export default function HomeDashboard() {
   const [hilsen, setHilsen] = useState("Hei 👋");
   const [dato, setDato] = useState("");
 
@@ -96,9 +76,7 @@ export default function HomeDashboard({ categories, articleCounts, totalArticles
           {/* Høyre: stats */}
           <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap" }}>
             {[
-              { val: "18", label: "Verktøy" },
-              { val: String(totalArticles), label: "Artikler" },
-              { val: "3", label: "Kategorier" },
+              { val: "14", label: "Verktøy" },
             ].map(({ val, label }) => (
               <div key={label} style={{
                 background: "rgba(255,255,255,0.1)", borderRadius: "0.625rem",
@@ -121,7 +99,7 @@ export default function HomeDashboard({ categories, articleCounts, totalArticles
             Hurtigaksess
           </p>
           <Link href="/hub" style={{ fontSize: "0.75rem", fontWeight: 700, color: "#0d9488", textDecoration: "none" }}>
-            Se alle 18 →
+            Se alle 14 →
           </Link>
         </div>
 
@@ -163,124 +141,6 @@ export default function HomeDashboard({ categories, articleCounts, totalArticles
                   <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#1e293b", lineHeight: 1.2 }}>{v.label}</div>
                   <div style={{ fontSize: "0.65rem", color: "#94a3b8", marginTop: "0.2rem" }}>{v.sub}</div>
                 </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          KATEGORI-SEKSJON
-      ══════════════════════════════════════════════════════════════════ */}
-      <div style={{ marginBottom: "2rem" }}>
-        <p style={{ fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.09em", color: "#94a3b8", textTransform: "uppercase", margin: "0 0 0.875rem" }}>
-          Fagkategorier
-        </p>
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))",
-          gap: "0.75rem",
-        }}>
-          {categories.map((cat) => {
-            const stil = KAT_STIL[cat.id] ?? { bg: "#f8fafc", border: "#e2e8f0", chipBg: "#f1f5f9", chipColor: "#334155", iconColor: "#334155" };
-            return (
-              <Link key={cat.id} href={`/kategori/${cat.id}`} style={{ textDecoration: "none" }}>
-                <div
-                  style={{
-                    background: stil.bg,
-                    border: `1.5px solid ${stil.border}`,
-                    borderRadius: "1rem",
-                    padding: "1.125rem 1.25rem",
-                    cursor: "pointer",
-                    transition: "all 150ms",
-                    height: "100%",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = "0 4px 20px rgba(0,0,0,0.08)";
-                    e.currentTarget.style.transform = "translateY(-2px)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.boxShadow = "none";
-                    e.currentTarget.style.transform = "";
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.75rem" }}>
-                    <div style={{
-                      width: "2rem", height: "2rem", borderRadius: "0.5rem",
-                      background: stil.chipBg, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-                    }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: "16px", color: stil.iconColor }}>{cat.icon}</span>
-                    </div>
-                    <h2 style={{ fontSize: "0.875rem", fontWeight: 800, color: "#1e293b", margin: 0, letterSpacing: "-0.01em" }}>
-                      {cat.label}
-                    </h2>
-                  </div>
-                  <p style={{ fontSize: "0.75rem", color: "#64748b", lineHeight: 1.6, margin: "0 0 0.75rem" }}>
-                    {cat.description}
-                  </p>
-                  <div style={{
-                    display: "inline-flex", alignItems: "center", gap: "0.25rem",
-                    background: stil.chipBg, color: stil.chipColor,
-                    fontSize: "0.68rem", fontWeight: 700, padding: "0.2rem 0.625rem",
-                    borderRadius: "9999px",
-                  }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "11px" }}>menu_book</span>
-                    {articleCounts[cat.id] ?? 0} artikler
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          LÆRINGSARTIKLER — 3 anbefalte
-      ══════════════════════════════════════════════════════════════════ */}
-      <div style={{ marginBottom: "2rem" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.875rem" }}>
-          <p style={{ fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.09em", color: "#94a3b8", textTransform: "uppercase", margin: 0 }}>
-            Anbefalte artikler
-          </p>
-          <Link href="/kategori/hms" style={{ fontSize: "0.75rem", fontWeight: 700, color: "#0d9488", textDecoration: "none" }}>
-            Se alle →
-          </Link>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(16rem, 1fr))", gap: "0.75rem" }}>
-          {[
-            { href: "/kategori/hms",  ikon: "shield",       tittel: "Risikobegrepet og risikomatrisen",       sub: "HMS & Risiko",        bg: "#d1fae5", color: "#005147" },
-            { href: "/kategori/enok", ikon: "thermostat",   tittel: "U-verdier og klimaskall",                sub: "ENØK & Bygningsfysikk",bg: "#fef3c7", color: "#92400e" },
-            { href: "/kategori/loh",  ikon: "water_drop",   tittel: "Den rasjonelle formel",                  sub: "Overvannshåndtering",  bg: "#e0f2fe", color: "#0369a1" },
-          ].map((a) => (
-            <Link key={a.href} href={a.href} style={{ textDecoration: "none" }}>
-              <div
-                style={{
-                  background: "#fff", border: "1.5px solid #e2e8f0", borderRadius: "0.875rem",
-                  padding: "1rem 1.125rem", display: "flex", alignItems: "center", gap: "0.875rem",
-                  cursor: "pointer", transition: "all 150ms",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = "#0d9488";
-                  e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,81,71,0.08)";
-                  e.currentTarget.style.transform = "translateY(-1px)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = "#e2e8f0";
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.transform = "";
-                }}
-              >
-                <div style={{
-                  width: "2.25rem", height: "2.25rem", borderRadius: "0.5rem",
-                  background: a.bg, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-                }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "17px", color: a.color }}>{a.ikon}</span>
-                </div>
-                <div>
-                  <div style={{ fontSize: "0.8125rem", fontWeight: 700, color: "#1e293b", lineHeight: 1.3, marginBottom: "0.2rem" }}>{a.tittel}</div>
-                  <div style={{ fontSize: "0.68rem", color: "#94a3b8", fontWeight: 600 }}>{a.sub}</div>
-                </div>
-                <span className="material-symbols-outlined" style={{ fontSize: "14px", color: "#cbd5e1", marginLeft: "auto", flexShrink: 0 }}>arrow_forward</span>
               </div>
             </Link>
           ))}

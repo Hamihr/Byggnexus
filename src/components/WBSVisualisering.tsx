@@ -350,25 +350,6 @@ function WBSTre({ root, onNodeClick, onAddChild }: {
   );
 }
 
-/* ─── CPM-modal ──────────────────────────────────────────── */
-function CPMEksportModal({ antall, onClose }: { antall: number; onClose: () => void }) {
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, backgroundColor: "rgba(0,0,0,0.45)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ backgroundColor: "#fdfcfb", borderRadius: "1rem", padding: "2rem", maxWidth: "26rem", width: "100%", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.18)", border: "1.5px solid rgba(13,148,136,0.15)" }}>
-        <div style={{ fontSize: "2.5rem", marginBottom: "0.75rem" }}>✅</div>
-        <h3 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#0d9488", marginBottom: "0.5rem" }}>{antall} arbeidspakker klargjort</h3>
-        <p style={{ fontSize: "0.8125rem", color: "#64748b", marginBottom: "1.5rem" }}>Løvnodene er klargjort for kritisk linje-beregning i CPM-kalkulatoren.</p>
-        <div style={{ display: "flex", gap: "0.75rem" }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "0.625rem", border: "1px solid #cbd5e1", borderRadius: "0.625rem", backgroundColor: "white", color: "#64748b", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Lukk</button>
-          <a href="/cpm" style={{ flex: 1, textDecoration: "none" }}>
-            <button style={{ width: "100%", padding: "0.625rem", border: "none", borderRadius: "0.625rem", backgroundColor: "#0d9488", color: "white", fontWeight: 700, fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Gå til CPM →</button>
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ═══════════════════════════════════════════════════════════
    PDF-HJELPER: rendrer HTML til canvas via html2canvas
    — nettleseren håndterer UTF-8 (æ/ø/å) perfekt
@@ -394,7 +375,6 @@ async function htmlTilCanvas(html: string, bredde: number): Promise<HTMLCanvasEl
 export default function WBSVisualisering() {
   const [tre, setTre]                   = useState<WBSNode>(STANDARD_TRE);
   const [valgtNode, setValgtNode]       = useState<WBSNode | null>(null);
-  const [visCPMModal, setVisCPMModal]   = useState(false);
   const [prosjektNavn, setProsjektNavn] = useState("Nytt Prosjekt");
   const [eksporterer, setEksporterer]   = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -568,15 +548,6 @@ export default function WBSVisualisering() {
     }
   }, [tre, prosjektNavn]);
 
-  /* CPM-eksport */
-  const eksporterCPM = useCallback(() => {
-    const løvnoder = hentLøvnoder(tre);
-    sessionStorage.setItem("cpm-import-wbs", JSON.stringify(
-      løvnoder.map((n) => ({ name: `${n.wbsCode} ${n.name}`, duration: n.hours, resource: "" }))
-    ));
-    setVisCPMModal(true);
-  }, [tre]);
-
   const nullstill = useCallback(() => {
     if (confirm("Nullstille WBS-treet? All data slettes.")) {
       setTre(STANDARD_TRE);
@@ -606,7 +577,6 @@ export default function WBSVisualisering() {
           onDelete={() => fjern(valgtNode.id)}
         />
       )}
-      {visCPMModal && <CPMEksportModal antall={hentLøvnoder(tre).length} onClose={() => setVisCPMModal(false)} />}
 
       <div style={{ maxWidth: "100%", padding: "2rem 2rem 4rem" }}>
 
@@ -631,7 +601,6 @@ export default function WBSVisualisering() {
               </span>
             )}
             <button onClick={nullstill} style={{ padding: "0.5rem 1rem", borderRadius: "0.625rem", border: "1.5px solid #dc2626", backgroundColor: "white", color: "#dc2626", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Nullstill</button>
-            <button onClick={eksporterCPM} style={{ padding: "0.5rem 1rem", borderRadius: "0.625rem", border: "1.5px solid #0d9488", backgroundColor: "white", color: "#0d9488", fontWeight: 600, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: "pointer" }}>Send til CPM</button>
             <button onClick={eksporterPDF} disabled={eksporterer}
               style={{ padding: "0.5rem 1.25rem", borderRadius: "0.625rem", background: eksporterer ? "#94a3b8" : "linear-gradient(135deg,#0d9488,#0f766e)", border: "none", color: "white", fontWeight: 700, fontSize: "0.8125rem", fontFamily: "Manrope, sans-serif", cursor: eksporterer ? "wait" : "pointer", display: "flex", alignItems: "center", gap: "0.375rem" }}>
               <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>picture_as_pdf</span>

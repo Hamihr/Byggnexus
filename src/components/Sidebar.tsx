@@ -2,17 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useMemo, useEffect } from "react";
-import type { Article } from "@/lib/content";
 
 const SIST_BRUKT_KEY = "byggnexus-sist-brukt-v1";
 const MAX_SIST = 3;
-
-interface Category {
-  id: string;
-  label: string;
-  icon: string;
-  description: string;
-}
 
 /* ─── Ingeniørverktøy grupper ────────────────────────────────────────── */
 
@@ -20,7 +12,6 @@ interface Verktøy {
   href: string;
   ikon: string;
   label: string;
-  subItem?: true;      // vises med ↳ innrykk (S-kurve under WBS)
 }
 
 interface Gruppe {
@@ -40,9 +31,7 @@ const GRUPPER: Gruppe[] = [
       { href: "/sja",           ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
       { href: "/sha-plan",      ikon: "gavel",         label: "SHA-Plan Generator" },
       { href: "/wbs",           ikon: "device_hub",    label: "WBS – Struktur" },
-      { href: "/evm",           ikon: "area_chart",    label: "S-kurve: Kumulativ kostnad", subItem: true },
       { href: "/pert-standard", ikon: "bar_chart",     label: "Trippelanslag" },
-      { href: "/kalkyle-risiko",ikon: "calculate",     label: "Kalkyle & Risiko" },
       { href: "/koordinat",     ikon: "my_location",   label: "Koordinatkalkulator" },
       { href: "/varmetap",      ikon: "thermostat",    label: "Varmetap & Energibehov" },
     ],
@@ -54,15 +43,11 @@ export const ALLE_VERKTØY: Verktøy[] = [
   { href: "/ros",           ikon: "analytics",     label: "ROS – Risikoanalyse" },
   { href: "/sja",           ikon: "verified_user", label: "SJA – Sikker Jobb Analyse" },
   { href: "/bowtie",        ikon: "hub",           label: "Bow Tie-Analyse" },
-  { href: "/eta",           ikon: "lan",           label: "ETA Hendelsestre" },
   { href: "/skaderisiko",   ikon: "warning",       label: "Risikovurdering (5×5)" },
   { href: "/tg",            ikon: "assignment",    label: "TG-Bibliotek (NS 3424)" },
   { href: "/wbs",           ikon: "device_hub",    label: "WBS – Struktur" },
-  { href: "/evm",           ikon: "area_chart",    label: "S-kurve: Kumulativ kostnad" },
   { href: "/pert-standard", ikon: "bar_chart",     label: "Trippelanslag (PERT)" },
   { href: "/pert-avansert", ikon: "query_stats",   label: "Trippelanslag Avansert" },
-  { href: "/cpm",           ikon: "timeline",      label: "CPM – Kritisk vei" },
-  { href: "/kalkyle-risiko",ikon: "calculate",     label: "Kalkyle & Risiko" },
   { href: "/u-verdi",       ikon: "layers",        label: "U-verdi Kalkulator" },
   { href: "/lcc",           ikon: "savings",       label: "LCC-Kalkulator" },
   { href: "/overvann",      ikon: "water_drop",    label: "Overvannskalkulator" },
@@ -94,15 +79,7 @@ function lagreSistBrukt(href: string) {
   } catch { /* ignore */ }
 }
 
-export default function Sidebar({
-  categories,
-  articles,
-  onClose,
-}: {
-  categories: Category[];
-  articles: Article[];
-  onClose?: () => void;
-}) {
+export default function Sidebar({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [sistBrukt, setSistBrukt] = useState<Verktøy[]>([]);
@@ -118,15 +95,6 @@ export default function Sidebar({
 
   // Last sist-brukt ved mount
   useEffect(() => { setSistBrukt(leseSistBrukt()); }, []);
-  const [emnerOpen, setEmnerOpen] = useState(true);
-  const [hmsKostOpen, setHmsKostOpen] = useState(() =>
-    typeof window !== "undefined" && (
-      window.location.pathname === "/hms" ||
-      window.location.pathname.startsWith("/laer-") ||
-      window.location.pathname.startsWith("/kategori/hms") ||
-      window.location.pathname.startsWith("/kategori/kost")
-    )
-  );
 
   // Finn hvilken gruppe er aktiv basert på pathname
   const aktiveGruppe = useMemo(() => {
@@ -156,10 +124,10 @@ export default function Sidebar({
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return articles
-      .filter((a) => a.title.toLowerCase().includes(q) || a.slug.toLowerCase().includes(q))
+    return ALLE_VERKTØY
+      .filter((v) => v.label.toLowerCase().includes(q) || v.href.includes(q))
       .slice(0, 8);
-  }, [query, articles]);
+  }, [query]);
 
   const erIngeniørRute = alleVerktøyHrefs().includes(pathname as never);
 
@@ -190,7 +158,7 @@ export default function Sidebar({
           <img src="/logo.svg" alt="ByggNexus" style={{ height: "2.25rem", width: "auto" }} />
         </Link>
         <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>
-          Læringsportal for byggfag
+          Kalkulatorer for bygg og anlegg
         </p>
       </div>
 
@@ -199,18 +167,17 @@ export default function Sidebar({
         <div style={{ position: "relative" }}>
           <span className="material-symbols-outlined" style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", fontSize: "1rem", color: "var(--color-outline)", pointerEvents: "none" }}>search</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Søk i artikler…" className="input-field"
+            placeholder="Søk i kalkulatorer…" className="input-field"
             style={{ paddingLeft: "2.25rem", fontSize: "0.8125rem" }} />
         </div>
         {results.length > 0 && (
           <div style={{ marginTop: "0.375rem", backgroundColor: "var(--color-surface-lowest)", borderRadius: "0.625rem", boxShadow: "0 8px 24px rgba(23,28,31,0.10)", overflow: "hidden" }}>
-            {results.map((a) => (
-              <Link key={a.slug} href={`/kategori/${a.category}/${a.slug}`} onClick={() => setQuery("")} style={{ display: "block", textDecoration: "none" }}>
+            {results.map((v) => (
+              <Link key={v.href} href={v.href} onClick={() => setQuery("")} style={{ display: "block", textDecoration: "none" }}>
                 <div style={{ padding: "0.5rem 0.875rem", fontSize: "0.8125rem", color: "var(--color-on-surface)", transition: "background 120ms" }}
                   onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "")}>
-                  <span style={{ fontWeight: 500 }}>{a.title}</span>
-                  <span style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginLeft: "0.5rem" }}>{a.categoryLabel}</span>
+                  <span style={{ fontWeight: 500 }}>{v.label}</span>
                 </div>
               </Link>
             ))}
@@ -248,109 +215,10 @@ export default function Sidebar({
             <span style={{ fontSize: "0.8125rem" }}>Hjem</span>
           </Link>
 
-          {/* Emner */}
-          <div>
-            <button onClick={() => setEmnerOpen((v) => !v)} style={{
-              width: "100%", display: "flex", alignItems: "center", gap: "0.625rem",
-              padding: "0.5rem 0.75rem", borderRadius: "0.75rem", border: "none",
-              background: "none", cursor: "pointer", fontFamily: "Manrope, sans-serif",
-              color: "var(--color-on-surface-variant)", transition: "background 120ms",
-            }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>book</span>
-              <span style={{ fontSize: "0.8125rem", fontWeight: 500, flex: 1, textAlign: "left" }}>Emner</span>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px", transition: "transform 200ms", transform: emnerOpen ? "rotate(180deg)" : "rotate(0deg)" }}>expand_more</span>
-            </button>
-            {emnerOpen && (
-              <div style={{ paddingLeft: "0.875rem", display: "flex", flexDirection: "column", gap: "0.125rem", marginTop: "0.125rem" }}>
-
-                {/* ENØK og LOH — enkle lenker (uendret) */}
-                {categories.filter((c) => c.id === "enok" || c.id === "loh").map((cat) => {
-                  const isActive = pathname.startsWith(`/kategori/${cat.id}`);
-                  return (
-                    <Link key={cat.id} href={`/kategori/${cat.id}`} className={`nav-link${isActive ? " nav-link-active" : ""}`} style={{ fontSize: "0.8125rem" }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>{cat.icon}</span>
-                      <span style={{ fontSize: "0.8125rem" }}>{cat.label}</span>
-                    </Link>
-                  );
-                })}
-
-                {/* HMS, Risiko & Kostnadsstyring — kombinert ekspanderbar gruppe */}
-                {(() => {
-                  const hmsKostAktiv =
-                    pathname === "/hms" ||
-                    pathname.startsWith("/laer-") ||
-                    pathname.startsWith("/kategori/hms") ||
-                    pathname.startsWith("/kategori/kost");
-                  return (
-                    <div>
-                      <button
-                        onClick={() => setHmsKostOpen((v) => !v)}
-                        style={{
-                          width: "100%", display: "flex", alignItems: "center", gap: "0.5rem",
-                          padding: "0.4rem 0.75rem", borderRadius: "0.625rem", border: "none",
-                          background: hmsKostAktiv && !hmsKostOpen ? "rgba(0,81,71,0.07)" : "none",
-                          cursor: "pointer", fontFamily: "Manrope, sans-serif",
-                          color: hmsKostAktiv ? "var(--color-primary)" : "var(--color-on-surface-variant)",
-                          transition: "background 120ms",
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--color-surface-low)")}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor =
-                          hmsKostAktiv && !hmsKostOpen ? "rgba(0,81,71,0.07)" : "transparent"
-                        )}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>shield</span>
-                        <span style={{ fontSize: "0.8125rem", fontWeight: hmsKostAktiv ? 700 : 500, flex: 1, textAlign: "left" }}>
-                          HMS, Risiko & Kostnadsstyring
-                        </span>
-                        <span className="material-symbols-outlined" style={{ fontSize: "13px", transition: "transform 200ms", transform: hmsKostOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
-                          expand_more
-                        </span>
-                      </button>
-                      {hmsKostOpen && (
-                        <div style={{
-                          paddingLeft: "1.5rem",
-                          borderLeft: "1.5px solid rgba(0,81,71,0.15)",
-                          marginLeft: "1.1rem",
-                          display: "flex", flexDirection: "column", gap: "0.0625rem",
-                          marginBottom: "0.125rem",
-                        }}>
-                          <Link href="/hms" className={`nav-link${pathname === "/hms" ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>home_health</span>
-                            <span>Teori & Oversikt</span>
-                          </Link>
-                          <Link href="/laer-ros" className={`nav-link${pathname === "/laer-ros" ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>analytics</span>
-                            <span>ROS – Metode</span>
-                          </Link>
-                          <Link href="/laer-bowtie" className={`nav-link${pathname === "/laer-bowtie" ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>hub</span>
-                            <span>Bow Tie – Metode</span>
-                          </Link>
-                          <Link href="/kategori/hms" className={`nav-link${pathname.startsWith("/kategori/hms") ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>health_and_safety</span>
-                            <span>HMS & Risikostyring</span>
-                          </Link>
-                          <Link href="/kategori/kost" className={`nav-link${pathname.startsWith("/kategori/kost") ? " nav-link-active" : ""}`} style={{ fontSize: "0.775rem", paddingTop: "0.3rem", paddingBottom: "0.3rem" }}>
-                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>calculate</span>
-                            <span>Trippelanslag & Kostnadsestimering</span>
-                          </Link>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-              </div>
-            )}
-          </div>
-
-          {/* Oppgavebank */}
-          <Link href="/oppgavebank" className={`nav-link${pathname === "/oppgavebank" ? " nav-link-active" : ""}`}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>quiz</span>
-            <span style={{ fontSize: "0.8125rem" }}>Oppgavebank</span>
+          {/* Alle kalkulatorer */}
+          <Link href="/kalkulatorer" className={`nav-link${pathname === "/kalkulatorer" || pathname === "/hub" ? " nav-link-active" : ""}`}>
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>calculate</span>
+            <span style={{ fontSize: "0.8125rem" }}>Alle kalkulatorer</span>
           </Link>
         </div>
 
@@ -360,7 +228,7 @@ export default function Sidebar({
           {/* Alle verktøy – launchpad */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 0.75rem", marginBottom: "0.625rem" }}>
             <p style={{ fontSize: "0.625rem", fontWeight: 700, letterSpacing: "0.1em", color: "var(--color-outline)", textTransform: "uppercase" }}>
-              Ingeniørverktøy
+              Kalkulatorer
             </p>
             <Link href="/hub" style={{
               fontSize: "0.625rem", fontWeight: 600, color: "#005147",
@@ -414,19 +282,6 @@ export default function Sidebar({
                     {gruppe.verktøy.map((v) => {
                       const aktiv = pathname === v.href;
 
-                      if (v.subItem) {
-                        return (
-                          <Link key={v.href} href={v.href}
-                            className={`nav-link${aktiv ? " nav-link-active" : ""}`}
-                            style={{ fontSize: "0.75rem", paddingTop: "0.3rem", paddingBottom: "0.3rem", paddingLeft: "1.625rem" }}
-                          >
-                            <span style={{ fontSize: "0.65rem", color: "#94a3b8", lineHeight: 1, flexShrink: 0 }}>↳</span>
-                            <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>{v.ikon}</span>
-                            <span style={{ fontSize: "0.75rem", lineHeight: 1.3 }}>{v.label}</span>
-                          </Link>
-                        );
-                      }
-
                       return (
                         <Link key={v.href} href={v.href}
                           className={`nav-link${aktiv ? " nav-link-active" : ""}`}
@@ -455,7 +310,7 @@ export default function Sidebar({
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>apps</span>
-            Vis alle 18 verktøy...
+            Vis alle 14 kalkulatorer…
           </Link>
         </div>
       </nav>

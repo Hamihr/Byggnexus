@@ -87,7 +87,7 @@ export default function OmSide() {
               { ikon: "shield_check",    label: "NS 5814 / SJA" },
               { ikon: "layers",          label: "U-verdi & TEK17" },
               { ikon: "assignment",      label: "SINTEF Tilstandsgrad" },
-              { ikon: "area_chart",      label: "EVM & Prosjektstyring" },
+              { ikon: "area_chart",      label: "Prosjektstyring" },
               { ikon: "picture_as_pdf",  label: "PDF-rapporter" },
             ].map(({ ikon, label }) => (
               <span

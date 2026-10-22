@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { CATEGORIES, getAllArticles } from "@/lib/content";
 import AppShell from "@/components/AppShell";
 import MotionProvider from "@/components/MotionProvider";
 import { GoogleAnalytics } from "@next/third-parties/google";
@@ -10,14 +9,14 @@ import { Toaster } from "react-hot-toast";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.byggnexus.com"),
   title: {
-    default: "ByggNexus · 18 fagverktøy for byggingeniører",
+    default: "ByggNexus · 14 fagverktøy for byggingeniører",
     template: "%s · ByggNexus",
   },
-  description: "ByggNexus · 18 fagverktøy for byggingeniører. Risikostyring, SHA-plan, WBS, CPM, U-verdi og mer — gratis, uten innlogging.",
+  description: "ByggNexus · 14 fagverktøy for byggingeniører. Risikostyring, SHA-plan, WBS, U-verdi og mer — gratis, uten innlogging.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "ByggNexus · 18 fagverktøy for byggingeniører",
-    description: "18 fagverktøy — risikostyring, SHA-plan, WBS, CPM, U-verdi og mer. Gratis, uten innlogging.",
+    title: "ByggNexus · 14 fagverktøy for byggingeniører",
+    description: "14 fagverktøy — risikostyring, SHA-plan, WBS, U-verdi og mer. Gratis, uten innlogging.",
     url: "https://www.byggnexus.com",
     siteName: "ByggNexus",
     images: [
@@ -33,16 +32,15 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ByggNexus · 18 fagverktøy for byggingeniører",
-    description: "18 fagverktøy — risikostyring, SHA-plan, WBS, CPM, U-verdi og mer — gratis.",
+    title: "ByggNexus · 14 fagverktøy for byggingeniører",
+    description: "14 fagverktøy — risikostyring, SHA-plan, WBS, U-verdi og mer — gratis.",
     images: ["/og-image.png"],
   },
   authors: [{ name: "Hamim Ihrari", url: "https://www.linkedin.com/in/hamim-ihrari-527816390/" }],
-  keywords: ["byggingeniør", "risikostyring", "NS 5814", "WBS", "CPM", "U-verdi", "TEK17", "overvann", "HMS", "ByggNexus"],
+  keywords: ["byggingeniør", "risikostyring", "NS 5814", "WBS", "U-verdi", "TEK17", "overvann", "HMS", "ByggNexus"],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const articles = getAllArticles();
   return (
     <html lang="no">
       <head>
@@ -59,7 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <MotionProvider>
-          <AppShell categories={CATEGORIES} articles={articles}>
+          <AppShell>
             {children}
           </AppShell>
         </MotionProvider>

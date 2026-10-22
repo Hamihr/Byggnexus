@@ -7,16 +7,12 @@ const ALLE_VERKTØY = [
   { href: "/ros",           tittel: "ROS-Analyse",              besk: "Risiko og Sårbarhetsanalyse S×K iht. NS 5814:2021 — fargekodede risikotall og PDF",    ikon: "analytics",     kategori: "HMS & Risiko" },
   { href: "/sja",           tittel: "SJA-Generator",            besk: "Sikker Jobb Analyse iht. NS 5814 med trinnvis prosess og PDF-eksport",                  ikon: "verified_user", kategori: "HMS & Risiko" },
   { href: "/bowtie",        tittel: "Bow Tie-Analyse",          besk: "Sløyfemodell med SVG-piler — årsaker, barrierer og konsekvenser rundt én topphendelse",  ikon: "hub",           kategori: "HMS & Risiko" },
-  { href: "/eta",           tittel: "ETA Hendelsestre",         besk: "Barriere-analyse og kumulativ sviktsannsynlighet gjennom et hendelsestre",               ikon: "lan",           kategori: "HMS & Risiko" },
   { href: "/skaderisiko",   tittel: "Risikovurdering",          besk: "5×5-risikomatrise S×K iht. NS 5815:2006 med for/etter-tiltak, ansvarlig, frist og PDF",  ikon: "warning",       kategori: "HMS & Risiko" },
   { href: "/tg",            tittel: "TG-Bibliotek",             besk: "SINTEF Tilstandsgrader TG0–TG3 og Uldal 20550 U-verdi vurdering iht. NS 3424",          ikon: "assignment",    kategori: "HMS & Risiko" },
   // Prosjektstyring
   { href: "/wbs",           tittel: "WBS-Kalkulator",           besk: "Interaktiv Work Breakdown Structure med budsjett-roll-up, WBS-koder og PDF-eksport",     ikon: "device_hub",    kategori: "Prosjekt" },
-  { href: "/evm",           tittel: "S-kurve: Kum. kostnad",    besk: "EVM Dashboard — S-kurve med SPI og CPI i sanntid (bygger på WBS)",                      ikon: "area_chart",    kategori: "Prosjekt" },
   { href: "/pert-standard", tittel: "Trippelanslag",            besk: "Forventet varighet te = (a + 4m + b) / 6 — PERT-metoden for usikkerhetsstyring",         ikon: "bar_chart",     kategori: "Prosjekt" },
   { href: "/pert-avansert", tittel: "Trippelanslag Avansert",   besk: "P1/P99 og standardavvik for usikkerhetsstyring og Monte Carlo-simulering",               ikon: "query_stats",   kategori: "Prosjekt" },
-  { href: "/cpm",           tittel: "CPM: Kritisk vei",         besk: "Kritisk linjeanalyse med Total Float og nettverksdiagram for fremdriftsplan",             ikon: "timeline",      kategori: "Prosjekt" },
-  { href: "/kalkyle-risiko",tittel: "Kalkyle & Risiko",         besk: "Suksessiv kalkulasjon — P50/P85 kostnadsestimat og Tornado-diagram iht. NS 3453",        ikon: "calculate",     kategori: "Prosjekt" },
   // Tekniske beregninger
   { href: "/u-verdi",       tittel: "U-verdi",                  besk: "Lag-for-lag varmegjennomgang U = 1/Rtot iht. NS-EN ISO 6946",                            ikon: "layers",        kategori: "Teknisk" },
   { href: "/lcc",           tittel: "LCC-Kalkulator",           besk: "Livssykluskostnad — nåverdi, annuitetsfaktor og lønnsomhet iht. NS-EN 15459",            ikon: "savings",       kategori: "Teknisk" },
@@ -68,7 +64,7 @@ export default function KalkulatorHub() {
           Ingeniørverktøy — Oversikt
         </h1>
         <p style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.82)", maxWidth: "44rem", lineHeight: 1.75, position: "relative" }}>
-          18 spesialiserte kalkulatorer og analyseverktøy for byggfag,
+          14 spesialiserte kalkulatorer og analyseverktøy for byggfag,
           prosjektstyring og HMS — alle basert på Norsk Standard og SINTEF Byggforsk.
         </p>
       </div>

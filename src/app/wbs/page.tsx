@@ -3,7 +3,7 @@ import WBSVisualisering from "@/components/WBSVisualisering";
 
 export const metadata: Metadata = {
   title: "WBS-Visualisering · ByggNexus",
-  description: "Interaktiv Work Breakdown Structure — bygg hierarkisk prosjektplan med SVG-tre, budsjett-roll-up og eksport til CPM.",
+  description: "Interaktiv Work Breakdown Structure — bygg hierarkisk prosjektplan med SVG-tre og budsjett-roll-up.",
 };
 
 export default function WBSPage() {

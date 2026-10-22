@@ -312,7 +312,7 @@ export default function LCCKalkulator() {
       subtitle="Lønnsomhetsvurdering av energitiltak med nåverdimetoden"
       standard="NS-EN 15459 · Finansdepartementet"
       category="ENØK & Bygningsfysikk"
-      categoryHref="/kategori/enok"
+      categoryHref="/kalkulatorer"
       guide={guide}
     >
       {/* ── Inputpanel ── */}
