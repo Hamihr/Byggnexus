@@ -32,6 +32,7 @@ import {
   ResultList,
   ResultRow,
   Icon,
+  Alert,
 } from "@/components/ui";
 import { generateStandardPDF } from "@/lib/pdfUtils";
 import {
@@ -42,6 +43,7 @@ import {
   PARKING_EXAMPLE,
   cForType,
   beregnOvervann,
+  overStorsteDimensjon,
 } from "@/lib/beregninger/overvann";
 
 /* ── Pie chart colours (designsystem: navy, orange, blue, steel, orange-ink, line-strong) ── */
@@ -296,6 +298,12 @@ export default function OvervannKalkulator() {
         <div className="rounded-lg bg-orange-50 border border-orange/20 px-4 py-3">
           <ResultValue label="Anbefalt standarddimensjon" value={`DN ${dStd}`} unit="mm" size="md" />
         </div>
+        {overStorsteDimensjon(dCalc) && (
+          <Alert tone="danger" title="Røret blir underdimensjonert">
+            Beregnet diameter er {dCalc.toFixed(1)} mm, større enn største standarddimensjon i tabellen (DN 500).
+            Velg større rør, øk ledningsfallet eller del opp avrenningen.
+          </Alert>
+        )}
         <ResultList>
           <ResultRow label="Beregnet D (Manning)" value={dCalc.toFixed(1)} unit="mm" />
           <ResultRow label="Rørtype / ledningsfall" value={`${pipeType} · ${ledningsfall} ‰`} />

@@ -64,7 +64,7 @@ export function beregn(inp: Inputs): Resultat | null {
   const V  = parseFloat(inp.vedlikehold) || 0;
   const RV = parseFloat(inp.restverdi) || 0;
 
-  if ([I, B, r, n].some(isNaN) || I <= 0 || B < 0 || n <= 0 || r < 0) return null;
+  if ([I, B, r, p, n].some(isNaN) || I <= 0 || B < 0 || n <= 0 || r < 0) return null;
 
   const rEff = Math.max(r - p, 0.001); // minst 0,1 % for å unngå div-0
 

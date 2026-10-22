@@ -52,13 +52,12 @@ test("Negative besparelser → null; 0 besparelse → ingen tilbakebetaling", ()
   assert.equal(r.tilbakebetalingstid, null);
 });
 
-test("Tomme valgfrie felt (V, RV) teller som 0; energiprisvekst tom gir NaN-rEff (eksisterende)", () => {
+test("Tomme valgfrie felt (V, RV) teller som 0; tom energiprisvekst gir ingen resultat", () => {
   const r = beregn(med({ vedlikehold: "", restverdi: "" }))!;
   assert.equal(r.NV_V, 0);
   assert.equal(r.NV_RV, 0);
   near(r.tilbakebetalingstid!, 80000 / 6000);
-  // p er ikke validert: tom p → Math.max(NaN, 0.001) = NaN
-  assert.ok(Number.isNaN(beregn(med({ energiprisvekst: "" }))!.rEff));
+  assert.equal(beregn(med({ energiprisvekst: "" })), null);
 });
 
 test("Inndata-lesing for PDF (|| 0) og steg (rå)", () => {
@@ -66,4 +65,12 @@ test("Inndata-lesing for PDF (|| 0) og steg (rå)", () => {
   const s = lesInndataSteg(TOM);
   assert.ok(Number.isNaN(s.I));
   assert.equal(s.r, 6);
+});
+
+test("tom eller ugyldig energiprisvekst gir ingen resultat (ikke NaN)", () => {
+  assert.equal(beregn({ ...EKSEMPEL, energiprisvekst: "" }), null);
+  assert.equal(beregn({ ...EKSEMPEL, energiprisvekst: "abc" }), null);
+  // 0 er gyldig og gir resultat
+  const r = beregn({ ...EKSEMPEL, energiprisvekst: "0" });
+  assert.ok(r && Number.isFinite(r.NNV));
 });

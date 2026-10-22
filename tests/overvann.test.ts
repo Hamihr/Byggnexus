@@ -4,6 +4,7 @@ import {
   SURFACE_TYPES, IVF, PIPE_TYPES, STD_DIAMETERS, DEFAULT_SURFACES, PARKING_EXAMPLE,
   cForType, manningDiameter, roundUpDiameter, kirpichTc, beregnOvervann,
   type Surface,
+  overStorsteDimensjon,
 } from "../src/lib/beregninger/overvann.ts";
 
 /* Forventede verdier regnet uavhengig i Python:
@@ -115,4 +116,11 @@ test("kirpichTc: L eller H ≤ 0 gir 0", () => {
   assert.equal(kirpichTc(0, 10), 0);
   assert.equal(kirpichTc(200, 0), 0);
   assert.equal(kirpichTc(-5, 10), 0);
+});
+
+test("overStorsteDimensjon: varsel når beregnet D > DN 500", () => {
+  assert.equal(overStorsteDimensjon(500), false);
+  assert.equal(overStorsteDimensjon(500.01), true);
+  assert.equal(overStorsteDimensjon(172.1), false);
+  assert.equal(overStorsteDimensjon(0), false);
 });

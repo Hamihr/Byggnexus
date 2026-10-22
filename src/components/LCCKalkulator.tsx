@@ -72,6 +72,10 @@ export default function LCCKalkulator() {
   const feilB = feil(inp.besparelse, (x) => x < 0, "Kan ikke være negativ.");
   const feilR = feil(inp.rente, (x) => x < 0, "Kan ikke være negativ.");
   const feilN = feil(inp.periode, (x) => x <= 0, "Må være større enn 0 år.");
+  // Tom energiprisvekst ga tidligere «NaN» i resultatet; nå vises en melding når resten er fylt ut
+  const feilP = isNaN(parseFloat(inp.energiprisvekst)) &&
+    [inp.investering, inp.besparelse, inp.rente, inp.periode].every((v) => v.trim() !== "")
+    ? "Fyll inn energiprisvekst (bruk 0 hvis ingen)." : undefined;
 
   const [user, setUser] = useState<User | null>(null);
   useEffect(() => {
@@ -293,7 +297,7 @@ export default function LCCKalkulator() {
       <Panel title="Økonomiske forutsetninger" icon="percent">
         <FieldGrid cols={3}>
           <InputRad label="Kalkulasjonsrente" enhet="%" value={inp.rente} onChange={set("rente")} hint="(r)" error={feilR} />
-          <InputRad label="Energiprisvekst" enhet="%" value={inp.energiprisvekst} onChange={set("energiprisvekst")} hint="(p)" />
+          <InputRad label="Energiprisvekst" enhet="%" value={inp.energiprisvekst} onChange={set("energiprisvekst")} hint="(p)" error={feilP} />
           <InputRad label="Analyseperiode" enhet="år" value={inp.periode} onChange={set("periode")} hint="(n)" error={feilN} />
         </FieldGrid>
       </Panel>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   TG_LABEL, BYGNINGSDELER, TG_REF_TEKST, filtrerDeler, antallJa, tgFraAvvik, rapportTekst,
-  Ug, Uf, ψg, TEK17_KRAV, SKALA_MAKS, STANDARD_MÅL, beregnUw, skalaProsent, TEK17_MARKØR_PROSENT,
+  Ug, Uf, ψg, TEK17_KRAV, SKALA_MAKS, STANDARD_MÅL, beregnUw, uldalMålFeil, skalaProsent, TEK17_MARKØR_PROSENT,
   SJEKKPUNKTER, STANDARD_TG_SVAR, samletTG, SAMLET_TEKST,
 } from "../src/lib/beregninger/tg.ts";
 
@@ -112,4 +112,14 @@ test("samletTG = høyeste TG blant sjekkpunktene", () => {
   assert.equal(samletTG({ beslag: 0, tetthet: 2, overflate: 1 }), 2);
   assert.equal(samletTG({ beslag: 3, tetthet: 0, overflate: 0 }), 3);
   assert.equal(samletTG({ beslag: 1, tetthet: 1, overflate: 1 }), 1);
+});
+
+test("uldalMålFeil: umulige mål gir melding, gyldige gir null", () => {
+  assert.equal(uldalMålFeil(1.2, 1.4, 0.1), null);
+  assert.equal(uldalMålFeil(0.6, 0.6, 0.1), null);
+  assert.match(uldalMålFeil(0, 1.4, 0.1) ?? "", /større enn 0/);      // tomt felt → Number("") = 0
+  assert.match(uldalMålFeil(1.2, 1.4, -0.1) ?? "", /negativ/);
+  assert.match(uldalMålFeil(0.1, 0.1, 0.1) ?? "", /for stor/);        // ga Uw = −1,1 før
+  assert.match(uldalMålFeil(1.2, 0.2, 0.1) ?? "", /for stor/);        // 2·karm = høyde → ingen glass
+  assert.equal(uldalMålFeil(1.2, 0.21, 0.1), null);                  // så vidt glass igjen
 });

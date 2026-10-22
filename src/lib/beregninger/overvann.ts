@@ -43,6 +43,8 @@ export const PIPE_TYPES = [
 
 /* ── Standard pipe diameters (mm) ── */
 export const STD_DIAMETERS = [100, 125, 150, 200, 250, 315, 400, 500];
+/** roundUpDiameter faller tilbake til største dimensjon; da er røret underdimensjonert og brukeren må varsles. */
+export const overStorsteDimensjon = (dCalc: number) => dCalc > STD_DIAMETERS[STD_DIAMETERS.length - 1];
 
 /* ── Default state ── */
 export const DEFAULT_SURFACES: Omit<Surface, "id">[] = [

@@ -171,6 +171,18 @@ export function beregnUw(bredde: number, høyde: number, karmBredde: number) {
   return { Ag, Af, lg, Aw, Uw, oppfyllerTEK17, prosentAvKrav };
 }
 
+/** Validering av vindusmål. Uten den ga umulige mål negativ Uw (lg < 0) eller NaN (tomme felt → Aw = 0). */
+export function uldalMålFeil(bredde: number, høyde: number, karmBredde: number): string | null {
+  if (!Number.isFinite(bredde) || !Number.isFinite(høyde) || bredde <= 0 || høyde <= 0) {
+    return "Bredde og høyde må være større enn 0.";
+  }
+  if (!Number.isFinite(karmBredde) || karmBredde < 0) return "Karmbredden kan ikke være negativ.";
+  if (2 * karmBredde >= Math.min(bredde, høyde)) {
+    return "Karmbredden er for stor: det blir ikke noe glass igjen. Karmen må være mindre enn halve bredden og høyden.";
+  }
+  return null;
+}
+
 /** Bredde på energiskala-stolpen (%) */
 export function skalaProsent(Uw: number): number {
   return Math.min(100, (Uw / SKALA_MAKS) * 100);

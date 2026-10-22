@@ -3,12 +3,12 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BlockMath } from "react-katex";
 import {
-  CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon, Badge, ResultValue, SectionLabel, EmptyState,
+  CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon, Badge, Alert, ResultValue, SectionLabel, EmptyState,
 } from "@/components/ui";
 import {
   type TGNivå, type Bygningsdel,
   TG_LABEL, TG_REF_TEKST, filtrerDeler, antallJa, tgFraAvvik, rapportTekst,
-  Ug, Uf, ψg, TEK17_KRAV, STANDARD_MÅL, beregnUw, skalaProsent, TEK17_MARKØR_PROSENT,
+  Ug, Uf, ψg, TEK17_KRAV, STANDARD_MÅL, beregnUw, uldalMålFeil, skalaProsent, TEK17_MARKØR_PROSENT,
   SJEKKPUNKTER, STANDARD_TG_SVAR, samletTG, SAMLET_TEKST,
 } from "@/lib/beregninger/tg";
 
@@ -166,6 +166,7 @@ function Uldal20550() {
   const [tgSvar, setTgSvar] = useState<Record<string, TGNivå>>(STANDARD_TG_SVAR);
 
   const { Ag, Af, lg, Aw, Uw, oppfyllerTEK17 } = beregnUw(bredde, høyde, karmBredde);
+  const målFeil = uldalMålFeil(bredde, høyde, karmBredde);
 
   const samlet = samletTG(tgSvar);
   const samletStil = TG_KLASSE[samlet];
@@ -209,6 +210,9 @@ function Uldal20550() {
           ))}
         </FieldGrid>
 
+        {målFeil ? (
+          <Alert tone="danger" title="Ugyldige mål">{målFeil}</Alert>
+        ) : (<>
         {/* Resultat */}
         <div
           aria-live="polite"
@@ -279,6 +283,7 @@ function Uldal20550() {
             </motion.div>
           )}
         </AnimatePresence>
+        </>)}
       </Panel>
 
       {/* TG-vurdering av Uldal-vinduet */}
