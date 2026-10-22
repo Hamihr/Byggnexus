@@ -9,6 +9,10 @@ import LoginButton from "@/components/LoginButton";
 import Icon from "@/components/ui/Icon";
 import { KALKULATORER, KATEGORIER } from "@/lib/kalkulatorer";
 import { apneSok } from "@/lib/sistBrukt";
+import {
+  Shield, ClipboardCheck, Workflow, Grid3x3, ScanSearch, HardHat, Hourglass, Activity, Network,
+  Layers, CloudRain, Thermometer, PiggyBank, Crosshair, ArrowRight, type LucideIcon,
+} from "lucide-react";
 
 const LENKER = [
   { href: "/kalkulatorer", label: "Alle kalkulatorer" },
@@ -38,7 +42,30 @@ function SokKnapp({ kompakt = false }: { kompakt?: boolean }) {
   );
 }
 
-/** Megameny med kalkulatorene gruppert etter kategori. */
+/** Megameny: tre kolonner, ett ikon og navn per kalkulator (som designskissen). */
+const MENY: { tittel: string; lenker: { href: string; navn: string; Ikon: LucideIcon }[] }[] = [
+  { tittel: "HMS og risiko", lenker: [
+    { href: "/ros", navn: "ROS-analyse", Ikon: Shield },
+    { href: "/sja", navn: "SJA-generator", Ikon: ClipboardCheck },
+    { href: "/bowtie", navn: "Bow tie-analyse", Ikon: Workflow },
+    { href: "/skaderisiko", navn: "Risikovurdering", Ikon: Grid3x3 },
+    { href: "/tg", navn: "TG-bibliotek", Ikon: ScanSearch },
+    { href: "/sha-plan", navn: "SHA-plangenerator", Ikon: HardHat },
+  ] },
+  { tittel: "Prosjektstyring", lenker: [
+    { href: "/pert-standard", navn: "Trippelanslag", Ikon: Hourglass },
+    { href: "/pert-avansert", navn: "Trippelanslag avansert", Ikon: Activity },
+    { href: "/wbs", navn: "WBS-kalkulator", Ikon: Network },
+  ] },
+  { tittel: "Tekniske beregninger", lenker: [
+    { href: "/u-verdi", navn: "U-verdi", Ikon: Layers },
+    { href: "/overvann", navn: "Overvann", Ikon: CloudRain },
+    { href: "/varmetap", navn: "Varmetap og energibehov", Ikon: Thermometer },
+    { href: "/lcc", navn: "LCC-kalkulator", Ikon: PiggyBank },
+    { href: "/koordinat", navn: "Koordinatkalkulator", Ikon: Crosshair },
+  ] },
+];
+
 function Megameny({ id, onLukk }: { id: string; onLukk: () => void }) {
   return (
     <motion.div
@@ -47,27 +74,19 @@ function Megameny({ id, onLukk }: { id: string; onLukk: () => void }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.16, ease: "easeOut" }}
-      className="absolute left-0 right-0 top-full border-b border-line bg-paper shadow-pop"
+      className="absolute left-4 lg:left-8 top-full mt-1 w-[min(60rem,calc(100%-4rem))] rounded-xl border border-line bg-paper shadow-pop overflow-hidden"
     >
-      <div className="mx-auto max-w-[80rem] px-6 lg:px-8 py-6 grid grid-cols-5 gap-6">
-        {KATEGORIER.map((kat) => (
-          <div key={kat.id} className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-steel mb-2">
-              <Icon name={kat.ikon} size={14} />
-              {kat.navn}
-            </p>
-            <ul className="flex flex-col gap-0.5">
-              {KALKULATORER.filter((k) => k.kategori === kat.id).map((k) => (
-                <li key={k.href}>
-                  <Link href={k.href} onClick={onLukk}
-                    className="group flex items-start gap-2.5 -mx-2 px-2 py-2 rounded-md hover:bg-mist">
-                    <span className="mt-0.5 grid place-items-center w-7 h-7 rounded-md bg-navy-100 text-navy shrink-0 group-hover:bg-navy group-hover:text-white transition-colors">
-                      <Icon name={k.ikon} size={15} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[0.8125rem] font-semibold text-navy leading-snug">{k.navn}</span>
-                      <span className="block text-[0.75rem] text-steel leading-snug line-clamp-2">{k.beskrivelse}</span>
-                    </span>
+      <div className="grid grid-cols-3 divide-x divide-line">
+        {MENY.map((kol) => (
+          <div key={kol.tittel} className="px-5 py-5">
+            <p className="px-3 mb-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel-700">{kol.tittel}</p>
+            <ul className="flex flex-col">
+              {kol.lenker.map(({ href, navn, Ikon }) => (
+                <li key={href}>
+                  <Link href={href} onClick={onLukk}
+                    className="group flex items-center gap-3 px-3 h-11 rounded-md text-[1rem] text-navy hover:bg-mist focus-visible:bg-mist">
+                    <Ikon size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 group-hover:text-orange group-focus-visible:text-orange transition-colors" aria-hidden />
+                    {navn}
                   </Link>
                 </li>
               ))}
@@ -75,13 +94,11 @@ function Megameny({ id, onLukk }: { id: string; onLukk: () => void }) {
           </div>
         ))}
       </div>
-      <div className="border-t border-line bg-mist">
-        <div className="mx-auto max-w-[80rem] px-6 lg:px-8 h-11 flex items-center justify-between text-[0.8125rem]">
-          <span className="text-steel">{KALKULATORER.length} kalkulatorer for bygg og anlegg</span>
-          <Link href="/kalkulatorer" onClick={onLukk} className="inline-flex items-center gap-1 font-semibold text-blue hover:underline underline-offset-2">
-            Se alle kalkulatorer <Icon name="arrow_forward" size={15} />
-          </Link>
-        </div>
+      <div className="flex items-center justify-between px-6 h-14 border-t border-line bg-mist text-[0.9375rem]">
+        <span className="text-steel-700">{KALKULATORER.length} verktøy basert på norske standarder</span>
+        <Link href="/kalkulatorer" onClick={onLukk} className="inline-flex items-center gap-2 font-semibold text-navy hover:text-orange-ink">
+          Se alle kalkulatorer <ArrowRight size={18} aria-hidden />
+        </Link>
       </div>
     </motion.div>
   );
@@ -171,7 +188,7 @@ export default function TopNav() {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-50 bg-paper border-b border-line">
-      <div className="mx-auto max-w-[80rem] h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-4">
+      <div className="relative mx-auto max-w-[80rem] h-16 px-4 sm:px-6 lg:px-8 flex items-center gap-4">
         <Link href="/" aria-label="ByggNexus – til forsiden" className="shrink-0 rounded-md">
           <Logo height="2rem" />
         </Link>
@@ -189,7 +206,7 @@ export default function TopNav() {
             Kalkulatorer
             <Icon name="expand_more" size={18} className={`transition-transform duration-200 ${megaÅpen ? "rotate-180" : ""}`} />
           </button>
-          {LENKER.slice(1).map((l) => {
+          {LENKER.slice(0, 1).map((l) => {
             const aktiv = pathname === l.href;
             return (
               <Link key={l.href} href={l.href} aria-current={aktiv ? "page" : undefined}
@@ -218,11 +235,11 @@ export default function TopNav() {
             <Icon name={mobilÅpen ? "close" : "menu"} size={24} />
           </button>
         </div>
+        <AnimatePresence>
+          {megaÅpen && <Megameny id={megaId} onLukk={() => setMegaÅpen(false)} />}
+        </AnimatePresence>
       </div>
 
-      <AnimatePresence>
-        {megaÅpen && <Megameny id={megaId} onLukk={() => setMegaÅpen(false)} />}
-      </AnimatePresence>
       <AnimatePresence>
         {mobilÅpen && <Mobilmeny id={mobilId} pathname={pathname} onLukk={() => setMobilÅpen(false)} />}
       </AnimatePresence>
