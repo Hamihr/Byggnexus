@@ -29,7 +29,7 @@ export const KATEGORIER: Kategori[] = [
   { id: "prosjekt", navn: "Prosjektstyring",          ikon: "account_tree",      beskrivelse: "Struktur, estimater og usikkerhet i prosjekter." },
   { id: "energi",   navn: "Bygningsfysikk og energi", ikon: "thermostat",        beskrivelse: "U-verdier, varmetap, energibehov og livssykluskostnad." },
   { id: "tilstand", navn: "Tilstand",                 ikon: "assignment",        beskrivelse: "Tilstandsgrader og vurdering av bygningsdeler." },
-  { id: "vann",     navn: "Vann og oppmåling",        ikon: "water_drop",        beskrivelse: "Overvann, dimensjonering og koordinatberegning." },
+  { id: "vann",     navn: "Vann og oppmåling",        ikon: "water_drop",        beskrivelse: "Overvannsmengde, rørdimensjonering og koordinatberegning." },
 ];
 
 export const KALKULATORER: Kalkulator[] = [
@@ -50,7 +50,7 @@ export const KALKULATORER: Kalkulator[] = [
   // Tilstand
   { href: "/tg",            navn: "TG-bibliotek",           ikon: "assignment",    kategori: "tilstand", standard: "NS 3424",               beskrivelse: "Tilstandsgrader TG0–TG3 for bygningsdeler, med U-verdivurdering.", sokeord: "tilstandsgrad tilstandsvurdering" },
   // Vann og oppmåling
-  { href: "/overvann",      navn: "Overvann",               ikon: "water_drop",    kategori: "vann",     standard: "Rasjonell metode",      beskrivelse: "Q = C · I · A · kf, rørdimensjonering og fordrøyningsvolum.", sokeord: "regnvann fordrøyning rør lod" },
+  { href: "/overvann",      navn: "Overvann",               ikon: "water_drop",    kategori: "vann",     standard: "Rasjonell metode",      beskrivelse: "Q = C · I · A · kf med sammensatt avrenningskoeffisient og rørdimensjonering etter Manning.", sokeord: "regnvann avrenning rør manning lod" },
   { href: "/koordinat",     navn: "Koordinatberegning",     ikon: "my_location",   kategori: "vann",                                        beskrivelse: "Polarmåling, polar/rettvinklet omregning og arealberegning.", sokeord: "landmåling gon polar areal" },
 ];
 
