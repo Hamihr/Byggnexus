@@ -44,17 +44,14 @@ export default function SavedProjects() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
-      if (!u) {
-        setCalcs([]);
-        setLaster(false);
-      }
+      setLaster(!!u);
+      if (!u) setCalcs([]);
     });
     return () => unsub();
   }, []);
 
   useEffect(() => {
     if (!user) return;
-    setLaster(true);
     const q = query(
       collection(db, "users", user.uid, "calculations"),
       orderBy("timestamp", "desc")

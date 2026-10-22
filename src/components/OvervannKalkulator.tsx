@@ -127,6 +127,8 @@ export default function OvervannKalkulator() {
       const raw = sessionStorage.getItem("overvann-data");
       if (raw) {
         const saved = JSON.parse(raw);
+        // Gjenoppretter fra sessionStorage etter hydrering; lazy init i useState ville gitt hydreringsfeil.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (saved.prosjekt !== undefined) setProsjekt(saved.prosjekt);
         if (saved.gjentaks !== undefined) setGjentaks(saved.gjentaks);
         if (saved.klimafaktor !== undefined) setKlimafaktor(saved.klimafaktor);

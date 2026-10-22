@@ -95,6 +95,8 @@ export default function SHAPlanGenerator() {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const d = JSON.parse(raw);
+        // Gjenoppretter fra sessionStorage etter hydrering; lazy init i useState ville gitt hydreringsfeil.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (d.prosjekt) setProsjekt(d.prosjekt);
         if (d.risikoer) setRisikoer(d.risikoer);
         if (d.fremdrift) setFremdrift(d.fremdrift);

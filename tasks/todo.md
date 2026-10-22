@@ -11,7 +11,7 @@
 ## Review
 - `npm run build` OK, 24 ruter. Alle 23 interne lenker gir 200. Gamle URL-er → 308 til /kalkulatorer.
 - 0 konsollfeil på 18 kalkulatorsider + forside + dashboard. PERT: a=4, m=6, b=14 → tₑ = 7,00 ✔.
-- ESLint: 31 gjenstående funn er eksisterende (setState i effect, <img>); ingen nye.
+- ESLint: 31 gjenstående funn er eksisterende (setState i effect, <img>); ingen nye. (Ryddet 2026-10-22, se «Opprydding» nederst.)
 - Ikke committet/deployet.
 
 # Fase 1b – Fjern 4 kalkulatorer (2026-10-22)
@@ -60,3 +60,11 @@
   skjulte innhold til JS lastet (nå CSS), doble sidetitler, NS 5814→5815 for Risikovurdering,
   dashbord viste lagrede U-verdier alltid som «ikke TEK17», feil «fordrøyningsvolum»-påstand i registeret.
 - Eksisterende feil i beregninger funnet av arbeiderne — IKKE rettet (krever brukers beslutning), se sluttrapport.
+
+# Opprydding – ESLint og README (2026-10-22)
+- [x] ESLint 7 → 0 funn
+  - useRecentTools, SavedProjects: fjernet setState i effect (avledet verdi / satt i auth-callback)
+  - Overvann, SHA-plan: gjenoppretting fra sessionStorage beholdt i effect (unngår hydreringsfeil), regel slått av med begrunnelse
+  - Logo: `<img>` → `next/image`
+  - layout: Material Symbols-ikonfont beholdt med display=block (hindrer at ikonnavn vises som tekst), regel slått av med begrunnelse
+- [x] README skrevet om fra Next.js-mal til prosjektbeskrivelse
