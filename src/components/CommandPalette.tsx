@@ -1,183 +1,167 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useId } from "react";
 import { useRouter } from "next/navigation";
-import { ALLE_VERKTØY } from "./Sidebar";
+import { AnimatePresence, motion } from "framer-motion";
+import { KALKULATORER, kategoriNavn, sokKalkulatorer, type Kalkulator } from "@/lib/kalkulatorer";
+import { APNE_SOK, useSistBrukt } from "@/lib/sistBrukt";
+import Icon from "@/components/ui/Icon";
 
-const TEAL = "#005147";
-
-interface Treff {
-  type: "verktøy";
-  href: string;
-  label: string;
-  sub: string;
-  ikon: string;
-}
-
-function leseSistBruktHrefs(): string[] {
-  if (typeof window === "undefined") return [];
-  try { return JSON.parse(localStorage.getItem("byggnexus-sist-brukt-v1") ?? "[]"); }
-  catch { return []; }
-}
-
+/** Søkepalett (Ctrl/⌘ + K) over de faktiske kalkulatorene. */
 export default function CommandPalette() {
   const router = useRouter();
+  const sistBrukt = useSistBrukt();
   const [åpen, setÅpen] = useState(false);
   const [query, setQuery] = useState("");
   const [valgt, setValgt] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const forrigeFokus = useRef<HTMLElement | null>(null);
+  const listId = useId();
 
-  // Åpne med Cmd+K / Ctrl+K
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        setÅpen(v => !v);
-        setQuery("");
-        setValgt(0);
-      }
-      if (e.key === "Escape") setÅpen(false);
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+  const åpne = useCallback(() => {
+    forrigeFokus.current = document.activeElement as HTMLElement;
+    setQuery("");
+    setValgt(0);
+    setÅpen(true);
+  }, []);
+  const lukk = useCallback(() => {
+    setÅpen(false);
+    forrigeFokus.current?.focus?.();
   }, []);
 
-  // Fokuser input når åpen
   useEffect(() => {
-    if (åpen) setTimeout(() => inputRef.current?.focus(), 50);
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (åpen) lukk(); else åpne();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    window.addEventListener(APNE_SOK, åpne);
+    return () => {
+      window.removeEventListener("keydown", handler);
+      window.removeEventListener(APNE_SOK, åpne);
+    };
+  }, [åpen, åpne, lukk]);
+
+  useEffect(() => {
+    if (åpen) requestAnimationFrame(() => inputRef.current?.focus());
   }, [åpen]);
 
-  const treff = useMemo((): Treff[] => {
-    const q = query.trim().toLowerCase();
-    const sistBrukt = leseSistBruktHrefs();
-
-    if (!q) {
-      // Uten søk: sist brukt øverst, deretter alle verktøy
-      const sistBruktVerktøy = sistBrukt
-        .map(h => ALLE_VERKTØY.find(v => v.href === h))
-        .filter(Boolean) as typeof ALLE_VERKTØY;
-      const resten = ALLE_VERKTØY.filter(v => !sistBrukt.includes(v.href));
+  const treff = useMemo((): { k: Kalkulator; sub: string }[] => {
+    if (!query.trim()) {
+      const sist = new Set(sistBrukt.map((k) => k.href));
       return [
-        ...sistBruktVerktøy.map(v => ({ type: "verktøy" as const, href: v.href, label: v.label, sub: "Sist brukt", ikon: v.ikon })),
-        ...resten.map(v => ({ type: "verktøy" as const, href: v.href, label: v.label, sub: "Verktøy", ikon: v.ikon })),
+        ...sistBrukt.map((k) => ({ k, sub: "Sist brukt" })),
+        ...KALKULATORER.filter((k) => !sist.has(k.href)).map((k) => ({ k, sub: kategoriNavn(k.kategori) })),
       ];
     }
+    return sokKalkulatorer(query).map((k) => ({ k, sub: kategoriNavn(k.kategori) }));
+  }, [query, sistBrukt]);
 
-    return ALLE_VERKTØY
-      .filter(v => v.label.toLowerCase().includes(q) || v.href.includes(q))
-      .map(v => ({ type: "verktøy", href: v.href, label: v.label, sub: "Verktøy", ikon: v.ikon }));
-  }, [query]);
-
-  const velg = useCallback((t: Treff) => {
-    router.push(t.href);
+  const velg = useCallback((k: Kalkulator) => {
     setÅpen(false);
-    setQuery("");
+    router.push(k.href);
   }, [router]);
 
-  // Tastaturnavigasjon i listen
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); setValgt(v => Math.min(v + 1, treff.length - 1)); }
-    if (e.key === "ArrowUp")   { e.preventDefault(); setValgt(v => Math.max(v - 1, 0)); }
-    if (e.key === "Enter" && treff[valgt]) velg(treff[valgt]);
-    if (e.key === "Escape") setÅpen(false);
+    if (e.key === "ArrowDown") { e.preventDefault(); setValgt((v) => Math.min(v + 1, treff.length - 1)); }
+    if (e.key === "ArrowUp")   { e.preventDefault(); setValgt((v) => Math.max(v - 1, 0)); }
+    if (e.key === "Enter" && treff[valgt]) velg(treff[valgt].k);
+    if (e.key === "Escape") { e.preventDefault(); lukk(); }
+    if (e.key === "Tab") e.preventDefault(); // hold fokus i dialogen
   };
 
-  // Scroll valgt element inn i syne
   useEffect(() => {
-    const el = listRef.current?.querySelector(`[data-idx="${valgt}"]`);
-    el?.scrollIntoView({ block: "nearest" });
+    listRef.current?.querySelector(`[data-idx="${valgt}"]`)?.scrollIntoView({ block: "nearest" });
   }, [valgt]);
 
-  if (!åpen) return null;
-
   return (
-    <div
-      onClick={() => setÅpen(false)}
-      style={{
-        position: "fixed", inset: 0, zIndex: 9000,
-        background: "rgba(10,20,18,0.55)",
-        backdropFilter: "blur(4px)",
-        display: "flex", alignItems: "flex-start", justifyContent: "center",
-        paddingTop: "clamp(4rem, 12vh, 8rem)",
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: "min(560px, 94vw)",
-          background: "#fff",
-          borderRadius: "1rem",
-          boxShadow: "0 24px 72px rgba(0,81,71,0.18), 0 4px 16px rgba(0,0,0,0.12)",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          maxHeight: "min(480px, 70vh)",
-        }}
-      >
-        {/* Søkefelt */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.875rem 1rem", borderBottom: "1px solid #e2e8f0" }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "20px", color: TEAL, flexShrink: 0 }}>search</span>
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={e => { setQuery(e.target.value); setValgt(0); }}
-            onKeyDown={handleKeyDown}
-            placeholder="Søk blant kalkulatorer…"
-            style={{
-              flex: 1, border: "none", outline: "none", fontSize: "1rem",
-              fontFamily: "Manrope, sans-serif", color: "#1e293b", background: "transparent",
-            }}
-          />
-          <kbd style={{ fontSize: "0.65rem", color: "#94a3b8", background: "#f1f5f9", padding: "2px 6px", borderRadius: "4px", border: "1px solid #e2e8f0", flexShrink: 0 }}>Esc</kbd>
-        </div>
-
-        {/* Resultatliste */}
-        <div ref={listRef} style={{ overflowY: "auto", flex: 1 }}>
-          {treff.length === 0 ? (
-            <div style={{ padding: "2rem 1rem", textAlign: "center", color: "#94a3b8", fontSize: "0.875rem" }}>
-              Ingen treff for «{query}»
+    <AnimatePresence>
+      {åpen && (
+        <motion.div
+          key="palett"
+          className="fixed inset-0 z-[9000] flex items-start justify-center px-3 pt-[clamp(4rem,12vh,8rem)] bg-navy/50"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          onMouseDown={lukk}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Søk etter kalkulator"
+            className="w-full max-w-[36rem] bg-paper rounded-xl border border-line shadow-pop overflow-hidden flex flex-col max-h-[min(30rem,72vh)]"
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 px-4 h-14 border-b border-line">
+              <Icon name="search" size={20} className="text-steel" />
+              <input
+                ref={inputRef}
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setValgt(0); }}
+                onKeyDown={handleKeyDown}
+                placeholder="Søk etter kalkulator, standard eller emne …"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-activedescendant={treff[valgt] ? `${listId}-${valgt}` : undefined}
+                aria-label="Søk etter kalkulator"
+                className="flex-1 bg-transparent outline-none text-[0.9375rem] text-navy placeholder:text-[#94A3B8]"
+              />
+              <button type="button" onClick={lukk} className="text-[0.6875rem] text-steel border border-line rounded px-1.5 py-0.5 hover:text-navy">
+                Esc
+              </button>
             </div>
-          ) : (
-            treff.map((t, i) => (
-              <div
-                key={t.href + i}
-                data-idx={i}
-                onClick={() => velg(t)}
-                onMouseEnter={() => setValgt(i)}
-                style={{
-                  display: "flex", alignItems: "center", gap: "0.75rem",
-                  padding: "0.625rem 1rem", cursor: "pointer",
-                  background: i === valgt ? "rgba(0,81,71,0.07)" : "transparent",
-                  borderLeft: i === valgt ? `3px solid ${TEAL}` : "3px solid transparent",
-                  transition: "background 80ms",
-                }}
-              >
-                <span
-                  className="material-symbols-outlined"
-                  style={{ fontSize: "18px", color: i === valgt ? TEAL : "#94a3b8", flexShrink: 0 }}
-                >{t.ikon}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: "0.875rem", fontWeight: 600, color: i === valgt ? TEAL : "#1e293b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {t.label}
-                  </div>
-                  <div style={{ fontSize: "0.7rem", color: "#94a3b8" }}>{t.sub}</div>
-                </div>
-                {i === valgt && (
-                  <kbd style={{ fontSize: "0.6rem", color: "#94a3b8", background: "#f1f5f9", padding: "2px 5px", borderRadius: "3px", border: "1px solid #e2e8f0", flexShrink: 0 }}>↵</kbd>
-                )}
-              </div>
-            ))
-          )}
-        </div>
 
-        {/* Footer-hint */}
-        <div style={{ padding: "0.5rem 1rem", borderTop: "1px solid #f1f5f9", display: "flex", gap: "1rem", fontSize: "0.65rem", color: "#cbd5e1" }}>
-          <span><kbd style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "3px", padding: "1px 4px" }}>↑↓</kbd> Naviger</span>
-          <span><kbd style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "3px", padding: "1px 4px" }}>↵</kbd> Åpne</span>
-          <span><kbd style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "3px", padding: "1px 4px" }}>⌘K</kbd> Veksle</span>
-        </div>
-      </div>
-    </div>
+            {treff.length === 0 ? (
+              <div className="px-4 py-10 text-center">
+                <p className="font-semibold text-navy">Ingen treff for «{query}»</p>
+                <p className="mt-1 text-[0.8125rem] text-steel">Prøv et annet ord, for eksempel «risiko», «U-verdi» eller «PERT».</p>
+              </div>
+            ) : (
+              <ul ref={listRef} id={listId} role="listbox" aria-label="Kalkulatorer" className="overflow-y-auto flex-1 py-1.5">
+                {treff.map(({ k, sub }, i) => {
+                  const aktiv = i === valgt;
+                  return (
+                    <li
+                      key={k.href + sub}
+                      id={`${listId}-${i}`}
+                      role="option"
+                      aria-selected={aktiv}
+                      data-idx={i}
+                      onClick={() => velg(k)}
+                      onMouseMove={() => setValgt(i)}
+                      className={`mx-1.5 flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer ${aktiv ? "bg-navy-100" : ""}`}
+                    >
+                      <span className={`grid place-items-center w-8 h-8 rounded-md shrink-0 ${aktiv ? "bg-navy text-white" : "bg-mist text-steel-700 border border-line"}`}>
+                        <Icon name={k.ikon} size={17} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[0.875rem] font-semibold text-navy truncate">{k.navn}</span>
+                        <span className="block text-[0.75rem] text-steel truncate">{sub}{k.standard ? ` · ${k.standard}` : ""}</span>
+                      </span>
+                      {aktiv && <Icon name="keyboard_return" size={16} className="text-steel" />}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="hidden sm:flex gap-4 px-4 py-2 border-t border-line text-[0.6875rem] text-steel">
+              <span><kbd className="num border border-line rounded px-1">↑↓</kbd> Naviger</span>
+              <span><kbd className="num border border-line rounded px-1">↵</kbd> Åpne</span>
+              <span><kbd className="num border border-line rounded px-1">Ctrl K</kbd> Lukk</span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

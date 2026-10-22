@@ -2,7 +2,14 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { PDF_LOGO_DATA, PDF_LOGO_RATIO } from "./pdfLogo";
 
-const TEAL_RGB: [number, number, number] = [0, 81, 71];
+// Merkefarger (samme som nettsiden): marineblå struktur, oransje aksent
+const NAVY_RGB: [number, number, number] = [7, 27, 51];
+const ORANGE_RGB: [number, number, number] = [255, 101, 0];
+const ORANGE_INK_RGB: [number, number, number] = [196, 74, 0];
+const MIST_RGB: [number, number, number] = [243, 246, 250];
+
+/** Merkefarger for komponenter som tegner egne PDF-er. */
+export const PDF_FARGER = { navy: NAVY_RGB, orange: ORANGE_RGB, orangeInk: ORANGE_INK_RGB, mist: MIST_RGB } as const;
 
 export interface PDFTable {
   title?: string;
@@ -51,8 +58,10 @@ export function drawPDFHeader(
 ): void {
   const margin = 14;
   const HEADER_H = 18;
-  doc.setFillColor(...TEAL_RGB);
+  doc.setFillColor(...NAVY_RGB);
   doc.rect(0, 0, pageW, HEADER_H, "F");
+  doc.setFillColor(...ORANGE_RGB);
+  doc.rect(0, HEADER_H - 0.8, pageW, 0.8, "F");
   const logoW = drawPDFLogo(doc, 6, 2, 11);
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
@@ -105,9 +114,9 @@ export function generateStandardPDF(config: PDFConfig): void {
     const boxW = Math.min(50, (pageW - 2 * margin) / config.keyResults.length);
     config.keyResults.forEach((kr, i) => {
       const bx = margin + i * (boxW + 2);
-      doc.setFillColor(240, 248, 246);
+      doc.setFillColor(...MIST_RGB);
       doc.roundedRect(bx, y, boxW, boxH, 2, 2, "F");
-      doc.setTextColor(...TEAL_RGB);
+      doc.setTextColor(...ORANGE_INK_RGB);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.text(kr.value, bx + 3, y + 9);
@@ -122,7 +131,7 @@ export function generateStandardPDF(config: PDFConfig): void {
   // ── Tables ───────────────────────────────────────────────────────────────────
   for (const table of config.tables) {
     if (table.title) {
-      doc.setTextColor(...TEAL_RGB);
+      doc.setTextColor(...NAVY_RGB);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.5);
       doc.text(table.title, margin, y);
@@ -134,7 +143,7 @@ export function generateStandardPDF(config: PDFConfig): void {
       head: [table.columns],
       body: table.rows.map((row) => row.map(String)),
       margin: { left: margin, right: margin, top: HEADER_H + 5 },
-      headStyles: { fillColor: TEAL_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
+      headStyles: { fillColor: NAVY_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
       bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: table.columnStyles,
@@ -252,9 +261,9 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
       const boxW = Math.min(50, (pageW - 2 * margin) / config.keyResults.length);
       config.keyResults.forEach((kr, i) => {
         const bx = margin + i * (boxW + 2);
-        doc.setFillColor(240, 248, 246);
+        doc.setFillColor(...MIST_RGB);
         doc.roundedRect(bx, y, boxW, boxH, 2, 2, "F");
-        doc.setTextColor(...TEAL_RGB);
+        doc.setTextColor(...ORANGE_INK_RGB);
         doc.setFont("helvetica", "bold");
         doc.setFontSize(11);
         doc.text(kr.value, bx + 3, y + 9);
@@ -273,7 +282,7 @@ export async function generateByggNexusPDF(config: HybridPDFConfig): Promise<voi
       head: [config.table.columns],
       body: config.table.rows.map((r) => r.map(String)),
       margin: { left: margin, right: margin, top: HEADER_H + 5 },
-      headStyles: { fillColor: TEAL_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
+      headStyles: { fillColor: NAVY_RGB, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold" },
       bodyStyles: { fontSize: 7.5, textColor: [50, 50, 50] },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: config.table.columnStyles,

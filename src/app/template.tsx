@@ -1,16 +1,10 @@
 "use client";
 
 /**
- * template.tsx — Global sideovergang for alle ruter i ByggNexus
- *
- * Next.js App Router re-mountes template.tsx ved hvert rutebytte,
- * noe som gjør AnimatePresence unødvendig her — motion.div sin
- * initial/animate er nok for en ren fade-in-slide-up på alle 21 ruter.
- *
- * Reduced-motion håndteres av MotionProvider (<MotionConfig reducedMotion="user">)
- * høyere opp i treet — ingen ekstra logikk trengs her.
- *
- * I tillegg loggfører vi verktøybesøk for innloggede brukere (recentTools).
+ * template.tsx — Global sideovergang for alle ruter i ByggNexus.
+ * Re-mountes ved hvert rutebytte; kort fade inn. Reduced motion håndteres
+ * av MotionProvider (<MotionConfig reducedMotion="user">).
+ * Loggfører også verktøybesøk for innloggede brukere (recentTools).
  */
 
 import { useEffect, useState } from "react";
@@ -20,7 +14,7 @@ import { PAGE_ANIMATE, PAGE_INITIAL, PAGE_TRANSITION } from "@/lib/animations";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useTrackToolVisit } from "@/hooks/useRecentTools";
-import { ALLE_VERKTØY } from "@/components/Sidebar";
+import { finnKalkulator } from "@/lib/kalkulatorer";
 
 export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -31,22 +25,11 @@ export default function Template({ children }: { children: React.ReactNode }) {
     return () => unsub();
   }, []);
 
-  // Slå opp gjeldende verktøy fra den sentrale listen
-  const currentTool = ALLE_VERKTØY.find((v) => v.href === pathname);
-  useTrackToolVisit(
-    userId,
-    currentTool?.href ?? "",
-    currentTool?.label ?? "",
-    currentTool?.ikon ?? ""
-  );
+  const currentTool = finnKalkulator(pathname);
+  useTrackToolVisit(userId, currentTool?.href ?? "", currentTool?.navn ?? "", currentTool?.ikon ?? "");
 
   return (
-    <motion.div
-      initial={PAGE_INITIAL}
-      animate={PAGE_ANIMATE}
-      transition={PAGE_TRANSITION}
-      style={{ minHeight: "100%" }}
-    >
+    <motion.div initial={PAGE_INITIAL} animate={PAGE_ANIMATE} transition={PAGE_TRANSITION} className="min-h-full">
       {children}
     </motion.div>
   );

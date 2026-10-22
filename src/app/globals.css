@@ -1,125 +1,221 @@
 @import 'katex/dist/katex.min.css';
 @import "tailwindcss";
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   ByggNexus designsystem — «Blueprint Studio»
+   Marineblått gir struktur, oransje markerer handlinger og nøkkelverdier.
+   ═══════════════════════════════════════════════════════════════════════════ */
 @theme {
-  --color-primary: #005147;
-  --color-primary-container: #4e8f87;
+  /* Merkefarger (fra logoen) */
+  --color-navy: #071B33;
+  --color-navy-800: #0B2545;
+  --color-navy-700: #12325A;
+  --color-navy-100: #E6ECF4;
+  --color-orange: #FF6500;          /* flater, aksenter, primærknapp (med marineblå tekst) */
+  --color-orange-600: #E85B00;      /* hover på oransje flater */
+  --color-orange-ink: #C44A00;      /* oransje TEKST på hvitt — 4.8:1 kontrast */
+  --color-orange-50: #FFF3EA;
+  --color-blue: #3563F6;            /* lenker, sekundære aksenter, diagram */
+  --color-blue-50: #EEF2FE;
+  --color-paper: #FFFFFF;
+  --color-mist: #F3F6FA;            /* sidebakgrunn */
+  --color-steel: #64748B;           /* hjelpetekst, etiketter */
+  --color-steel-700: #475569;
+  --color-line: #DFE6F0;            /* rammer og skillelinjer */
+  --color-line-strong: #C9D3E1;
+
+  /* Status */
+  --color-ok: #0F7B4F;
+  --color-ok-50: #E8F6EF;
+  --color-warn: #A15C00;
+  --color-warn-50: #FFF6E5;
+  --color-danger: #C21F32;
+  --color-danger-50: #FDECEE;
+
+  /* Eldre tokens — beholdt som alias slik at gjenværende var()-bruk følger ny palett */
+  --color-primary: #071B33;
+  --color-primary-container: #12325A;
   --color-on-primary: #ffffff;
-  --color-surface: #fdfcfb;
+  --color-surface: #F3F6FA;
   --color-surface-lowest: #ffffff;
-  --color-surface-low: #f0f4f3;
-  --color-surface-container: #e8eeec;
-  --color-surface-high: #dfe7e4;
-  --color-surface-highest: #d6e1de;
-  --color-surface-variant: #d6e1de;
-  --color-secondary: #3f6560;
-  --color-secondary-container: #c2ebe3;
-  --color-on-secondary-container: #456b66;
-  --color-tertiary: #924628;
-  --color-tertiary-container: #b05e3d;
-  --color-accent: #723521;
-  --color-on-surface: #1a1c1c;
-  --color-on-surface-variant: #3d4947;
-  --color-outline: #6d7a77;
-  --color-outline-variant: #bcc9c6;
-  --color-error: #ba1a1a;
-  --color-error-container: #ffdad6;
+  --color-surface-low: #F3F6FA;
+  --color-surface-container: #E9EEF5;
+  --color-surface-high: #DFE6F0;
+  --color-surface-highest: #D3DCE8;
+  --color-surface-variant: #DFE6F0;
+  --color-secondary: #12325A;
+  --color-secondary-container: #E6ECF4;
+  --color-on-secondary-container: #12325A;
+  --color-tertiary: #C44A00;
+  --color-tertiary-container: #FF6500;
+  --color-accent: #C44A00;
+  --color-on-surface: #071B33;
+  --color-on-surface-variant: #475569;
+  --color-outline: #64748B;
+  --color-outline-variant: #DFE6F0;
+  --color-error: #C21F32;
+  --color-error-container: #FDECEE;
 
-  --font-sans: "Manrope", sans-serif;
+  /* Typografi (variabler settes av next/font i layout.tsx) */
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-display: var(--font-manrope), "Manrope", var(--font-inter), sans-serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
 
-  --radius-DEFAULT: 0.25rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
-  --radius-full: 9999px;
+  /* Form */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
 
-  --shadow-card: 0 12px 32px rgba(0, 81, 71, 0.06), 0 2px 8px rgba(0, 81, 71, 0.03);
-  --shadow-card-hover: 0 20px 48px rgba(0, 81, 71, 0.10), 0 4px 16px rgba(0, 81, 71, 0.05);
+  --shadow-card: 0 1px 2px rgba(7, 27, 51, 0.04), 0 1px 1px rgba(7, 27, 51, 0.03);
+  --shadow-card-hover: 0 8px 24px rgba(7, 27, 51, 0.08), 0 2px 6px rgba(7, 27, 51, 0.04);
+  --shadow-pop: 0 16px 48px rgba(7, 27, 51, 0.16), 0 4px 12px rgba(7, 27, 51, 0.06);
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
-    background-color: var(--color-surface);
-    color: var(--color-on-surface);
+    background-color: var(--color-mist);
+    color: var(--color-navy);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: var(--color-navy);
+    letter-spacing: -0.02em;
+  }
+  /* Tydelig tastaturfokus overalt */
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-orange-50);
+    color: var(--color-navy);
+  }
+  input[type="number"] {
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @layer components {
-  .nav-link {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--color-on-surface-variant);
-    transition: all 150ms;
+  /* Tekniske tall og enheter */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
-  .nav-link:hover {
-    background-color: var(--color-surface-container);
-    color: var(--color-on-surface);
+
+  /* Blueprint-rutenett (diskret bakgrunn i hero/topp) */
+  .blueprint-grid {
+    background-image:
+      linear-gradient(rgba(7, 27, 51, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(7, 27, 51, 0.045) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
-  .nav-link-active {
-    background-color: var(--color-secondary-container);
-    color: var(--color-primary);
-    font-weight: 600;
-  }
+
+  /* ── Eldre klasser, restylet til nytt system ── */
   .card {
-    background-color: var(--color-surface-lowest);
-    border-radius: 1.5rem;
+    background-color: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl);
     padding: 1.5rem;
     box-shadow: var(--shadow-card);
   }
   .input-field {
     width: 100%;
-    background-color: var(--color-surface-low);
-    border-bottom: 2px solid transparent;
-    border-radius: 0.5rem 0.5rem 0 0;
-    padding: 0.75rem 1rem;
-    color: var(--color-on-surface);
-    transition: all 200ms;
+    background-color: var(--color-paper);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    padding: 0.625rem 0.75rem;
+    color: var(--color-navy);
+    font-size: 0.875rem;
+    transition: border-color 150ms, box-shadow 150ms;
     outline: none;
   }
+  .input-field:hover {
+    border-color: var(--color-steel);
+  }
   .input-field:focus {
-    border-bottom-color: var(--color-primary);
+    border-color: var(--color-blue);
+    box-shadow: 0 0 0 3px rgba(53, 99, 246, 0.15);
   }
   .input-field::placeholder {
-    color: var(--color-outline);
+    color: #94A3B8;
   }
   .btn-primary {
-    background: linear-gradient(to right, var(--color-primary), var(--color-primary-container));
-    color: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--color-orange);
+    color: var(--color-navy);
     font-weight: 600;
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.75rem;
-    transition: all 150ms;
-    box-shadow: var(--shadow-card);
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-md);
+    transition: background-color 150ms;
   }
   .btn-primary:hover {
-    opacity: 0.9;
+    background-color: var(--color-orange-600);
   }
   .btn-secondary {
-    background-color: var(--color-secondary-container);
-    color: var(--color-on-secondary-container);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--color-paper);
+    color: var(--color-navy);
+    border: 1px solid var(--color-line-strong);
     font-weight: 600;
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.75rem;
-    transition: all 150ms;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-md);
+    transition: border-color 150ms, background-color 150ms;
   }
   .btn-secondary:hover {
-    background-color: var(--color-surface-high);
+    border-color: var(--color-navy);
   }
   .section-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--color-outline);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--color-steel);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
   }
-  /* Material Symbols Outlined — explicit ligature activation */
+
+  /* Tabeller i kalkulatorene */
+  .bn-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.8125rem;
+  }
+  .bn-table th {
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-steel);
+    background: var(--color-mist);
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    white-space: nowrap;
+  }
+  .bn-table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+    color: var(--color-navy);
+  }
+  .bn-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  /* Material Symbols — eksplisitt ligatur-aktivering */
   .material-symbols-outlined {
     font-family: 'Material Symbols Outlined', sans-serif;
     font-weight: normal;
@@ -135,8 +231,9 @@
     -webkit-font-feature-settings: 'liga' 1;
     font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
     -webkit-font-smoothing: antialiased;
+    user-select: none;
   }
-  /* Hide KaTeX MathML accessibility layer (screen-reader only) to prevent visual doubling */
+  /* Skjul KaTeX MathML-laget visuelt (kun skjermleser) for å unngå dobbel visning */
   .katex .katex-mathml {
     position: absolute;
     width: 1px;
@@ -150,159 +247,50 @@
   }
 }
 
-/* ── Technical Artisan: subtilt dot-rutenett for store bento-kort ── */
-.bento-tech-grid {
-  background-image: radial-gradient(circle, rgba(0, 81, 71, 0.055) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
-
-/* ── Bento-grid kolonne-hjelpere ── */
-.bento-col-3  { grid-column: span 3; }
-.bento-col-4  { grid-column: span 4; }
-.bento-col-5  { grid-column: span 5; }
-.bento-col-6  { grid-column: span 6; }
-.bento-col-7  { grid-column: span 7; }
-.bento-col-8  { grid-column: span 8; }
-.bento-col-12 { grid-column: span 12; }
-.bento-skurve { grid-column: span 8; }
-.bento-risiko { grid-column: span 4; }
-
-@media (max-width: 900px) {
-  .bento-col-3, .bento-col-4, .bento-col-5,
-  .bento-col-6, .bento-col-7, .bento-col-8,
-  .bento-skurve, .bento-risiko { grid-column: span 12; }
-}
-
 /* ── Steg-for-steg reveal-animasjon (VisBeregning steps-modus) ── */
 @keyframes fadeInStep {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Skeleton shimmer for lazy-loaded komponenter ── */
+/* ── Skeleton shimmer for lazy-lastede komponenter ── */
 @keyframes skeleton-shimmer {
   0%   { background-position: -600px 0; }
   100% { background-position:  600px 0; }
 }
 .bento-skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-surface-low) 0%,
-    var(--color-surface-container) 50%,
-    var(--color-surface-low) 100%
-  );
+  background: linear-gradient(90deg, var(--color-mist) 0%, var(--color-line) 50%, var(--color-mist) 100%);
   background-size: 1200px 100%;
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
-  border-radius: 1.5rem;
+  border-radius: var(--radius-xl);
 }
 
-/* ── Responsiv navigasjon ── */
-.mobile-glass-header {
-  display: none;
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 60;
-  background: rgba(253, 252, 251, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  padding: 0.875rem 1.25rem;
-  align-items: center;
-  gap: 1rem;
-  border-bottom: 1px solid rgba(188, 201, 198, 0.18);
-}
-
-/* sidebar-wrapper posisjonering — transform/transition håndteres av Framer Motion i AppShell.tsx */
-.sidebar-wrapper-static {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 16rem;
-  z-index: 50;
-}
-
-.sidebar-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 49;
-  background: rgba(23, 28, 31, 0.38);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  animation: fade-in 200ms ease;
-}
-@keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.app-main {
-  flex: 1;
-  overflow-y: auto;
-  background-color: var(--color-surface);
-  margin-left: 16rem;
-  min-height: 100vh;
-}
-
-@media (max-width: 768px) {
-  .mobile-glass-header { display: flex; }
-
-  /* sidebar transform håndteres av Framer Motion — ingen CSS transform her */
-
-  .app-main {
-    margin-left: 0;
-    padding-top: 3.75rem; /* kompensasjon for glassmeny */
-  }
-}
-
-/* ── Landing page layout ── */
-.landing-hero-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  align-items: center;
-  gap: 3rem;
-}
-
-.landing-hero-right {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .landing-hero-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .landing-hero-right {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding-top: 5rem;
-    padding-left: 2rem;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @media print {
-  /* Hide sidebar, nav, and print button itself */
-  aside,
+  /* Skjul navigasjon og utskriftsknapper */
+  header,
   nav,
+  footer,
   .print-hide {
     display: none !important;
   }
-  /* Force all "Vis beregning" panels open */
+  /* Tving alle «Vis beregning»-paneler åpne */
   .vis-beregning-innhold {
     display: block !important;
   }
-  /* Clean white background */
   body,
   main {
     background: white !important;
     overflow: visible !important;
   }
-  /* Make main fill full width */
-  main {
-    flex: 1 1 100% !important;
-  }
-  /* Remove card shadows for print */
   .card {
     box-shadow: none !important;
     border: 1px solid #ddd;

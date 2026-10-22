@@ -5,6 +5,11 @@ import MotionProvider from "@/components/MotionProvider";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Analytics } from "@vercel/analytics/react";
 import { Toaster } from "react-hot-toast";
+import { Inter, Manrope, IBM_Plex_Mono } from "next/font/google";
+
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+const manrope = Manrope({ subsets: ["latin"], display: "swap", variable: "--font-manrope" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.byggnexus.com"),
@@ -42,14 +47,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="no">
+    <html lang="nb" className={`${inter.variable} ${manrope.variable} ${plexMono.variable}`}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
         <link
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block"
           rel="stylesheet"
@@ -64,8 +65,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Toaster
           position="bottom-right"
           toastOptions={{
-            style: { fontFamily: "Manrope, sans-serif", fontSize: "0.875rem" },
-            success: { iconTheme: { primary: "#005147", secondary: "#fff" } },
+            style: { fontFamily: "var(--font-sans)", fontSize: "0.875rem", color: "#071B33", border: "1px solid #DFE6F0" },
+            success: { iconTheme: { primary: "#0F7B4F", secondary: "#fff" } },
           }}
         />
         <Analytics />

@@ -14,10 +14,10 @@ import type { Variants, Transition } from "framer-motion";
 // PAGE TRANSITIONS — brukes av src/app/template.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const PAGE_INITIAL  = { opacity: 0, y: 12 };
+export const PAGE_INITIAL  = { opacity: 0, y: 6 };
 export const PAGE_ANIMATE  = { opacity: 1, y: 0  };
 export const PAGE_EXIT     = { opacity: 0, y: -6 };
-export const PAGE_TRANSITION: Transition = { duration: 0.28, ease: "easeOut" };
+export const PAGE_TRANSITION: Transition = { duration: 0.2, ease: "easeOut" };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FADE & SLIDE — generelle scroll-reveal animasjoner
