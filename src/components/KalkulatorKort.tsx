@@ -34,7 +34,7 @@ export default function KalkulatorKort({ k, visKategori = false }: { k: Kalkulat
         <div className="mt-4 flex items-center justify-between text-[0.8125rem]">
           {visKategori ? <span className="text-steel">{kategoriNavn(k.kategori)}</span> : <span />}
           <span className="inline-flex items-center gap-1 font-semibold text-navy group-hover:text-orange-ink transition-colors">
-            Åpne
+            Åpne kalkulator
             <Icon name="arrow_forward" size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </span>
         </div>

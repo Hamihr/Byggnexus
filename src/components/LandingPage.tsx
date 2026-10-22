@@ -84,8 +84,8 @@ export default function LandingPage() {
     <div>
       {/* ── Hero ── */}
       <section className="relative overflow-hidden border-b border-line bg-paper">
-        <div className="absolute inset-0 blueprint-grid [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden />
-        <div className="relative mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="absolute inset-0 blueprint-grid opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" aria-hidden />
+        <div className="relative mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 h-7 px-2.5 rounded-sm bg-orange-50 text-orange-ink text-[0.75rem] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden />
@@ -136,31 +136,12 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Sist brukt (lokalt) ── */}
-      {sistBrukt.length > 0 && (
-        <section aria-labelledby="sist-brukt" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 pt-8">
-          <h2 id="sist-brukt" className="flex items-center gap-2 text-[0.8125rem] font-semibold text-steel font-sans">
-            <Icon name="history" size={17} /> Sist brukt
-          </h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {sistBrukt.map((k) => (
-              <li key={k.href}>
-                <Link href={k.href} className="inline-flex items-center gap-2 h-9 pl-2 pr-3 rounded-md border border-line bg-paper text-[0.8125rem] font-medium text-navy hover:border-navy transition-colors">
-                  <Icon name={k.ikon} size={17} className="text-orange-ink" />
-                  {k.navn}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {/* ── Kalkulatorer ── */}
-      <section id="kalkulatorer" aria-labelledby="kalk-tittel" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 py-10 sm:py-14 scroll-mt-20">
+      <section id="kalkulatorer" aria-labelledby="kalk-tittel" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 pt-10 pb-12 sm:pt-12 sm:pb-16 scroll-mt-20">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-6">
           <div>
-            <h2 id="kalk-tittel" className="text-[1.5rem] sm:text-[1.75rem] font-extrabold">Velg kalkulator</h2>
-            <p className="mt-1 text-[0.9375rem] text-steel">Fem fagområder — alt du trenger for prosjektering og dokumentasjon.</p>
+            <h2 id="kalk-tittel" className="text-[1.5rem] sm:text-[1.75rem] font-extrabold">Finn riktig kalkulator</h2>
+            <p className="mt-1 text-[0.9375rem] text-steel">Velg et fagområde eller søk etter det du skal beregne.</p>
           </div>
           <Segmented<Filter>
             label="Filtrer etter kategori"
@@ -190,6 +171,25 @@ export default function LandingPage() {
           </div>
         )}
       </section>
+
+      {/* ── Sist brukt (lokalt) ── */}
+      {sistBrukt.length > 0 && (
+        <section aria-labelledby="sist-brukt" className="mx-auto max-w-[80rem] px-4 sm:px-6 lg:px-8 pb-12">
+          <h2 id="sist-brukt" className="flex items-center gap-2 text-[0.8125rem] font-semibold text-steel font-sans">
+            <Icon name="history" size={17} /> Sist brukt
+          </h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {sistBrukt.map((k) => (
+              <li key={k.href}>
+                <Link href={k.href} className="inline-flex items-center gap-2 h-9 pl-2 pr-3 rounded-md border border-line bg-paper text-[0.8125rem] font-medium text-navy hover:border-navy transition-colors">
+                  <Icon name={k.ikon} size={17} className="text-orange-ink" />
+                  {k.navn}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* ── Bakgrunn ── */}
       <section aria-labelledby="bakgrunn" className="border-t border-line bg-paper">
