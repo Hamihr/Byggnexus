@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "./Sidebar";
 import CommandPalette from "./CommandPalette";
+import Logo from "@/components/Logo";
 import {
   SIDEBAR_OPEN,
   SIDEBAR_CLOSE,
@@ -64,8 +65,8 @@ export default function AppShell({ children }: Props) {
           </span>
         </motion.button>
 
-        <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
-          <img src="/logo.svg" alt="ByggNexus" style={{ height: "2rem", width: "auto" }} />
+        <Link href="/" aria-label="ByggNexus – til forsiden" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
+          <Logo height="2rem" />
         </Link>
       </header>
 

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useMemo, useEffect } from "react";
+import Logo from "@/components/Logo";
 
 const SIST_BRUKT_KEY = "byggnexus-sist-brukt-v1";
 const MAX_SIST = 3;
@@ -154,8 +155,8 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
 
       {/* Logo */}
       <div style={{ padding: "1.5rem 1.5rem 1rem" }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
-          <img src="/logo.svg" alt="ByggNexus" style={{ height: "2.25rem", width: "auto" }} />
+        <Link href="/" aria-label="ByggNexus – til forsiden" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+          <Logo height="2.25rem" />
         </Link>
         <p style={{ fontSize: "0.7rem", color: "var(--color-outline)", marginTop: "0.25rem" }}>
           Kalkulatorer for bygg og anlegg

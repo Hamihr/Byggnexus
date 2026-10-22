@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ITEM } from "@/lib/animations";
 import LoginButton from "@/components/LoginButton";
+import Logo from "@/components/Logo";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // KONSTANTER
@@ -192,8 +193,8 @@ export default function LandingPage() {
       >
         <div style={{ maxWidth: "75rem", margin: "0 auto", padding: "1rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           {/* Logo */}
-          <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
-            <img src="/logo.svg" alt="ByggNexus" style={{ height: "1.75rem", width: "auto" }} />
+          <Link href="/" aria-label="ByggNexus – til forsiden" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
+            <Logo height="1.75rem" />
           </Link>
 
           {/* Nav-lenker */}
