@@ -71,8 +71,8 @@ export default function OmSide() {
         </section>
 
         <Alert tone="warn" title="Viktig merknad">
-          Dette er et <strong>pedagogisk verktøy</strong> utviklet for studenter. Verktøyet er ment
-          som støtte i læringsprosessen og for akademiske oppgaver. Alle kritiske beregninger i
+          ByggNexus er et beregnings- og dokumentasjonsverktøy for studenter og fagfolk. Resultatene
+          er beslutningsstøtte og erstatter ikke faglig kontroll. Alle kritiske beregninger i
           reelle prosjekter må kontrolleres mot gjeldende standarder (NS, Eurokoder, NS&nbsp;5814
           osv.) og skal alltid utføres og godkjennes av ansvarlig prosjekterende i henhold til{" "}
           <em>plan- og bygningsloven</em>.
