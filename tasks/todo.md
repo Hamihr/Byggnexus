@@ -94,3 +94,7 @@
 - [ ] 5. Resten av kalkulatorene
 - [ ] 6. Oversikt, dashbord, PDF for alle + 4 nye eksporter
 - [ ] 7. QA
+
+## Funn i beregningslogikk (ikke endret — krever faglig avklaring)
+- Varmetap (`src/lib/beregninger/varmetap.ts`): `q_limit = bra <= 250 ? 95 : 95 + 1400/bra`. TEK17 § 14-2 energiramme for småhus er etter vår forståelse 100 + 1600/m² oppvarmet BRA. Vises nå som «grenseverdi i verktøyet», ikke som TEK17-oppfyllelse.
+- Varmetap: `TEK17_U.vindu = 0.80` (tiltaksmodellen); minstekravet i § 14-3 er 1,2 W/m²K.
