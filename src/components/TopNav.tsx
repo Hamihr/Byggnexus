@@ -7,7 +7,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, u
 import Logo from "@/components/Logo";
 import LoginButton from "@/components/LoginButton";
 import Icon from "@/components/ui/Icon";
-import { KALKULATORER, KATEGORIER, finnKalkulator } from "@/lib/kalkulatorer";
+import { KALKULATORER, KATEGORIER, finnKalkulator, kategoriNavn, type KategoriId } from "@/lib/kalkulatorer";
 import { apneSok } from "@/lib/sistBrukt";
 import { ArrowRight } from "lucide-react";
 import { EASE_UT } from "@/lib/bevegelse";
@@ -46,12 +46,21 @@ function SokKnapp({ kompakt = false }: { kompakt?: boolean }) {
   );
 }
 
-/** Megameny: tre kolonner, ett ikon og navn per kalkulator (som designskissen). Navn hentes fra registeret. */
-const MENY: { tittel: string; hrefs: string[] }[] = [
-  { tittel: "HMS og risiko", hrefs: ["/ros", "/sja", "/bowtie", "/skaderisiko", "/tg", "/sha-plan"] },
-  { tittel: "Prosjektstyring", hrefs: ["/pert-standard", "/pert-avansert", "/wbs"] },
-  { tittel: "Tekniske beregninger", hrefs: ["/u-verdi", "/overvann", "/varmetap", "/lcc", "/koordinat", "/snolast"] },
-];
+/**
+ * Megameny: kategoriene fra registeret (samme som oversikten og bunnteksten),
+ * fordelt på tre kolonner. Kategorier som ikke er plassert her havner i siste kolonne.
+ */
+const KOLONNER: KategoriId[][] = [["hms"], ["prosjekt", "konstruksjon", "tilstand"], ["energi", "vann"]];
+const MENY: { id: KategoriId; tittel: string; hrefs: string[] }[][] = (() => {
+  const plassert = new Set(KOLONNER.flat());
+  const kolonner = KOLONNER.map((k) => [...k]);
+  for (const k of KATEGORIER) if (!plassert.has(k.id)) kolonner[kolonner.length - 1].push(k.id);
+  return kolonner.map((ids) => ids.map((id) => ({
+    id,
+    tittel: kategoriNavn(id),
+    hrefs: KALKULATORER.filter((x) => x.kategori === id).map((x) => x.href),
+  })).filter((g) => g.hrefs.length > 0));
+})();
 
 function Megameny({
   id, onLukk, opprinnelse, pilX, lenkeRef, onPekerInn, onPekerUt,
@@ -87,24 +96,28 @@ function Megameny({
       <div className="relative rounded-lg border border-line bg-paper shadow-pop overflow-hidden">
         <div className="grid grid-cols-3 divide-x divide-line">
           {MENY.map((kol, ki) => (
-            <div key={kol.tittel} className="px-5 py-5">
-              <p className="px-3 mb-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel-700">{kol.tittel}</p>
-              <ul className="flex flex-col">
-                {kol.hrefs.map((href, hi) => (
-                  <motion.li
-                    key={href}
-                    initial={{ opacity: 0, y: redusert ? 0 : 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2, ease: EASE_UT, delay: redusert ? 0 : 0.03 * ki + 0.015 * hi }}
-                  >
-                    <Link href={href} onClick={onLukk} ref={ki === 0 && hi === 0 ? lenkeRef : undefined}
-                      className="group flex items-center gap-3 px-3 h-11 rounded-md text-[1rem] text-navy outline-none transition-colors duration-150 hover:bg-mist focus-visible:bg-mist focus-visible:ring-2 focus-visible:ring-blue/40">
-                      <KalkulatorIkon href={href} size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 transition-colors group-hover:text-orange group-focus-visible:text-orange" />
-                      {finnKalkulator(href)?.navn}
-                    </Link>
-                  </motion.li>
-                ))}
-              </ul>
+            <div key={ki} className="px-5 py-5 flex flex-col gap-5">
+              {kol.map((gruppe, gi) => (
+                <div key={gruppe.id}>
+                  <p className="px-3 mb-2 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel-700">{gruppe.tittel}</p>
+                  <ul className="flex flex-col">
+                    {gruppe.hrefs.map((href, hi) => (
+                      <motion.li
+                        key={href}
+                        initial={{ opacity: 0, y: redusert ? 0 : 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.2, ease: EASE_UT, delay: redusert ? 0 : 0.03 * ki + 0.015 * (gi * 3 + hi) }}
+                      >
+                        <Link href={href} onClick={onLukk} ref={ki === 0 && gi === 0 && hi === 0 ? lenkeRef : undefined}
+                          className="group flex items-center gap-3 px-3 h-11 rounded-md text-[1rem] text-navy outline-none transition-colors duration-150 hover:bg-mist focus-visible:bg-mist focus-visible:ring-2 focus-visible:ring-blue/40">
+                          <KalkulatorIkon href={href} size={20} strokeWidth={1.5} className="shrink-0 text-steel-700 transition-colors group-hover:text-orange group-focus-visible:text-orange" />
+                          {finnKalkulator(href)?.navn}
+                        </Link>
+                      </motion.li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           ))}
         </div>

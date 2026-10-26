@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useProjectSync } from "@/hooks/useProjectSync";
 import { AnimatedTbody, AnimatedRow } from "@/components/AnimatedTable";
 import BegrepTooltip from "@/components/Tooltip";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -223,12 +222,8 @@ export default function ROSAnalyse() {
   const [rader, setRader]         = useState<ROSRad[]>([STANDARD_RAD]);
   const [pdfLaster, setPdfLaster] = useState(false);
   const [filter, setFilter]       = useState<FilterType>("alle");
-  const [user, setUser]           = useState<User | null>(null);
+  const user = useBruker();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   const draftData = useMemo(() => ({ ansvarlig, rader }), [ansvarlig, rader]);
 

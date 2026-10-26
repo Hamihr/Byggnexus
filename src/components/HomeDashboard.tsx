@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBrukertilstand } from "@/lib/bruker";
 import { finnKalkulator, kategoriNavn, KALKULATORER, type Kalkulator } from "@/lib/kalkulatorer";
 import { useSistBrukt } from "@/lib/sistBrukt";
 import RecentTools from "@/components/RecentTools";
@@ -40,13 +39,9 @@ export default function HomeDashboard() {
   // Klokkeslett/dato leses i nettleseren (serveren rendrer en nøytral hilsen)
   const hilsen = useSyncExternalStore(ingenAbonnement, getHilsen, () => "Hei");
   const dato = useSyncExternalStore(ingenAbonnement, getDatoStreng, () => "");
-  const [innlogget, setInnlogget] = useState<boolean | null>(null);
+  const { bruker, klar } = useBrukertilstand();
+  const innlogget: boolean | null = klar ? !!bruker : null;
   const sistBrukt = useSistBrukt();
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setInnlogget(!!u));
-    return () => unsub();
-  }, []);
 
   return (
     <div>
@@ -92,11 +87,11 @@ export default function HomeDashboard() {
           {innlogget === false ? (
             <InnloggingKort
               tittel="Lagre og synkroniser"
-              beskrivelse="Logg inn for å ta vare på arbeidet ditt. Alle kalkulatorene kan fortsatt brukes uten konto."
+              beskrivelse="Uten konto lagres arbeidet ditt automatisk i denne nettleseren. Logg inn for å få det med deg på andre enheter."
               fordeler={[
+                "Kladder synkroniseres mellom PC, nettbrett og mobil",
                 "Lagre U-verdiberegninger og åpne dem igjen senere",
-                "Kladder lagres automatisk i skyen mens du jobber",
-                "Sist brukte verktøy synkronisert på tvers av enheter",
+                "Sist brukte verktøy på tvers av enheter",
               ]}
             />
           ) : (

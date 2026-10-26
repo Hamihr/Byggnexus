@@ -1,10 +1,9 @@
 "use client";
-import { useState, useMemo, useEffect, useCallback, useRef, type ReactNode } from "react";
+import { useState, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { InlineMath, BlockMath } from "react-katex";
 import VisBeregning from "../VisBeregning";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { lagRapport, rapportFilnavn, svgTilPng } from "@/lib/pdfRapport";
 import Anslagsspenn from "@/components/pert/Anslagsspenn";
@@ -102,11 +101,7 @@ export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTO
   const [ansvarlig, setAnsvarlig] = useState("");
   const grafRef = useRef<HTMLDivElement>(null);
 
-  const [user, setUser] = useState<User | null>(null);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
+  const user = useBruker();
 
   const draftData = useMemo(() => ({ rader, prosjektnavn, ansvarlig }), [rader, prosjektnavn, ansvarlig]);
   const handleDraftLoad = useCallback((draft: Partial<typeof draftData>) => {

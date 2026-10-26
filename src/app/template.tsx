@@ -8,21 +8,14 @@
  * Loggfører også verktøybesøk for innloggede brukere (recentTools).
  */
 
-import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useTrackToolVisit } from "@/hooks/useRecentTools";
 import { finnKalkulator } from "@/lib/kalkulatorer";
 
 export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [userId, setUserId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setUserId(u?.uid ?? null));
-    return () => unsub();
-  }, []);
+  const userId = useBruker()?.uid ?? null;
 
   const currentTool = finnKalkulator(pathname);
   useTrackToolVisit(userId, currentTool?.href ?? "", currentTool?.navn ?? "", currentTool?.ikon ?? "");

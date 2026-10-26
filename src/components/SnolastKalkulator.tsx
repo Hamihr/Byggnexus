@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useBruker } from "@/lib/bruker";
+import { useFirestoreDraft } from "@/hooks/useFirestoreDraft";
 import {
   CalculatorLayout, Panel, Field, FieldGrid, Input, Select, Segmented, Button, Alert,
   ResultPanel, ResultValue, ResultRow, SectionLabel, TABLE_CONTROL,
@@ -88,6 +90,30 @@ export default function SnolastKalkulator() {
   const [lag, setLag] = useState<LagSkjema[]>([tomtLag("lag-1")]);
   const [lagFlate, setLagFlate] = useState<"skrå" | "horisontal">("skrå");
   const oppdaterLag = (id: string, endring: Partial<LagSkjema>) => setLag((l) => l.map((x) => (x.id === id ? { ...x, ...endring } : x)));
+
+  /* Automatisk lagring: lokalt i nettleseren, eller på kontoen når brukeren er innlogget */
+  const user = useBruker();
+  const draftData = useMemo(() => ({
+    prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct,
+    egenMetode, konstruksjonId, tillegg, lag, lagFlate,
+  }), [prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct, egenMetode, konstruksjonId, tillegg, lag, lagFlate]);
+  const handleDraftLoad = useCallback((d: Partial<typeof draftData>) => {
+    const tekst = (v: unknown, sett: (x: string) => void) => { if (typeof v === "string") sett(v); };
+    tekst(d.prosjekt, setProsjekt); tekst(d.kommuneTekst, setKommuneTekst); tekst(d.variant, setVariant); tekst(d.hoh, setHoh);
+    tekst(d.alfaTekst, setAlfaTekst); tekst(d.ce, setCe); tekst(d.ct, setCt); tekst(d.konstruksjonId, setKonstruksjonId);
+    if (d.kildeMark === "tabell" || d.kildeMark === "manuell") setKildeMark(d.kildeMark);
+    if (d.manuell) setManuell((m) => ({ ...m, ...d.manuell }));
+    if (d.form === "flatt" || d.form === "pulttak" || d.form === "saltak") setForm(d.form);
+    if (typeof d.snofangere === "boolean") setSnofangere(d.snofangere);
+    if (d.egenMetode === "konstruksjon" || d.egenMetode === "lag") setEgenMetode(d.egenMetode);
+    if (Array.isArray(d.tillegg)) setTillegg(d.tillegg);
+    if (Array.isArray(d.lag) && d.lag.length) {
+      setLag(d.lag.map((l) => ({ ...tomtLag(l.id), ...l })));
+      teller.current = Math.max(teller.current, ...d.lag.map((l) => Number(String(l.id).split("-")[1]) || 0));
+    }
+    if (d.lagFlate === "skrå" || d.lagFlate === "horisontal") setLagFlate(d.lagFlate);
+  }, []);
+  useFirestoreDraft("snolast", user?.uid ?? null, draftData, handleDraftLoad);
 
   /* ─── Snølast på mark ─── */
   const kommune = finnKommune(kommuneTekst);

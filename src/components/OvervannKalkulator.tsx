@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import { AnimatePresence, motion } from "framer-motion";
@@ -91,11 +90,7 @@ export default function OvervannKalkulator() {
   const [tcH, setTcH] = useState(10);    // høydeforskjell [m]
   const [showTc, setShowTc] = useState(false);
 
-  const [user, setUser] = useState<User | null>(null);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
+  const user = useBruker();
 
   const draftData = useMemo(
     () => ({ prosjekt, gjentaks, klimafaktor, surfaces, ledningsfall, pipeType }),

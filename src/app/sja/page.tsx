@@ -3,7 +3,7 @@ import SJAGenerator from "@/components/SJAGenerator";
 
 export const metadata: Metadata = {
   title: "SJA-generator",
-  description: "Sikker Jobb Analyse iht. NS 5814 — risikovurdering per arbeidsoperasjon med PDF-eksport.",
+  description: "Sikker jobbanalyse (SJA): farer, tiltak og ansvar per arbeidsoperasjon, med risikomatrise og PDF-eksport. Med referanse til NS 5814.",
   alternates: { canonical: "/sja" },
 };
 

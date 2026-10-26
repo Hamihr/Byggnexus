@@ -3,8 +3,7 @@
 import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -386,11 +385,7 @@ export default function KoordinatKalkulator() {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  const [user, setUser] = useState<User | null>(null);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
+  const user = useBruker();
 
   const draftData = useMemo(() => ({
     activeTab, stations, rows, nextUid, meta, unit, arealPunkter, arealNextUid,

@@ -13,8 +13,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+
+/** Firestore lastes bare for innloggede brukere. */
+const hentFirestore = () => Promise.all([import("@/lib/firebase"), import("firebase/firestore")]);
 
 export interface RecentTool {
   href: string;
@@ -35,16 +36,17 @@ export function useTrackToolVisit(
   useEffect(() => {
     if (!userId || !href || !label) return;
 
-    const ref = doc(db, "users", userId);
-    getDoc(ref)
-      .then((snap) => {
+    hentFirestore()
+      .then(async ([{ db }, { doc, getDoc, setDoc }]) => {
+        const ref = doc(db, "users", userId);
+        const snap = await getDoc(ref);
         const existing: RecentTool[] = snap.data()?.recentTools ?? [];
         const entry: RecentTool = { href, label, icon, visitedAt: Date.now() };
         const updated = [
           entry,
           ...existing.filter((t) => t.href !== href),
         ].slice(0, MAX_RECENT);
-        return setDoc(ref, { recentTools: updated }, { merge: true });
+        await setDoc(ref, { recentTools: updated }, { merge: true });
       })
       .catch((err) => console.error("[ByggNexus] recentTools write:", err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -57,13 +59,17 @@ export function useRecentTools(userId: string | null): RecentTool[] {
 
   useEffect(() => {
     if (!userId) return;
-    const ref = doc(db, "users", userId);
-    const unsub = onSnapshot(
-      ref,
-      (snap) => setTools(snap.data()?.recentTools ?? []),
-      (err) => console.error("[ByggNexus] recentTools read:", err)
-    );
-    return () => unsub();
+    let unsub: (() => void) | undefined;
+    let avbrutt = false;
+    hentFirestore().then(([{ db }, { doc, onSnapshot }]) => {
+      if (avbrutt) return;
+      unsub = onSnapshot(
+        doc(db, "users", userId),
+        (snap) => setTools(snap.data()?.recentTools ?? []),
+        (err) => console.error("[ByggNexus] recentTools read:", err)
+      );
+    });
+    return () => { avbrutt = true; unsub?.(); };
   }, [userId]);
 
   // Uten bruker vises ingen liste, selv om forrige brukers data fortsatt ligger i state.

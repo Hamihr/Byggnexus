@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import {
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-  type Timestamp,
-} from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import type { Timestamp } from "firebase/firestore";
+import { useBruker } from "@/lib/bruker";
 import Link from "next/link";
 import { Panel } from "@/components/ui/Card";
 import { Badge, EmptyState } from "@/components/ui/Feedback";
@@ -37,26 +30,22 @@ const STATUS: Record<Tek17Status, { tekst: string; farge: string; ikon: string }
 };
 
 export default function SavedProjects() {
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
   const [calcs, setCalcs] = useState<UVerdiCalc[]>([]);
   const [laster, setLaster] = useState(true);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLaster(!!u);
-      if (!u) setCalcs([]);
-    });
-    return () => unsub();
-  }, []);
-
-  useEffect(() => {
     if (!user) return;
+    let unsub: (() => void) | undefined;
+    let avbrutt = false;
+    // Firestore lastes bare for innloggede brukere
+    Promise.all([import("@/lib/firebase"), import("firebase/firestore")]).then(([{ db }, { collection, query, orderBy, onSnapshot }]) => {
+    if (avbrutt) return;
     const q = query(
       collection(db, "users", user.uid, "calculations"),
       orderBy("timestamp", "desc")
     );
-    const unsub = onSnapshot(
+    unsub = onSnapshot(
       q,
       (snap) => {
         setCalcs(
@@ -69,7 +58,8 @@ export default function SavedProjects() {
         setLaster(false);
       }
     );
-    return () => unsub();
+    });
+    return () => { avbrutt = true; unsub?.(); };
   }, [user]);
 
   if (!user) return null;

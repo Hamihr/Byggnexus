@@ -1,8 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { CalculatorLayout, Panel, Field, Input, Select, Button, StatGrid, Stat, Badge, Icon } from "@/components/ui";
@@ -286,12 +285,8 @@ export default function WBSVisualisering() {
   const [valgtNode, setValgtNode]       = useState<WBSNode | null>(null);
   const [prosjektNavn, setProsjektNavn] = useState("Nytt Prosjekt");
   const [eksporterer, setEksporterer]   = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   const draftData = useMemo(() => tre, [tre]);
 

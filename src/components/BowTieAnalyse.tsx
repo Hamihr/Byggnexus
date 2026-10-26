@@ -3,8 +3,7 @@ import { useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo } fr
 import { AnimatePresence, motion } from "framer-motion";
 import { generateByggNexusPDF } from "@/lib/pdfUtils";
 import { useProjectSync } from "@/hooks/useProjectSync";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { CalculatorLayout, Panel, Field, Input, FieldGrid, Button, Icon } from "@/components/ui";
 import { GuideSection } from "@/components/layout/EngineeringLayout";
@@ -163,12 +162,8 @@ export default function BowTieAnalyse() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pdfLaster, setPdfLaster] = useState(false);
   const [toastMelding, setToastMelding] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   const draftData = useMemo(() => state, [state]);
 
@@ -365,7 +360,7 @@ export default function BowTieAnalyse() {
         <strong className="text-navy">Sløyfemodellen (Bow Tie)</strong> brukes for dybdeanalyse av én spesifikk topphendelse.
         Den kobler trusler (venstre) og konsekvenser (høyre) gjennom en felles topphendelse i midten,
         med <strong className="text-navy">forebyggende barrierer</strong> (stopper årsaker) og <strong className="text-navy">reaktive barrierer</strong> (demper konsekvenser).
-        Metoden er sentral i iht. <strong className="text-navy">NS 5814:2021</strong> og brukes i ALARP-dokumentasjon.
+        Metoden kan brukes i risikovurderinger etter <strong className="text-navy">NS 5814:2021</strong> og i ALARP-dokumentasjon.
       </GuideSection>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
         {[

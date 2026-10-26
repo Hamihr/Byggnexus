@@ -16,10 +16,8 @@ import { lagRapport, rapportDato, rapportFilnavn, svgTilPng } from "@/lib/pdfRap
 import Veggsnitt2D from "@/components/uverdi/Veggsnitt2D";
 import Tek17Sammenligning from "@/components/uverdi/Tek17Sammenligning";
 import { KLASSE_STIL, materialKlasse } from "@/components/uverdi/materialstil";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { forhandslastInnlogging, useBruker } from "@/lib/bruker";
 import { loggInnMedGoogle } from "@/lib/innlogging";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import {
   DndContext,
@@ -143,6 +141,10 @@ function SortableLayerRow({ layer, index, r, rTot, updateLayer, removeLayer, akt
           <option value="Luft">Luft (fast R per ISO 6946)</option>
           <option value="Annet">Annet (angi λ manuelt)</option>
         </select>
+        {/* Mobil: fullt materialnavn og R under valget, siden kolonnene er smale */}
+        <p className="sm:hidden mt-1 text-[0.6875rem] leading-snug text-steel">
+          {layer.material} · <span className="num">R {tall(r, 3)}</span>{rTot > 0 && <span className="num"> · {tall(rPct, 0)} %</span>}
+        </p>
       </td>
 
       {/* Tykkelse */}
@@ -188,10 +190,10 @@ function SortableLayerRow({ layer, index, r, rTot, updateLayer, removeLayer, akt
       </td>
 
       {/* R-verdi */}
-      <td className="text-right num font-semibold text-navy">{tall(r, 4)}</td>
+      <td className="hidden sm:table-cell text-right num font-semibold text-navy">{tall(r, 4)}</td>
 
       {/* R-bidrag % med stolpe */}
-      <td className="text-right">
+      <td className="hidden sm:table-cell text-right">
         <span className="num text-[0.75rem] text-steel-700">{rTot > 0 ? tall(rPct, 1) + " %" : "—"}</span>
         <span className="mt-1 block h-1 bg-mist" aria-hidden>
           <span className="block h-full bg-navy/70" style={{ width: `${Math.min(100, rPct)}%` }} />
@@ -229,7 +231,7 @@ export default function UVerdiKalkulator() {
   const [showCalc, setShowCalc] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   /* Auth */
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
   const [saving, setSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
   /* Snitt: aktivt lag (synkronisert mellom tabell og snitt) og visning */
@@ -243,10 +245,6 @@ export default function UVerdiKalkulator() {
   /* dnd-kit sensors */
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   /* sessionStorage hydration */
   useEffect(() => {
@@ -362,6 +360,7 @@ export default function UVerdiKalkulator() {
     }
     setSaving(true);
     try {
+      const [{ db }, { collection, addDoc, serverTimestamp }] = await Promise.all([import("@/lib/firebase"), import("firebase/firestore")]);
       await addDoc(collection(db, "users", user.uid, "calculations"), {
         type: "u-verdi", prosjektnavn, ansvarlig,
         konstruksjonstype: tek17Type,
@@ -564,6 +563,9 @@ export default function UVerdiKalkulator() {
       <Button
         variant="secondary"
         onClick={lagreProsjekt}
+        onPointerEnter={user ? undefined : forhandslastInnlogging}
+        onFocus={user ? undefined : forhandslastInnlogging}
+        onTouchStart={user ? undefined : forhandslastInnlogging}
         disabled={saving}
         icon={savedOk ? "check_circle" : user ? "save" : "login"}
         className={savedOk ? "!border-ok !text-ok" : ""}
@@ -680,15 +682,15 @@ export default function UVerdiKalkulator() {
         <div className="overflow-x-auto">
           <DndContext id="uverdi-lag" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={layers.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-              <table className="bn-table min-w-[640px]" onMouseLeave={() => setAktivLag(null)}>
+              <table className="bn-table sm:min-w-[640px]" onMouseLeave={() => setAktivLag(null)}>
                 <thead>
                   <tr>
                     <th className="w-[9%]">#</th>
-                    <th className="w-[31%]">Materiale</th>
-                    <th className="w-[14%] !text-right">Tykkelse (mm)</th>
-                    <th className="w-[16%] !text-right">λ (W/mK)</th>
-                    <th className="w-[13%] !text-right">R (m²K/W)</th>
-                    <th className="w-[9%] !text-right">Andel</th>
+                    <th className="sm:w-[31%]">Materiale</th>
+                    <th className="w-[22%] sm:w-[14%] !text-right"><span className="sm:hidden">d, mm</span><span className="hidden sm:inline">Tykkelse (mm)</span></th>
+                    <th className="w-[22%] sm:w-[16%] !text-right"><span className="sm:hidden">λ</span><span className="hidden sm:inline">λ (W/mK)</span></th>
+                    <th className="hidden sm:table-cell w-[13%] !text-right">R (m²K/W)</th>
+                    <th className="hidden sm:table-cell w-[9%] !text-right">Andel</th>
                     <th className="w-[8%]"><span className="sr-only">Handlinger</span></th>
                   </tr>
                 </thead>

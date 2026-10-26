@@ -4,8 +4,16 @@ import { Card } from "@/components/ui/Card";
 import { Alert, Badge } from "@/components/ui/Feedback";
 import { ButtonLink } from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
+import { KALKULATORER, KATEGORIER } from "@/lib/kalkulatorer";
+
+const PRINSIPPER: { ikon: string; tittel: string; tekst: string }[] = [
+  { ikon: "functions", tittel: "Synlige formler", tekst: "Hver kalkulator viser formlene og mellomregningene, slik at resultatet kan etterprøves." },
+  { ikon: "menu_book", tittel: "Kilder og forutsetninger", tekst: "Standarder, anvisninger og forutsetninger oppgis i verktøyet og i PDF-rapporten." },
+  { ikon: "warning", tittel: "Tydelige begrensninger", tekst: "Det som ikke er med, eller som bygger på eldre grunnlag, er merket i verktøyet." },
+];
 
 export default function OmSide() {
+  const omrader = KATEGORIER.map((k) => k.navn.toLocaleLowerCase("nb").replace("hms", "HMS"));
   return (
     <div>
       <PageHeader
@@ -17,38 +25,43 @@ export default function OmSide() {
             Om ByggNexus
           </span>
         }
-        description="Digital presisjon i byggfag."
+        description="Hva ByggNexus er, hvordan verktøyene er bygget opp, og hvem som står bak."
       />
 
       <div className="mx-auto max-w-[48rem] px-4 sm:px-6 py-8 sm:py-10 flex flex-col gap-8">
         <Card className="p-6 sm:p-7">
           <p className="text-[0.9375rem] leading-relaxed text-steel-700">
-            ByggNexus er en spesialisert digital verktøykasse utviklet for å forenkle og kvalitetssikre
-            beregninger og analyser i byggfaget. Verktøyene dekker bygningsfysikk og energi, risikostyring
-            og HMS, prosjektstyring, tilstandsvurdering, overvann og oppmåling.
+            ByggNexus samler {KALKULATORER.length} digitale fagverktøy for bygg og anlegg på ett sted. Verktøyene dekker{" "}
+            {omrader.slice(0, -1).join(", ")} og {omrader[omrader.length - 1]}.
           </p>
           <p className="mt-4 text-[0.9375rem] leading-relaxed text-steel-700">
-            Målet er å gjøre beregningene raskere og mer oversiktlige, med synlige formler,
-            forutsetninger og ryddige rapporter — samlet på ett sted, tilgjengelig for studenter
-            og fagfolk i en moderne byggehverdag.
+            Målet er å gjøre beregninger og analyser raskere og mer oversiktlige for studenter og fagfolk — med
+            synlige formler, forutsetninger og ryddige rapporter.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            {[
-              { ikon: "calculate", label: "Ingeniørkalkulatorer" },
-              { ikon: "health_and_safety", label: "NS 5814 / SJA" },
-              { ikon: "layers", label: "U-verdi og TEK17" },
-              { ikon: "assignment", label: "NS 3424 tilstandsgrad" },
-              { ikon: "account_tree", label: "Prosjektstyring" },
-              { ikon: "picture_as_pdf", label: "PDF-rapporter" },
-            ].map(({ ikon, label }) => (
-              <Badge key={label} tone="neutral" icon={ikon}>{label}</Badge>
-            ))}
+            {KATEGORIER.map((k) => <Badge key={k.id} tone="neutral" icon={k.ikon}>{k.navn}</Badge>)}
+            <Badge tone="neutral" icon="picture_as_pdf">PDF-rapporter</Badge>
           </div>
         </Card>
 
+        <section aria-labelledby="prinsipper">
+          <h2 id="prinsipper" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">
+            Slik er verktøyene bygget
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PRINSIPPER.map((p) => (
+              <Card key={p.tittel} className="p-5">
+                <Icon name={p.ikon} size={20} className="text-orange-ink" />
+                <h3 className="mt-2 text-[0.9375rem] font-bold">{p.tittel}</h3>
+                <p className="mt-1 text-[0.8125rem] leading-relaxed text-steel-700">{p.tekst}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+
         <section aria-labelledby="utvikler">
           <h2 id="utvikler" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">
-            Utviklet av fagfolk for fremtiden
+            Hvem står bak
           </h2>
           <Card className="p-6 sm:p-7 flex flex-col sm:flex-row gap-5">
             <span className="grid place-items-center w-14 h-14 rounded-full bg-navy text-white font-display font-extrabold text-[1.1rem] shrink-0" aria-hidden>
@@ -58,10 +71,9 @@ export default function OmSide() {
               <h3 className="text-[1.125rem] font-extrabold">Hamim Ihrari</h3>
               <p className="text-[0.8125rem] font-semibold text-orange-ink mt-0.5">Byggfagstudent · Fagskolen i Oslo</p>
               <p className="mt-3 text-[0.9375rem] leading-relaxed text-steel-700">
-                Med en dyp forståelse for konstruksjon, statikk og norske byggeregler, er ByggNexus
-                designet for å være det studenter og fagfolk trenger: Et pålitelig verktøy som fjerner
-                tvil, reduserer manuelle feilkilder og genererer klare, faglige rapporter for en moderne
-                byggehverdag.
+                ByggNexus er utviklet ved siden av studiet, med utgangspunkt i beregningene byggfagstudenter og
+                fagfolk møter i praksis. Verktøyene utvides og kontrolleres fortløpende. Tilbakemeldinger og
+                rettelser er velkomne.
               </p>
               <a href="mailto:hamimihrari@gmail.com" className="mt-4 inline-flex items-center gap-1.5 text-[0.875rem] font-semibold text-blue hover:underline underline-offset-2">
                 <Icon name="mail" size={16} /> hamimihrari@gmail.com

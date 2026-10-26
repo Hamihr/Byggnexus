@@ -19,10 +19,12 @@
   --color-blue-50: #EEF2FE;
   --color-paper: #FFFFFF;
   --color-mist: #F3F6F8;            /* sidebakgrunn */
-  --color-steel: #64748B;           /* hjelpetekst, etiketter */
+  --color-steel: #5B6B80;           /* hjelpetekst, etiketter — ≥ 4,5:1 også på mist */
   --color-steel-700: #475569;
   --color-line: #DCE3EA;            /* rammer og skillelinjer */
   --color-line-strong: #C3CDD8;
+  --color-field: #8090A3;           /* ramme rundt skjemafelt — ≥ 3:1 mot hvit (WCAG 1.4.11) */
+  --color-placeholder: #7A889C;
 
   /* Status */
   --color-ok: #0F7B4F;
@@ -129,7 +131,7 @@
   .input-field {
     width: 100%;
     background-color: var(--color-paper);
-    border: 1px solid var(--color-line-strong);
+    border: 1px solid var(--color-field);
     border-radius: var(--radius-md);
     padding: 0.625rem 0.75rem;
     color: var(--color-navy);
@@ -145,7 +147,7 @@
     box-shadow: 0 0 0 3px rgba(53, 99, 246, 0.15);
   }
   .input-field::placeholder {
-    color: #94A3B8;
+    color: var(--color-placeholder);
   }
   .btn-primary {
     display: inline-flex;

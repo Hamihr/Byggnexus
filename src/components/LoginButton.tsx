@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
-import { loggInnMedGoogle } from "@/lib/innlogging";
+import { forhandslastInnlogging, useBrukertilstand } from "@/lib/bruker";
+import { loggInnMedGoogle, loggUt } from "@/lib/innlogging";
 import toast from "react-hot-toast";
 
 export function GoogleIkon() {
@@ -19,16 +17,8 @@ export function GoogleIkon() {
 
 /** Innlogging med Google. `full` gir full bredde (mobilmeny). */
 export default function LoginButton({ full = false }: { full?: boolean }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [laster, setLaster] = useState(true);
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLaster(false);
-    });
-    return () => unsub();
-  }, []);
+  const { bruker: user, klar } = useBrukertilstand();
+  const laster = !klar;
 
   async function handleSignIn() {
     const feil = await loggInnMedGoogle();
@@ -37,7 +27,7 @@ export default function LoginButton({ full = false }: { full?: boolean }) {
 
   async function handleSignOut() {
     try {
-      await signOut(auth);
+      await loggUt();
       sessionStorage.clear();
     } catch (err) {
       console.error("Utloggingsfeil:", err);
@@ -76,6 +66,9 @@ export default function LoginButton({ full = false }: { full?: boolean }) {
     <button
       type="button"
       onClick={handleSignIn}
+      onPointerEnter={forhandslastInnlogging}
+      onFocus={forhandslastInnlogging}
+      onTouchStart={forhandslastInnlogging}
       className={`inline-flex items-center justify-center gap-2 h-9 px-3 rounded-md border border-line-strong bg-paper text-[0.8125rem] font-semibold text-navy hover:border-navy transition-colors ${full ? "w-full" : ""}`}
     >
       <GoogleIkon />

@@ -43,20 +43,20 @@ export const KALKULATORER: Kalkulator[] = [
   { href: "/bowtie",        navn: "Bow tie-analyse",        ikon: "hub",           kategori: "hms",                                         beskrivelse: "Årsaker, barrierer og konsekvenser rundt én topphendelse.", sokeord: "sløyfe barriere topphendelse" },
   { href: "/skaderisiko",   navn: "Risikovurdering",        ikon: "warning",       kategori: "hms",      standard: "NS 5815",               beskrivelse: "5 × 5-risikomatrise med vurdering før og etter tiltak.", sokeord: "skaderisiko risikomatrise 5x5" },
   // Prosjektstyring
-  { href: "/wbs",           navn: "WBS-kalkulator", ikon: "device_hub",  kategori: "prosjekt",                                    beskrivelse: "Hierarkisk prosjektstruktur med WBS-koder, timer og budsjett.", sokeord: "work breakdown structure budsjett" },
+  { href: "/wbs",           navn: "WBS-kalkulator", ikon: "device_hub",  kategori: "prosjekt",                                    beskrivelse: "Hierarkisk prosjektstruktur med WBS-koder, timer og budsjett.", sokeord: "work breakdown structure budsjett prosjektplan arbeidsnedbrytning" },
   { href: "/pert-standard", navn: "Trippelanslag",          ikon: "bar_chart",     kategori: "prosjekt", standard: "PERT",                  beskrivelse: "Forventet verdi tₑ = (L + 4T + H) / 6 for hver aktivitet.", sokeord: "pert estimat varighet" },
   { href: "/pert-avansert", navn: "Trippelanslag avansert", ikon: "query_stats", kategori: "prosjekt", standard: "PERT",                  beskrivelse: "Standardavvik, P-verdier og usikkerhetsanalyse for hele prosjektet.", sokeord: "pert monte carlo standardavvik" },
   // Konstruksjon og laster
-  { href: "/snolast",       navn: "Snølast på tak og mark", ikon: "ac_unit",       kategori: "konstruksjon", underUtvikling: true, beskrivelse: "Snølast på mark fra kommune og høyde over havet, snølast på tak fra takform og takvinkel, og egenlast på tak. Etter Byggforsk 471.041 og 471.031.", sokeord: "snø snølast tak last egenlast nyttelast takvinkel saltak pulttak" },
+  { href: "/snolast",       navn: "Snølast på tak og mark", ikon: "ac_unit",       kategori: "konstruksjon", underUtvikling: true, beskrivelse: "Snølast på mark fra kommune og høyde over havet, snølast på tak fra takform og takvinkel, og egenlast på tak. Etter Byggforsk 471.041 og 471.031.", sokeord: "snø snølast tak last egenlast nyttelast takvinkel saltak pulttak snolast takvinkel egenlast kommune" },
   // Bygningsfysikk og energi
-  { href: "/u-verdi",       navn: "U-verdi",                ikon: "layers",        kategori: "energi",   standard: "NS-EN ISO 6946",        beskrivelse: "Varmegjennomgang lag for lag, U = 1 / R_tot, sammenlignet med TEK17-grenseverdier.", sokeord: "varmegjennomgangskoeffisient isolasjon tek17" },
-  { href: "/varmetap",      navn: "Varmetap og energibehov", ikon: "thermostat",   kategori: "energi",   standard: "NS 3031",               beskrivelse: "Transmisjon, kuldebroer, infiltrasjon og ventilasjon, effekt- og energibehov.", sokeord: "energi graddagstall tek17" },
-  { href: "/lcc",           navn: "LCC-kalkulator", ikon: "savings",      kategori: "energi",   standard: "NS-EN 15459",           beskrivelse: "Nåverdi, annuitet og lønnsomhet for energitiltak.", sokeord: "nåverdi lønnsomhet investering" },
+  { href: "/u-verdi",       navn: "U-verdi",                ikon: "layers",        kategori: "energi",   standard: "NS-EN ISO 6946",        beskrivelse: "Varmegjennomgang lag for lag, U = 1 / R_tot, sammenlignet med TEK17-grenseverdier.", sokeord: "varmegjennomgangskoeffisient isolasjon tek17 isolasjon varmeisolasjon vegg yttervegg tak gulv lambda varmemotstand" },
+  { href: "/varmetap",      navn: "Varmetap og energibehov", ikon: "thermostat",   kategori: "energi",   standard: "NS 3031",               beskrivelse: "Transmisjon, kuldebroer, infiltrasjon og ventilasjon, effekt- og energibehov.", sokeord: "energi graddagstall tek17 oppvarming varmebehov transmisjon kuldebro" },
+  { href: "/lcc",           navn: "LCC-kalkulator", ikon: "savings",      kategori: "energi",   standard: "NS-EN 15459",           beskrivelse: "Nåverdi, annuitet og lønnsomhet for energitiltak.", sokeord: "nåverdi lønnsomhet investering kostnad levetidskostnad okonomi investering" },
   // Tilstand
-  { href: "/tg",            navn: "TG-bibliotek",           ikon: "assignment",    kategori: "tilstand", standard: "NS 3424",               beskrivelse: "Tilstandsgrader TG0–TG3 for bygningsdeler, med U-verdivurdering.", sokeord: "tilstandsgrad tilstandsvurdering" },
+  { href: "/tg",            navn: "TG-bibliotek",           ikon: "assignment",    kategori: "tilstand", standard: "NS 3424",               beskrivelse: "Tilstandsgrader TG0–TG3 for bygningsdeler, med U-verdivurdering.", sokeord: "tilstandsgrad tilstandsvurdering tilstandsrapport takst tilstandsvurdering" },
   // Vann og oppmåling
-  { href: "/overvann",      navn: "Overvann",               ikon: "water_drop",    kategori: "vann",     standard: "Rasjonell metode",      beskrivelse: "Q = C · I · A · kf med sammensatt avrenningskoeffisient og rørdimensjonering etter Manning.", sokeord: "regnvann avrenning rør manning lod" },
-  { href: "/koordinat",     navn: "Koordinatkalkulator",     ikon: "my_location",   kategori: "vann",                                        beskrivelse: "Polarmåling, polar/rettvinklet omregning og arealberegning.", sokeord: "landmåling gon polar areal" },
+  { href: "/overvann",      navn: "Overvann",               ikon: "water_drop",    kategori: "vann",     standard: "Rasjonell metode",      beskrivelse: "Q = C · I · A · kf med sammensatt avrenningskoeffisient og rørdimensjonering etter Manning.", sokeord: "regnvann avrenning rør manning lod nedbor drenering takvann regnskyll" },
+  { href: "/koordinat",     navn: "Koordinatkalkulator",     ikon: "my_location",   kategori: "vann",                                        beskrivelse: "Polarmåling, polar/rettvinklet omregning og arealberegning.", sokeord: "landmåling gon polar areal oppmaling stikning" },
 ];
 
 export function finnKalkulator(href: string): Kalkulator | undefined {
@@ -67,13 +67,39 @@ export function kategoriNavn(id: KategoriId): string {
   return KATEGORIER.find((k) => k.id === id)?.navn ?? "";
 }
 
-/** Søk i navn, beskrivelse, standard, kategori og søkeord (uten hensyn til store/små bokstaver). */
+/** Gjør tekst sammenlignbar: små bokstaver, æ/ø/å og aksenter forenklet, skilletegn som mellomrom. */
+export function normaliser(tekst: string): string {
+  return tekst
+    .toLocaleLowerCase("nb")
+    .replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Ett søkeord treffer når et ord starter med det, eller (fra 4 tegn) når det står i teksten uten mellomrom («uverdi»). */
+function treffer(sokeord: string, ord: string[], kompakt: string): boolean {
+  return ord.some((o) => o.startsWith(sokeord)) || (sokeord.length >= 4 && kompakt.includes(sokeord));
+}
+
+/**
+ * Søk i navn, beskrivelse, standard, kategori og søkeord.
+ * Uavhengig av store/små bokstaver, æ/ø/å og bindestrek. Alle søkeordene må treffe.
+ * Treff i navnet sorteres først.
+ */
 export function sokKalkulatorer(sporring: string, liste: Kalkulator[] = KALKULATORER): Kalkulator[] {
-  const q = sporring.trim().toLowerCase();
-  if (!q) return liste;
-  const ord = q.split(/\s+/);
-  return liste.filter((k) => {
-    const tekst = `${k.navn} ${k.beskrivelse} ${k.standard ?? ""} ${kategoriNavn(k.kategori)} ${k.sokeord ?? ""}`.toLowerCase();
-    return ord.every((o) => tekst.includes(o));
+  const sok = normaliser(sporring).split(" ").filter(Boolean);
+  if (sok.length === 0) return liste;
+  const resultat: { k: Kalkulator; poeng: number; i: number }[] = [];
+  liste.forEach((k, i) => {
+    const navn = normaliser(k.navn);
+    const tekst = normaliser(`${k.navn} ${k.beskrivelse} ${k.standard ?? ""} ${kategoriNavn(k.kategori)} ${k.sokeord ?? ""}`);
+    const ord = tekst.split(" ");
+    const kompakt = ord.join("");
+    if (!sok.every((s) => treffer(s, ord, kompakt))) return;
+    const navnOrd = navn.split(" ");
+    const poeng = sok.filter((s) => treffer(s, navnOrd, navnOrd.join(""))).length;
+    resultat.push({ k, poeng, i });
   });
+  return resultat.sort((a, b) => b.poeng - a.poeng || a.i - b.i).map((r) => r.k);
 }
