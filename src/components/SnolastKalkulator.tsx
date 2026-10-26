@@ -8,8 +8,8 @@ import {
 import TakSkisse from "@/components/snolast/TakSkisse";
 import { Faktor, MedSymboler, StatusMerke, Symbol, Tallfelt, tallfeil } from "@/components/snolast/Lastfelt";
 import {
-  KOMMUNER, PALITELIGHETSKLASSER, TAKFORMER, KILDE_471041,
-  lesTall, finnKommune, snolastPaMark, osloIntervall, formfaktor, snolastPaTak,
+  KOMMUNER, TAKFORMER, KILDE_471041,
+  lesTall, finnKommune, snolastPaMark, osloIntervall, formfaktor, snolastPaTak, skjevLastSaltak, kontrollerEgneVerdier,
   flatelastForLag, summerEgenlast, tilHorisontal, fmt,
   type Grunnlag, type Takform, type EgenlastLag, type EgenlastMetode, type Status, type Utfall,
 } from "@/lib/beregninger/snolast";
@@ -79,7 +79,6 @@ export default function SnolastKalkulator() {
   const [snofangere, setSnofangere] = useState(false);
   const [ce, setCe] = useState("1,0");
   const [ct, setCt] = useState("1,0");
-  const [klasse, setKlasse] = useState("");
 
   /* D: Egenlast */
   const [egenMetode, setEgenMetode] = useState<"konstruksjon" | "lag">("konstruksjon");
@@ -110,8 +109,8 @@ export default function SnolastKalkulator() {
       if (!kommuneTekst.trim()) return { status: "mangler-inndata", meldinger: ["Skriv inn kommunen."] };
       if (!kommune) return { status: "mangler-inndata", meldinger: ["Fant ikke kommunen i tabell 3. Bruk kommunenavn fra før 2020, eller oppgi verdiene manuelt."] };
       if (osloRad && osloRad.status !== "beregnet") return { status: osloRad.status, meldinger: osloRad.meldinger };
-    } else if (grunnlag?.sk0 === null) {
-      return { status: "mangler-inndata", meldinger: ["Grunnverdi s_k,0 mangler."] };
+    } else if (grunnlag && kontrollerEgneVerdier(grunnlag).length > 0) {
+      return { status: "mangler-inndata", meldinger: kontrollerEgneVerdier(grunnlag) };
     }
     if (!grunnlag) return { status: "mangler-inndata", meldinger: ["Velg kommune."] };
     return snolastPaMark(erOslo ? { ...grunnlag, Hg: null, dsk: null } : grunnlag, H);
@@ -121,12 +120,12 @@ export default function SnolastKalkulator() {
   /* ─── Snølast på tak ─── */
   const alfa = form === "flatt" ? 0 : lesTall(alfaTekst);
   const mu = formfaktor(form, form === "flatt" ? null : alfa, snofangere);
-  const kL = PALITELIGHETSKLASSER.find((k) => k.id === klasse)?.kL ?? null;
-  const tak: Utfall<{ s: number; sGamma: number }> =
+  const tak: Utfall<{ s: number }> =
     sk === null ? { status: mark.status === "ugyldig" ? "ugyldig" : mark.status === "avventer-grunnlag" ? "avventer-grunnlag" : "mangler-inndata", meldinger: ["Snølast på mark s_k er ikke beregnet."] }
     : mu.status !== "beregnet" ? { status: mu.status, meldinger: mu.meldinger }
-    : snolastPaTak({ mu: mu.verdi!.mu, Ce: lesTall(ce), Ct: lesTall(ct), sk, kL });
+    : snolastPaTak({ mu: mu.verdi!.mu, Ce: lesTall(ce), Ct: lesTall(ct), sk });
   const s = tak.status === "beregnet" ? tak.verdi!.s : null;
+  const skjev = s !== null && form === "saltak" ? skjevLastSaltak(s) : null;
 
   /* ─── Egenlast på tak ─── */
   const konstruksjon = TAKKONSTRUKSJONER.find((k) => k.id === konstruksjonId);
@@ -161,7 +160,7 @@ export default function SnolastKalkulator() {
     { navn: <>Snølast på mark <Symbol s="s_k" /></>, status: mark.status, verdi: sk !== null ? `${fmt(sk)} kN/m²` : undefined },
     { navn: <>Formfaktor <Symbol s={form === "flatt" ? "μ" : "μ_1"} /></>, status: mu.status, verdi: mu.verdi ? fmt(mu.verdi.mu) : undefined },
     { navn: <>Snølast på tak <Symbol s="s" /></>, status: tak.status, verdi: s !== null ? `${fmt(s)} kN/m²` : undefined },
-    { navn: <>Egenlast på tak <Symbol s="g" /></>, status: egenH.status, verdi: gH !== null ? `${fmt(gH)} kN/m²` : undefined },
+    { navn: <>Egenlast på tak <Symbol s="g_h" /></>, status: egenH.status, verdi: gH !== null ? `${fmt(gH)} kN/m²` : undefined },
   ];
 
   const resultat = (
@@ -169,7 +168,7 @@ export default function SnolastKalkulator() {
       <div className="flex flex-col gap-5">
         {s !== null ? (
           <ResultValue label={<>Karakteristisk snølast på tak, <Symbol s="s" /></>} value={fmt(s)} unit="kN/m²"
-            sub={<>Horisontalprojeksjon. Dimensjonerende <Symbol s="s_γ" /> = {fmt(tak.verdi!.sGamma)} kN/m².</>} />
+            sub="Per m² horisontalprojeksjon. Karakteristisk verdi — ingen lastfaktor er brukt." />
         ) : (
           <div>
             <p className="text-[0.75rem] font-medium text-steel-700 mb-1.5">Karakteristisk snølast på tak, <Symbol s="s" /></p>
@@ -194,11 +193,10 @@ export default function SnolastKalkulator() {
           </ul>
         </div>
 
-        {s !== null && gH !== null && (
-          <p className="text-[0.75rem] text-steel leading-snug">
-            Snølast og egenlast er begge oppgitt per m² horisontalprojeksjon. Lastkombinasjoner med vindlast er ikke med ennå.
-          </p>
-        )}
+        <Alert tone="warn" title="Eldre beregningsgrunnlag">
+          Beregnet etter Byggforsk 471.041 (NS 3491-3, utgått). Ikke kontrollert mot NS-EN 1991-1-3 med nasjonalt tillegg.
+          Dimensjonerende verdier og lastkombinasjoner er ikke med.
+        </Alert>
       </div>
     </ResultPanel>
   );
@@ -209,13 +207,22 @@ export default function SnolastKalkulator() {
       <ul className="list-disc pl-4 space-y-1">
         <li><MedSymboler tekst="s_k = s_k,0 + n · Δs_k ≤ s_k,maks, der n = (H − H_g)/100 rundes opp til nærmeste heltall." /></li>
         <li><MedSymboler tekst="μ_1 = 0,8 for α ≤ 30° og tak med snøfangere, 0,8 · (60 − α)/30 for 30° < α < 60°, 0 for α ≥ 60°. Flatt tak: μ = 0,8." /></li>
-        <li><MedSymboler tekst="s = μ_1 · C_e · C_t · s_k og s_γ = 1,5 · k_L · s." /></li>
+        <li><MedSymboler tekst="s = μ_1 · C_e · C_t · s_k (karakteristisk, horisontalprojeksjon)." /></li>
+        <li><MedSymboler tekst="Skjev last på saltak: 0,5 · μ_1 på den ene siden, full formfaktor på den andre." /></li>
         <li><MedSymboler tekst="Egenlast gitt for skrå takflate: g_h = g / cos α." /></li>
       </ul>
       <SectionLabel className="mt-2">Kilder</SectionLabel>
       <ul className="list-disc pl-4 space-y-1">
         <li>{KILDE_471041}.</li>
         <li>{KILDE_471031}.</li>
+      </ul>
+      <SectionLabel className="mt-2">Ikke med i kalkulatoren</SectionLabel>
+      <ul className="list-disc pl-4 space-y-1">
+        <li>Dimensjonerende snølast (lastfaktorer) og lastkombinasjoner med egenlast og vindlast.</li>
+        <li>Saltak med ulik takvinkel på de to sidene, sagtak og buede tak.</li>
+        <li>Snøfonner ved oppbygg, gesims/parapet og nivåforskjeller (pkt. 24–25).</li>
+        <li>Last på takutstikk og snøfangere (pkt. 27–28).</li>
+        <li>Redusert C_t for glasstak (471.051).</li>
       </ul>
       <Alert tone="warn" title="Utgått standardgrunnlag">
         471.041 bygger på NS 3491-3 og NS 3490, som er trukket tilbake. For prosjektering gjelder NS-EN 1990 og NS-EN 1991-1-3 med nasjonale tillegg.
@@ -282,7 +289,9 @@ export default function SnolastKalkulator() {
                 {erOslo && <p className="text-[0.75rem] text-steel">Oslo har egne verdier per høydeintervall. Intervallet velges ut fra høyden over havet.</p>}
               </>
             ) : (
-              <p className="text-[0.8125rem] text-steel">Velg kommune i A for å se verdiene fra tabell 3.</p>
+              <p className="text-[0.8125rem] text-steel">
+                {erOslo ? "Oslo har egne verdier per høydeintervall. Skriv inn høyde over havet i A." : "Velg kommune i A for å se verdiene fra tabell 3."}
+              </p>
             )
           ) : (
             <FieldGrid cols={4}>
@@ -331,13 +340,6 @@ export default function SnolastKalkulator() {
                 <Tallfelt navn="Termisk" symbol="C_t" verdi={ct} onChange={setCt}
                   tip="Redusert verdi er i praksis bare aktuelt for glasstak, se Byggdetaljer 471.051." />
               </div>
-              <Field label={<>Pålitelighetsklasse <span className="text-steel font-normal">(<Symbol s="k_L" />)</span></>}
-                hint={PALITELIGHETSKLASSER.find((k) => k.id === klasse)?.merknad ?? "Brukes for dimensjonerende snølast i bruddgrensetilstanden."}>
-                <Select value={klasse} onChange={(e) => setKlasse(e.target.value)}>
-                  <option value="">Velg …</option>
-                  {PALITELIGHETSKLASSER.map((k) => <option key={k.id} value={k.id}>{k.navn} — kL = {fmt(k.kL, 1)}</option>)}
-                </Select>
-              </Field>
             </div>
             <div className="rounded-md border border-line bg-mist/60 p-3">
               <TakSkisse form={form} alfa={form === "flatt" ? null : alfa} s={s} />
@@ -349,13 +351,12 @@ export default function SnolastKalkulator() {
             {s !== null && (
               <>
                 <ResultRow label={<><Symbol s="s" /> = <Symbol s="μ" /> · <Symbol s="C_e" /> · <Symbol s="C_t" /> · <Symbol s="s_k" /></>} value={fmt(s)} unit="kN/m²" strong />
-                <ResultRow label={<><Symbol s="s_γ" /> = 1,5 · <Symbol s="k_L" /> · <Symbol s="s" /> (bruddgrense)</>} value={fmt(tak.verdi!.sGamma)} unit="kN/m²" />
-                {form === "saltak" && <ResultRow label={<>Skjev last: 0,5 · <Symbol s="μ_1" /> på den ene siden</>} value={fmt(0.5 * s)} unit="kN/m²" />}
+                {skjev && <ResultRow label={<>Skjev last, redusert side: 0,5 · <Symbol s="μ_1" /> · <Symbol s="C_e" /> · <Symbol s="C_t" /> · <Symbol s="s_k" /></>} value={fmt(skjev.redusertSide)} unit="kN/m²" />}
               </>
             )}
           </dl>
           {mu.verdi && <p className="text-[0.75rem] text-steel">{mu.verdi.regel}</p>}
-          {tak.status !== "beregnet" && <Meldinger utfall={tak} />}
+          <Meldinger utfall={tak} />
           {form === "saltak" && s !== null && (
             <p className="text-[0.75rem] text-steel">Saltak skal også kontrolleres for skjev last fra måking og vind: 0,5 · μ₁ på den ene siden og full formfaktor på den andre (471.041 pkt. 23).</p>
           )}
@@ -496,6 +497,56 @@ export default function SnolastKalkulator() {
           {egenH.status !== "beregnet" && <Meldinger utfall={egenH} />}
           <p className="text-[0.75rem] text-steel">Verdiene gjelder ved vanlig fuktinnhold (RF inntil 80 %). For et bestemt fabrikat bør produsentens verdier brukes (471.031 pkt. 12).</p>
         </div>
+      </Panel>
+
+      {/* E: Sammendrag — alle inndata og resultater samlet */}
+      <Panel title={<Steg bokstav="E">Sammendrag</Steg>} description="Alle inndata og resultater samlet. Alle laster er karakteristiske verdier.">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div>
+            <SectionLabel className="mb-1">Byggested og snølast på mark</SectionLabel>
+            <dl>
+              <ResultRow label="Prosjekt" value={<span className="font-sans">{prosjekt || "—"}</span>} />
+              <ResultRow label="Grunnlag" value={<span className="font-sans">{kildeMark === "tabell" ? "Tabell 3 (471.041)" : "Egne verdier"}</span>} />
+              {kildeMark === "tabell" && <ResultRow label="Kommune" value={<span className="font-sans">{kommune ? `${kommune.kommune}, ${kommune.fylke}${valgtRad?.variant ? ` — ${valgtRad.variant}` : ""}` : "—"}</span>} />}
+              <ResultRow label={<>Høyde over havet <Symbol s="H" /></>} value={H !== null ? fmt(H, 0) : "—"} unit={H !== null ? "m" : undefined} />
+              <ResultRow label={<>Grunnverdi <Symbol s="s_k,0" /></>} value={grunnlag?.sk0 != null ? fmt(grunnlag.sk0) : "—"} unit={grunnlag?.sk0 != null ? "kN/m²" : undefined} />
+              <ResultRow label={<>Høydegrense <Symbol s="H_g" /></>} value={grunnlag?.Hg != null ? fmt(grunnlag.Hg, 0) : "—"} unit={grunnlag?.Hg != null ? "m" : undefined} />
+              <ResultRow label={<>Tillegg per 100 m <Symbol s="Δs_k" /></>} value={grunnlag?.dsk != null ? fmt(grunnlag.dsk) : "—"} unit={grunnlag?.dsk != null ? "kN/m²" : undefined} />
+              <ResultRow label={<>Øvre grense <Symbol s="s_k,maks" /></>} value={grunnlag?.skmaks != null ? fmt(grunnlag.skmaks) : "—"} unit={grunnlag?.skmaks != null ? "kN/m²" : undefined} />
+              <ResultRow label={<>Antall 100 m over <Symbol s="H_g" />, <Symbol s="n" /></>} value={mark.verdi ? String(mark.verdi.n) : "—"} />
+              <ResultRow label={<>Snølast på mark <Symbol s="s_k" /></>} value={sk !== null ? fmt(sk) : "—"} unit={sk !== null ? "kN/m²" : undefined} strong />
+            </dl>
+          </div>
+          <div className="flex flex-col gap-5">
+            <div>
+              <SectionLabel className="mb-1">Snølast på tak</SectionLabel>
+              <dl>
+                <ResultRow label="Takform" value={<span className="font-sans">{TAKFORMER.find((t) => t.id === form)?.navn}</span>} />
+                {form !== "flatt" && <ResultRow label={<>Takvinkel <Symbol s="α" /></>} value={alfa !== null ? fmt(alfa, 1) : "—"} unit={alfa !== null ? "°" : undefined} />}
+                {form !== "flatt" && <ResultRow label="Snøfangere" value={<span className="font-sans">{snofangere ? "Ja" : "Nei"}</span>} />}
+                <ResultRow label={<>Formfaktor <Symbol s={form === "flatt" ? "μ" : "μ_1"} /></>} value={mu.verdi ? fmt(mu.verdi.mu) : "—"} />
+                <ResultRow label={<>Eksponeringsfaktor <Symbol s="C_e" /></>} value={lesTall(ce) !== null ? fmt(lesTall(ce)!) : "—"} />
+                <ResultRow label={<>Termisk faktor <Symbol s="C_t" /></>} value={lesTall(ct) !== null ? fmt(lesTall(ct)!) : "—"} />
+                <ResultRow label={<>Snølast på tak <Symbol s="s" /></>} value={s !== null ? fmt(s) : "—"} unit={s !== null ? "kN/m²" : undefined} strong />
+                {skjev && <ResultRow label="Skjev last, redusert side" value={fmt(skjev.redusertSide)} unit="kN/m²" />}
+              </dl>
+            </div>
+            <div>
+              <SectionLabel className="mb-1">Egenlast på tak</SectionLabel>
+              <dl>
+                <ResultRow label="Grunnlag" value={<span className="font-sans text-right">{egenMetode === "konstruksjon" ? (konstruksjon ? `Tabell ${konstruksjon.tabell}` : "—") : `${lag.length} lag`}</span>} />
+                {egenMetode === "konstruksjon" && valgteTillegg.map((t) => (
+                  <ResultRow key={t.id} label={t.beskrivelse} value={`${t.g > 0 ? "+" : "−"}${fmt(Math.abs(t.g))}`} unit="kN/m²" />
+                ))}
+                <ResultRow label={<>Egenlast <Symbol s="g" />{egen.verdi ? `, ${FLATE_TEKST[egen.verdi.flate]}` : ""}</>} value={egen.verdi ? fmt(egen.verdi.g) : "—"} unit={egen.verdi ? "kN/m²" : undefined} />
+                <ResultRow label={<>Egenlast, horisontalprojeksjon <Symbol s="g_h" /></>} value={gH !== null ? fmt(gH) : "—"} unit={gH !== null ? "kN/m²" : undefined} strong />
+              </dl>
+            </div>
+          </div>
+        </div>
+        <p className="mt-4 text-[0.75rem] text-steel">
+          «—» betyr at verdien mangler eller ikke kan beregnes. Snølast og egenlast er oppgitt per m² horisontalprojeksjon og er ikke kombinert.
+        </p>
       </Panel>
     </CalculatorLayout>
   );

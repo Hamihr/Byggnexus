@@ -153,7 +153,18 @@ export function snolastPaMark(g: Grunnlag, H: number | null): Utfall<MarkResulta
   const n = H > g.Hg ? Math.ceil((H - g.Hg) / 100 - 1e-9) : 0;
   const ubegrenset = g.sk0 + n * g.dsk;
   const begrenset = g.skmaks !== null && ubegrenset > g.skmaks;
-  return beregnet({ sk: begrenset ? (g.skmaks as number) : ubegrenset, n, ubegrenset, begrenset });
+  const meldinger = n > 0 && g.skmaks === null
+    ? ["Tabellen har ingen øvre grense s_k,maks her. For spesielt høye strøk bør snølasten vurderes særskilt i samråd med de lokale bygningsmyndighetene (471.041 pkt. 3)."]
+    : [];
+  return beregnet({ sk: begrenset ? (g.skmaks as number) : ubegrenset, n, ubegrenset, begrenset }, meldinger);
+}
+
+/** Egne verdier: H_g og Δs_k må oppgis sammen, ellers blir høydetillegget stille utelatt. */
+export function kontrollerEgneVerdier(g: Grunnlag): string[] {
+  const m: string[] = [];
+  if (g.sk0 === null) m.push("Grunnverdi s_k,0 mangler.");
+  if ((g.Hg === null) !== (g.dsk === null)) m.push("Oppgi både H_g og Δs_k, eller ingen av dem (ingen høydetillegg).");
+  return m;
 }
 
 /**
@@ -200,40 +211,39 @@ export function formfaktor(form: Takform, alfa: number | null, snofangere: boole
 
 /* ─── Snølast på tak (471.041 pkt. 22 og 132) ─────────────── */
 
-export const PALITELIGHETSKLASSER: { id: string; navn: string; kL: number; merknad: string }[] = [
-  { id: "1", navn: "Pålitelighetsklasse 1", kL: 0.8, merknad: "Småhus, mindre lagerbygg, taktekning m.m." },
-  { id: "2", navn: "Pålitelighetsklasse 2", kL: 0.9, merknad: "De fleste kontorer, skoler, boligbygg." },
-  { id: "3", navn: "Pålitelighetsklasse 3 eller 4", kL: 1.0, merknad: "471.041 gir ingen reduksjonsfaktor for klasse 3 og 4." },
-];
-
 export interface TakInndata {
   mu: number;
   Ce: number | null;
   Ct: number | null;
   sk: number;
-  kL: number | null;
 }
 
-export interface TakResultat {
-  /** Karakteristisk snølast på tak, kN/m² horisontalprojeksjon (bruksgrense, lastfaktor 1,0) */
-  s: number;
-  /** Dimensjonerende snølast i bruddgrensetilstanden, s_γ = 1,5 · k_L · s */
-  sGamma: number;
-}
-
-/** s = μ · C_e · C_t · s_k  og  s_γ = 1,5 · k_L · s (snø som største variable last). */
-export function snolastPaTak(inn: TakInndata): Utfall<TakResultat> {
+/**
+ * Karakteristisk snølast på tak, s = μ · C_e · C_t · s_k (kN/m² horisontalprojeksjon).
+ * Dimensjonerende verdier (lastfaktorer og lastkombinasjoner) er ikke implementert.
+ *  - C_e = 1,0 med mindre annen verdi kan dokumenteres (471.041 pkt. 22) → varsel ved avvik.
+ *  - C_t tar hensyn til snøsmelting og kan bare redusere lasten → C_t > 1,0 avvises.
+ */
+export function snolastPaTak(inn: TakInndata): Utfall<{ s: number }> {
   const mangler: string[] = [];
   if (inn.Ce === null) mangler.push("Eksponeringsfaktor C_e mangler.");
   if (inn.Ct === null) mangler.push("Termisk faktor C_t mangler.");
-  if (inn.kL === null) mangler.push("Velg pålitelighetsklasse (k_L).");
   if (mangler.length) return uten("mangler-inndata", mangler);
+  const Ce = inn.Ce as number, Ct = inn.Ct as number;
   const feil: string[] = [];
-  if ((inn.Ce as number) <= 0) feil.push("C_e må være større enn 0.");
-  if ((inn.Ct as number) <= 0) feil.push("C_t må være større enn 0.");
+  if (Ce <= 0) feil.push("C_e må være større enn 0.");
+  if (Ct <= 0) feil.push("C_t må være større enn 0.");
+  if (Ct > 1) feil.push("C_t kan ikke være større enn 1,0 — faktoren tar bare hensyn til redusert snølast på grunn av varmetap.");
   if (feil.length) return uten("ugyldig", feil);
-  const s = inn.mu * (inn.Ce as number) * (inn.Ct as number) * inn.sk;
-  return beregnet({ s, sGamma: 1.5 * (inn.kL as number) * s });
+  const meldinger: string[] = [];
+  if (Ce !== 1) meldinger.push("C_e avviker fra 1,0. Ifølge 471.041 pkt. 22 skal annen verdi enn 1,0 kunne dokumenteres.");
+  if (Ct !== 1) meldinger.push("C_t er mindre enn 1,0. Redusert snølast er i praksis bare aktuelt for glasstak (Byggdetaljer 471.051).");
+  return beregnet({ s: inn.mu * Ce * Ct * inn.sk }, meldinger);
+}
+
+/** Skjev last på saltak: 0,5 · μ₁ på den ene siden og full formfaktor på den andre (471.041 pkt. 23). */
+export function skjevLastSaltak(s: number): { redusertSide: number; fullSide: number } {
+  return { redusertSide: 0.5 * s, fullSide: s };
 }
 
 /* ─── Egenlast (471.031) ──────────────────────────────────── */
