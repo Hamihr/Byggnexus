@@ -3,8 +3,8 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useBrukertilstand } from "@/lib/bruker";
-import { finnKalkulator, kategoriNavn, KALKULATORER, type Kalkulator } from "@/lib/kalkulatorer";
-import { useSistBrukt } from "@/lib/sistBrukt";
+import { kategoriNavn, KALKULATORER } from "@/lib/kalkulatorer";
+import { useMestBrukt, useSistBrukt } from "@/lib/sistBrukt";
 import RecentTools from "@/components/RecentTools";
 import SavedProjects from "@/components/SavedProjects";
 import InnloggingKort from "@/components/InnloggingKort";
@@ -15,9 +15,8 @@ import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "@/components/ui/Icon";
 
 // Faste snarveier (de mest brukte kalkulatorene)
-const HURTIGAKSESS = ["/ros", "/sha-plan", "/sja", "/wbs", "/u-verdi", "/overvann"]
-  .map((h) => finnKalkulator(h))
-  .filter((k): k is Kalkulator => !!k);
+/** Standardutvalg når brukeren ikke har brukt noen verktøy ennå */
+const HURTIGAKSESS = ["/ros", "/sha-plan", "/sja", "/wbs", "/u-verdi", "/overvann"];
 
 function getHilsen(): string {
   const h = new Date().getHours();
@@ -42,6 +41,7 @@ export default function HomeDashboard() {
   const { bruker, klar } = useBrukertilstand();
   const innlogget: boolean | null = klar ? !!bruker : null;
   const sistBrukt = useSistBrukt();
+  const { liste: hurtig, harBruk } = useMestBrukt(HURTIGAKSESS, 6);
 
   return (
     <div>
@@ -100,9 +100,9 @@ export default function HomeDashboard() {
         </div>
 
         <section aria-labelledby="hurtig">
-          <h2 id="hurtig" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">Hurtigtilgang</h2>
+          <h2 id="hurtig" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">{harBruk ? "Mest brukt" : "Hurtigtilgang"}</h2>
           <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {HURTIGAKSESS.map((k) => (
+            {hurtig.map((k) => (
               <li key={k.href}>
                 <Link href={k.href} className="group flex flex-col items-center text-center gap-2 h-full rounded-lg border border-line bg-paper px-3 py-4 hover:border-navy/40 hover:shadow-card-hover transition-[border-color,box-shadow]">
                   <span className="grid place-items-center w-10 h-10 rounded-lg bg-navy-100 text-navy group-hover:bg-navy group-hover:text-white transition-colors">

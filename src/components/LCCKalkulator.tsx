@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo, useCallback } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { BlockMath } from "react-katex";
 import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
 import Vannfall from "@/components/ui/Vannfall";
@@ -28,7 +29,7 @@ function InputRad({
 }) {
   return (
     <Field label={<>{label} {hint && <span className="num font-normal text-steel">{hint}</span>}</>} error={error}>
-      <Input type="number" inputMode="decimal" unit={enhet} value={value} onChange={(e) => onChange(e.target.value)} />
+      <TallInput unit={enhet} value={value} onVerdi={(_, tekst) => onChange(tekst)} />
     </Field>
   );
 }

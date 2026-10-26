@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { AnimatePresence, motion } from "framer-motion";
 import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
@@ -76,13 +77,13 @@ function EditModal({ node, onSave, onClose, onAddChild, onDelete }: {
           </Field>
 
           <Field label="Estimerte timer" hint={isParent ? "Sum fra under-oppgaver" : undefined}>
-            <Input type="number" unit="t" value={isParent ? rolledHours : hours} disabled={isParent}
-              onChange={(e) => !isParent && setHours(Math.max(0, Number(e.target.value)))} />
+            <TallInput unit="t" value={isParent ? rolledHours : hours} disabled={isParent}
+              onVerdi={(n) => { if (!isParent) setHours(Math.max(0, n ?? 0)); }} />
           </Field>
 
           <Field label="Budsjett" hint={isParent ? "Sum fra under-oppgaver" : undefined}>
-            <Input type="number" unit="NOK" value={isParent ? rolledBudget : budget} disabled={isParent}
-              onChange={(e) => !isParent && setBudget(Math.max(0, Number(e.target.value)))} />
+            <TallInput unit="NOK" value={isParent ? rolledBudget : budget} disabled={isParent}
+              onVerdi={(n) => { if (!isParent) setBudget(Math.max(0, n ?? 0)); }} />
           </Field>
 
           {!isParent && (

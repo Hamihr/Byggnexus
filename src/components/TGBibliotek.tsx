@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { AnimatePresence, motion } from "framer-motion";
 import { BlockMath } from "react-katex";
 import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
@@ -293,10 +294,7 @@ function Uldal20550() {
             { lbl: "Karmbredde", val: karmBredde, setter: setKarmBredde },
           ].map((f) => (
             <Field key={f.lbl} label={f.lbl}>
-              <Input
-                type="number" step="0.01" min="0.1" value={f.val} unit="m" inputMode="decimal"
-                onChange={(e) => f.setter(Number(e.target.value))}
-              />
+              <TallInput value={f.val} unit="m" onVerdi={(n) => f.setter(n ?? 0)} />
             </Field>
           ))}
         </FieldGrid>

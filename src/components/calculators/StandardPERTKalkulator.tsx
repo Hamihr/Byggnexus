@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo, useCallback, useRef, type ReactNode } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { AnimatePresence, motion } from "framer-motion";
 import { InlineMath, BlockMath } from "react-katex";
 import VisBeregning from "../VisBeregning";
@@ -269,11 +270,9 @@ export function PERTKalkulator({ oppsett: o, guide, eksempel }: { oppsett: PERTO
                       </td>
                       {(["L", "T", "H"] as const).map((felt, fi) => (
                         <td key={felt}>
-                          <input
-                            type="number"
+                          <TallInput raw
                             value={r[felt]}
-                            onChange={(e) => oppdater(r.id, felt, e.target.value)}
-                            min="0"
+                            onVerdi={(_, tekst) => oppdater(r.id, felt, tekst)}
                             placeholder="—"
                             aria-label={`${o.korte[fi]}, rad ${idx + 1}`}
                             aria-invalid={erUlogisk(r) || undefined}

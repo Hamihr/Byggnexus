@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
@@ -385,14 +386,7 @@ export default function OvervannKalkulator() {
               hint="Anbefalt 1,25 for de fleste norske forhold."
               error={klimafaktor < 1 ? "Klimafaktoren skal være minst 1." : undefined}
             >
-              <Input
-                type="number"
-                step="0.05"
-                min={1}
-                value={klimafaktor}
-                onChange={(e) => setKlimafaktor(parseFloat(e.target.value) || 1)}
-                unit="kf"
-              />
+              <TallInput value={klimafaktor} onVerdi={(n) => setKlimafaktor(n || 1)} unit="kf" />
             </Field>
           </FieldGrid>
           <div className="rounded-lg border border-line bg-mist px-3.5 py-2.5 text-[0.8125rem]">
@@ -449,27 +443,20 @@ export default function OvervannKalkulator() {
                       </select>
                     </td>
                     <td>
-                      <input
+                      <TallInput raw
                         aria-label="Avrenningskoeffisient C"
-                        type="number"
-                        step="0.01"
-                        min={0}
-                        max={1}
                         value={s.c}
                         aria-invalid={s.c < 0 || s.c > 1 ? true : undefined}
-                        onChange={(e) => updateSurface(s.id, "c", parseFloat(e.target.value) || 0)}
+                        onVerdi={(n) => updateSurface(s.id, "c", n || 0)}
                         className={`${TABLE_CONTROL} num aria-[invalid=true]:border-danger`}
                       />
                     </td>
                     <td>
-                      <input
+                      <TallInput raw
                         aria-label="Areal i m²"
-                        type="number"
-                        step={10}
-                        min={0}
                         value={s.areal}
                         aria-invalid={s.areal < 0 ? true : undefined}
-                        onChange={(e) => updateSurface(s.id, "areal", parseFloat(e.target.value) || 0)}
+                        onVerdi={(n) => updateSurface(s.id, "areal", n || 0)}
                         className={`${TABLE_CONTROL} num aria-[invalid=true]:border-danger`}
                       />
                     </td>
@@ -515,14 +502,7 @@ export default function OvervannKalkulator() {
             label="Ledningsfall S"
             error={ledningsfall < 0.1 ? "Ledningsfallet skal være minst 0,1 ‰." : undefined}
           >
-            <Input
-              type="number"
-              step={0.5}
-              min={0.1}
-              value={ledningsfall}
-              onChange={(e) => setLedningsfall(parseFloat(e.target.value) || 1)}
-              unit="‰"
-            />
+            <TallInput value={ledningsfall} onVerdi={(n) => setLedningsfall(n || 1)} unit="‰" />
           </Field>
           <Field label="Rørtype (Manning n)">
             <Select
@@ -544,14 +524,10 @@ export default function OvervannKalkulator() {
         </p>
         <FieldGrid cols={2} className="mb-4">
           <Field label="Lengde L — nedbørfeltets lengde">
-            <Input type="number" step={10} min={1} value={tcL}
-              onChange={(e) => setTcL(parseFloat(e.target.value) || 1)}
-              unit="m" />
+            <TallInput value={tcL} onVerdi={(n) => setTcL(n || 1)} unit="m" />
           </Field>
           <Field label="Høydeforskjell H">
-            <Input type="number" step={0.5} min={0.1} value={tcH}
-              onChange={(e) => setTcH(parseFloat(e.target.value) || 0.1)}
-              unit="m" />
+            <TallInput value={tcH} onVerdi={(n) => setTcH(n || 0.1)} unit="m" />
           </Field>
         </FieldGrid>
         <div className="flex flex-wrap items-end gap-6 mb-4">

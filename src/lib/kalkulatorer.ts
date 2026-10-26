@@ -39,7 +39,7 @@ export const KALKULATORER: Kalkulator[] = [
   // HMS og risiko
   { href: "/ros",           navn: "ROS-analyse",            ikon: "analytics",     kategori: "hms",      standard: "NS 5814:2021",          beskrivelse: "Risiko- og sårbarhetsanalyse med sannsynlighet × konsekvens, tiltak og restrisiko.", sokeord: "risiko sårbarhet risikomatrise" },
   { href: "/sja",           navn: "SJA-generator", ikon: "verified_user", kategori: "hms",    standard: "NS 5814",               beskrivelse: "Trinnvis sikker jobbanalyse med farer, tiltak og ansvar.", sokeord: "sikker jobb analyse hms" },
-  { href: "/sha-plan",      navn: "SHA-plangenerator",               ikon: "gavel",         kategori: "hms",      standard: "Byggherreforskriften",  beskrivelse: "Komplett SHA-plan med prosjektinfo, risikoforhold, tiltak og PDF.", sokeord: "sikkerhet helse arbeidsmiljø byggherre" },
+  { href: "/sha-plan",      navn: "SHA-plangenerator",               ikon: "gavel",         kategori: "hms",      standard: "Byggherreforskriften",  beskrivelse: "SHA-plan med prosjektinformasjon, risikoforhold, tiltak, fremdrift og PDF.", sokeord: "sikkerhet helse arbeidsmiljø byggherre" },
   { href: "/bowtie",        navn: "Bow tie-analyse",        ikon: "hub",           kategori: "hms",                                         beskrivelse: "Årsaker, barrierer og konsekvenser rundt én topphendelse.", sokeord: "sløyfe barriere topphendelse" },
   { href: "/skaderisiko",   navn: "Risikovurdering",        ikon: "warning",       kategori: "hms",      standard: "NS 5815",               beskrivelse: "5 × 5-risikomatrise med vurdering før og etter tiltak.", sokeord: "skaderisiko risikomatrise 5x5" },
   // Prosjektstyring

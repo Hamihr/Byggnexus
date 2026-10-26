@@ -8,6 +8,7 @@ import {
   ResultPanel, ResultValue, ResultRow, SectionLabel, TABLE_CONTROL,
 } from "@/components/ui";
 import TakSkisse from "@/components/snolast/TakSkisse";
+import toast from "react-hot-toast";
 import { Faktor, MedSymboler, StatusMerke, Symbol, Tallfelt, tallfeil } from "@/components/snolast/Lastfelt";
 import {
   KOMMUNER, TAKFORMER, KILDE_471041,
@@ -189,6 +190,108 @@ export default function SnolastKalkulator() {
     { navn: <>Egenlast på tak <Symbol s="g_h" /></>, status: egenH.status, verdi: gH !== null ? `${fmt(gH)} kN/m²` : undefined },
   ];
 
+  /* Eksempelet i 471.041 pkt. 23: bolighus på Kongsvinger, saltak 42°, under H_g.
+     Høyden settes til H_u = 146 m (sentralt område i tabell 3), som ligger under H_g = 250 m. */
+  const lastEksempel = () => {
+    setKildeMark("tabell"); setKommuneTekst("Kongsvinger"); setVariant(""); setHoh("146");
+    setForm("saltak"); setAlfaTekst("42"); setSnofangere(false); setCe("1,0"); setCt("1,0");
+    toast.success("Eksempel fra 471.041 lastet inn");
+  };
+
+  const [eksporterer, setEksporterer] = useState(false);
+  async function eksporterPDF() {
+    setEksporterer(true);
+    try {
+      const [{ renderToStaticMarkup }, { lagRapport, rapportFilnavn, svgTilPng }] = await Promise.all([
+        import("react-dom/server"), import("@/lib/pdfRapport"),
+      ]);
+      let skisse: { dataUrl: string; forhold: number } | null = null;
+      try { skisse = await svgTilPng(renderToStaticMarkup(<TakSkisse form={form} alfa={form === "flatt" ? null : alfa} s={s} />)); } catch { /* uten skisse */ }
+      const verdi = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? "—" : fmt(v, d));
+      const meldinger = [...mark.meldinger, ...(tak.status === "beregnet" ? tak.meldinger : []), ...egenH.meldinger.filter((m) => egenH.status !== "mangler-inndata" || !m.startsWith("Velg"))];
+      await lagRapport({
+        tittel: "Snølast på tak og mark",
+        undertittel: "Karakteristisk snølast på mark og tak, og egenlast på tak.",
+        standard: "Byggforsk 471.041 og 471.031",
+        prosjekt,
+        hovedresultat: { label: "Karakteristisk snølast på tak, s", verdi: verdi(s), enhet: s !== null ? "kN/m²" : undefined },
+        nokkeltall: [
+          { label: "Snølast på mark, sk", verdi: verdi(sk), enhet: sk !== null ? "kN/m²" : undefined },
+          { label: form === "flatt" ? "Formfaktor μ" : "Formfaktor μ1", verdi: mu.verdi ? fmt(mu.verdi.mu) : "—" },
+          { label: "Egenlast, horisontal gh", verdi: verdi(gH), enhet: gH !== null ? "kN/m²" : undefined },
+        ],
+        merknader: [
+          "Alle laster er karakteristiske verdier per m² horisontalprojeksjon. Lastfaktorer og lastkombinasjoner er ikke med.",
+          ...meldinger.map((m) => m.replace(/_/g, "")),
+        ],
+        seksjoner: [
+          {
+            type: "tabell", tittel: "Byggested og snølast på mark", kolonner: ["Størrelse", "Verdi"], hoyrejuster: [1],
+            rader: [
+              ["Grunnlag", kildeMark === "tabell" ? "Tabell 3 (471.041, fra NS 3491-3)" : "Egne verdier"],
+              ...(kildeMark === "tabell" ? [["Kommune", kommune ? `${kommune.kommune}, ${kommune.fylke}${valgtRad?.variant ? ` – ${valgtRad.variant}` : ""}` : "—"]] : []),
+              ["Høyde over havet H", H !== null ? `${fmt(H, 0)} m` : "—"],
+              ["Grunnverdi sk,0", grunnlag?.sk0 != null ? `${fmt(grunnlag.sk0)} kN/m²` : "—"],
+              ["Høydegrense Hg", grunnlag?.Hg != null ? `${fmt(grunnlag.Hg, 0)} m` : "—"],
+              ["Tillegg per 100 m Δsk", grunnlag?.dsk != null ? `${fmt(grunnlag.dsk)} kN/m²` : "—"],
+              ["Øvre grense sk,maks", grunnlag?.skmaks != null ? `${fmt(grunnlag.skmaks)} kN/m²` : "—"],
+              ["n = ⌈(H − Hg)/100⌉", mark.verdi ? String(mark.verdi.n) : "—"],
+              ["Snølast på mark sk", sk !== null ? `${fmt(sk)} kN/m²` : "—"],
+            ],
+          },
+          ...(skisse ? [{ type: "bilde" as const, tittel: "Takform og snølast", dataUrl: skisse.dataUrl, forhold: skisse.forhold, maksHoyde: 70 }] : []),
+          {
+            type: "tabell", tittel: "Snølast på tak", kolonner: ["Størrelse", "Verdi"], hoyrejuster: [1],
+            rader: [
+              ["Takform", TAKFORMER.find((t) => t.id === form)?.navn ?? ""],
+              ...(form !== "flatt" ? [["Takvinkel α", alfa !== null ? `${fmt(alfa, 1)}°` : "—"], ["Snøfangere", snofangere ? "Ja" : "Nei"]] : []),
+              [form === "flatt" ? "Formfaktor μ" : "Formfaktor μ1", mu.verdi ? fmt(mu.verdi.mu) : "—"],
+              ["Eksponeringsfaktor Ce", lesTall(ce) !== null ? fmt(lesTall(ce)!) : "—"],
+              ["Termisk faktor Ct", lesTall(ct) !== null ? fmt(lesTall(ct)!) : "—"],
+              ["s = μ · Ce · Ct · sk", s !== null ? `${fmt(s)} kN/m²` : "—"],
+              ...(skjev ? [["Skjev last, redusert side (0,5 · μ1)", `${fmt(skjev.redusertSide)} kN/m²`]] : []),
+            ],
+          },
+          {
+            type: "tabell", tittel: "Egenlast på tak", kolonner: ["Størrelse", "Verdi"], hoyrejuster: [1],
+            rader: [
+              ["Grunnlag", egenMetode === "konstruksjon" ? (konstruksjon ? `Tabell ${konstruksjon.tabell}: ${konstruksjon.beskrivelse}` : "—") : `Lag for lag (${lag.length} lag)`],
+              ...(egenMetode === "konstruksjon" ? valgteTillegg.map((t) => [t.beskrivelse, `${t.g > 0 ? "+" : "−"}${fmt(Math.abs(t.g))} kN/m²`]) : lag.map((l, i) => {
+                const r = flatelastForLag(tilLag(l));
+                return [l.beskrivelse || `Lag ${i + 1}`, r.status === "beregnet" ? `${fmt(r.verdi as number, 3)} kN/m²` : "—"];
+              })),
+              [`Egenlast g${egen.verdi ? `, ${FLATE_TEKST[egen.verdi.flate]}` : ""}`, egen.verdi ? `${fmt(egen.verdi.g)} kN/m²` : "—"],
+              ["Egenlast på horisontalprojeksjon gh", gH !== null ? `${fmt(gH)} kN/m²` : "—"],
+            ],
+          },
+        ],
+        metode: [
+          "sk = sk,0 + n · Δsk ≤ sk,maks, der n = (H − Hg)/100 rundes opp til nærmeste heltall (471.041 pkt. 3).",
+          "μ1 = 0,8 for α ≤ 30° og tak med snøfangere, 0,8 · (60 − α)/30 for 30° < α < 60°, 0 for α ≥ 60°. Flatt tak: μ = 0,8 (pkt. 23).",
+          "s = μ · Ce · Ct · sk på takets horisontalprojeksjon (pkt. 22).",
+          "Egenlast gitt for skrå takflate: gh = g / cos α (471.031 pkt. 41).",
+        ],
+        forutsetninger: [
+          "Ce = 1,0 med mindre annen verdi kan dokumenteres. Ct < 1,0 er i praksis bare aktuelt for glasstak.",
+          "Kommunenavn og verdier fra tabell 3 slik den står i 471.041 (kommuneinndeling før 2020).",
+          "Egenlaster fra 471.031 gjelder ved vanlig fuktinnhold (RF inntil 80 %).",
+        ],
+        begrensninger: [
+          "471.041 bygger på NS 3491-3 og NS 3490, som er trukket tilbake. Beregningen er ikke kontrollert mot NS-EN 1991-1-3 med nasjonalt tillegg.",
+          "Ikke med: lastfaktorer og lastkombinasjoner, snøfonner ved oppbygg/parapet og nivåforskjeller, saltak med ulike takvinkler, sagtak, buede tak, takutstikk og snøfangere.",
+          "Resultatene må kontrolleres av ansvarlig prosjekterende.",
+        ],
+        referanser: [KILDE_471041, KILDE_471031],
+        filnavn: rapportFilnavn(prosjekt, "snolast"),
+      });
+    } catch (err) {
+      console.error("[ByggNexus] PDF:", err);
+      toast.error("Kunne ikke lage PDF. Prøv igjen.");
+    } finally {
+      setEksporterer(false);
+    }
+  }
+
   const resultat = (
     <ResultPanel title="Resultat">
       <div className="flex flex-col gap-5">
@@ -259,6 +362,14 @@ export default function SnolastKalkulator() {
 
   return (
     <CalculatorLayout
+      actions={
+        <>
+          <Button variant="secondary" size="sm" icon="science" onClick={lastEksempel}>Eksempel fra 471.041</Button>
+          <Button variant="primary" size="sm" icon="picture_as_pdf" onClick={eksporterPDF} disabled={eksporterer || (sk === null && gH === null)}>
+            {eksporterer ? "Lager PDF …" : "Eksporter PDF"}
+          </Button>
+        </>
+      }
       result={resultat}
       guide={veiledning}
       guideTitle="Formler og kilder"
