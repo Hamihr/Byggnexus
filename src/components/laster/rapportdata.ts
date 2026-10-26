@@ -1,0 +1,63 @@
+import { TAKFORMER, flatelastForLag, lesTall } from "@/lib/beregninger/snolast";
+import { PALITELIGHETSKLASSER } from "@/lib/beregninger/lastkombinasjoner";
+import type { LastRapportData } from "@/lib/rapporter/lastrapport";
+import { tilLag, type Lastgrunnlag } from "./useLastgrunnlag";
+import { FLATE_TEKST } from "./Paneler";
+
+/** Samler verdiene som vises på skjermen i et nøytralt dataobjekt for PDF-rapporten. */
+export function lagRapportdata(lg: Lastgrunnlag): LastRapportData {
+  const pk = PALITELIGHETSKLASSER.find((p) => p.id === lg.pk);
+  return {
+    prosjekt: lg.prosjekt,
+    mark: {
+      grunnlagTekst: lg.kildeMark === "tabell" ? "Tabell 3 (471.041, fra NS 3491-3)" : "Egne verdier",
+      kommune: lg.kildeMark === "tabell" ? (lg.kommune ? `${lg.kommune.kommune}, ${lg.kommune.fylke}${lg.valgtRad?.variant ? ` – ${lg.valgtRad.variant}` : ""}` : "—") : null,
+      H: lg.H,
+      sk0: lg.grunnlag?.sk0 ?? null, Hg: lg.grunnlag?.Hg ?? null, dsk: lg.grunnlag?.dsk ?? null, skmaks: lg.grunnlag?.skmaks ?? null,
+      n: lg.mark.verdi ? lg.mark.verdi.n : null,
+      sk: lg.sk,
+      status: lg.mark.status,
+      meldinger: lg.mark.meldinger,
+    },
+    tak: {
+      formNavn: TAKFORMER.find((t) => t.id === lg.form)?.navn ?? "",
+      flatt: lg.form === "flatt",
+      alfa: lg.alfa,
+      snofangere: lg.snofangere,
+      mu: lg.mu.verdi ? lg.mu.verdi.mu : null,
+      Ce: lesTall(lg.ce),
+      Ct: lesTall(lg.ct),
+      s: lg.s,
+      skjevRedusert: lg.skjev ? lg.skjev.redusertSide : null,
+      status: lg.tak.status,
+      meldinger: lg.tak.meldinger,
+    },
+    egen: {
+      grunnlagTekst: lg.egenMetode === "konstruksjon"
+        ? (lg.konstruksjon ? `Tabell ${lg.konstruksjon.tabell}: ${lg.konstruksjon.beskrivelse}` : "—")
+        : `Lag for lag (${lg.lag.length} lag)`,
+      linjer: lg.egenMetode === "konstruksjon"
+        ? lg.valgteTillegg.map((t) => ({ navn: t.beskrivelse, verdi: t.g, fortegn: true }))
+        : lg.lag.map((l, i) => {
+          const r = flatelastForLag(tilLag(l));
+          return { navn: l.beskrivelse || `Lag ${i + 1}`, verdi: r.status === "beregnet" ? (r.verdi as number) : null };
+        }),
+      g: lg.egen.verdi ? lg.egen.verdi.g : null,
+      flateTekst: lg.egen.verdi ? FLATE_TEKST[lg.egen.verdi.flate] : null,
+      gH: lg.gH,
+      status: lg.egenH.status,
+      meldinger: lg.egenH.status === "mangler-inndata" ? lg.egenH.meldinger.filter((m) => !m.startsWith("Velg")) : lg.egenH.meldinger,
+    },
+    vind: {
+      vurdering: lg.vind.vurdering,
+      flateTekst: lg.vind.flate === "normal" ? `normalt på takflaten, omregnet med w / cos² α${lg.alfa !== null ? ` (α = ${lg.alfa.toLocaleString("nb-NO")}°)` : ""}` : "horisontalprojeksjon",
+      trykk: lg.wTrykk,
+      sug: lg.wSug,
+      begrunnelse: lg.vind.begrunnelse,
+    },
+    pk: { navn: pk?.navn ?? null, kfi: pk?.kfi ?? null },
+    lasterKilde: lg.brukEgne ? "egne" : "grunnlag",
+    gKomb: lg.gKomb,
+    sKomb: lg.sKomb,
+  };
+}

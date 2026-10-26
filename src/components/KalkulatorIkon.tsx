@@ -19,7 +19,7 @@ export const KALKULATOR_IKONER: Record<string, LucideIcon> = {
   "/varmetap": Thermometer,
   "/lcc": PiggyBank,
   "/koordinat": Crosshair,
-  "/snolast": Snowflake,
+  "/laster": Snowflake,
 };
 
 export default function KalkulatorIkon({ href, size = 20, strokeWidth = 1.75, className }: { href: string; size?: number; strokeWidth?: number; className?: string }) {
