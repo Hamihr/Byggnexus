@@ -138,6 +138,14 @@ export default function LastKalkulator() {
     }
   }
 
+  const nullstill = () => {
+    if (!window.confirm("Fjerne alle verdier og starte på nytt?")) return;
+    lg.nullstill();
+    setSteg3Beregnet(false);
+    setHurtigBeregnet(null);
+    toast.success("Alle felt er tømt");
+  };
+
   const lastEksempel = () => {
     lg.lastEksempel();
     setSteg3Beregnet(false);
@@ -186,6 +194,7 @@ export default function LastKalkulator() {
     <CalculatorLayout
       actions={
         <>
+          <Button variant="ghost" size="sm" icon="restart_alt" onClick={nullstill}>Nullstill</Button>
           <Button variant="secondary" size="sm" icon="science" onClick={lastEksempel}>Eksempel</Button>
           <Button variant="primary" size="sm" icon="picture_as_pdf" onClick={() => eksporter(pdfHode.hva)} disabled={eksporterer || pdfHode.av}>
             {eksporterer ? "Lager PDF …" : "Last ned PDF"}
