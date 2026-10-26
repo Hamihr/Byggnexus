@@ -12,11 +12,12 @@
  * - Faktorer som ikke finnes i kildene (K_FI for PK3/PK4, ψ1/ψ2) er ikke lagt inn.
  * - Registrerte avvik mellom kilder vises sammen med resultatet.
  *
- * Alle laster er per m² horisontalprojeksjon. Positiv verdi virker nedover.
+ * Lastene er per m² horisontalprojeksjon, eller linjelast (kN/m) på en bjelke etter omregning
+ * med lastbredde b = B/2 (tilLinjelaster). Positiv verdi virker nedover.
  */
 import { fmt, type Status } from "./snolast.ts";
 
-export const KILDE_KONSTRUKSJONSBOKA = "Konstruksjonsboka (Byggesaken AS, utgave 2022–2023), kap. 5 Lastberegninger, s. 22–34";
+export const KILDE_KONSTRUKSJONSBOKA = "Konstruksjonsboka (Byggesaken AS, utgave 2022–2023), kap. 5 Lastberegninger, s. 22–37";
 export const KILDE_NS_EN_1990 = "NS-EN 1990:2002+A1:2005+NA:2016, tabell NA.A1.2(A), NA.A1.2(B), A1.4 og NA.A1.1, slik de er gjengitt i Konstruksjonsboka (boka merker tabellene NA:2008)";
 
 /* ─── Lastfaktorer ────────────────────────────────────────── */
@@ -55,6 +56,15 @@ export const PALITELIGHETSKLASSER: { id: Palitelighetsklasse; navn: string; kfi:
   { id: "PK4", navn: "Pålitelighetsklasse 4", kfi: null, beskrivelse: "K_FI er ikke oppgitt i kildegrunnlaget.", kilde: "Ikke i kildegrunnlaget" },
 ];
 
+/**
+ * Kalkulatorens gyldighetsområde: pålitelighetsklasse 1 (småhus, rekkehus, carport, mindre lager-
+ * og landbruksbygg), K_FI = 0,9 (Konstruksjonsboka s. 23). Alle takeksemplene i boka (Røa,
+ * Stavanger, carport, limtredrager) er i denne klassen. Klassen er ikke et brukervalg; for bygg
+ * i høyere klasse må K_FI kontrolleres særskilt.
+ */
+export const KALKULATOR_PK: Palitelighetsklasse = "PK1";
+export const KFI_GYLDIGHET = "Gjelder pålitelighetsklasse 1 (småhus, rekkehus, carport, mindre lager- og landbruksbygg): K_FI = 0,9 (Konstruksjonsboka s. 23). Andre bygg: kontroller K_FI.";
+
 /* ─── Vindlast ────────────────────────────────────────────── */
 
 export type Vindvurdering = "ikke-vurdert" | "oppgitt" | "ikke-aktuell";
@@ -80,6 +90,81 @@ export function vindTilHorisontal(w: number, alfa: number | null): { status: Sta
   if (alfa < 0 || alfa >= 90) return { status: "ugyldig", meldinger: ["Takvinkelen må være mellom 0° og 90°."] };
   const c = Math.cos((alfa * Math.PI) / 180);
   return { status: "beregnet", verdi: w / (c * c), meldinger: [] };
+}
+
+/* ─── Lastbredde: flatelast → linjelast på bjelke ─────────── */
+
+export type Enhet = "kN/m²" | "kN/m";
+
+export interface Linjelastinndata {
+  /** Egenlast på horisontalprojeksjon, kN/m² */
+  g: number | null;
+  /** Snølast på tak, kN/m² */
+  s: number | null;
+  /** Vindtrykk og vindsug på horisontalprojeksjon, kN/m² (null = ikke oppgitt) */
+  wTrykk: number | null;
+  wSug: number | null;
+  /** Husets (innvendige) bredde på tvers av mønet, m */
+  husbredde: number | null;
+  /** Egenvekt av bjelken/drageren selv, kN/m (null = ikke med) */
+  egenvektBjelke: number | null;
+}
+
+export interface Omregningstrinn {
+  navn: string;
+  /** f.eks. «1,14 kN/m² · 3,60 m» */
+  uttrykk: string;
+  verdi: number;
+}
+
+export interface Linjelaster {
+  status: Status;
+  /** b = B/2, m */
+  lastbredde?: number;
+  /** Permanent linjelast inkl. egenvekt av bjelken, kN/m */
+  g?: number;
+  s?: number;
+  wTrykk: number | null;
+  wSug: number | null;
+  trinn: Omregningstrinn[];
+  meldinger: string[];
+  /** Forhold som ikke er med (f.eks. egenvekt av bjelken) */
+  ikkeMed: string[];
+}
+
+/**
+ * Regner flatelaster om til jevnt fordelt linjelast på en bjelke som bærer halve husbredden,
+ * slik som limtredrageren (s. 33–34) og stålbjelken (s. 36–37) i Konstruksjonsboka:
+ *   b = B / 2,   q = q_flate · b,   g = g_h · b + g_bjelke
+ * Hver flatelast ganges med b én gang. Egenvekten av bjelken er allerede kN/m og ganges ikke.
+ */
+export function tilLinjelaster(inn: Linjelastinndata): Linjelaster {
+  const tom = { wTrykk: null, wSug: null, trinn: [], ikkeMed: [] };
+  if (inn.husbredde === null) return { status: "mangler-inndata", ...tom, meldinger: ["Husets bredde B mangler."] };
+  if (inn.husbredde <= 0) return { status: "ugyldig", ...tom, meldinger: ["Husets bredde må være større enn 0."] };
+  if (inn.egenvektBjelke !== null && inn.egenvektBjelke < 0) return { status: "ugyldig", ...tom, meldinger: ["Egenvekt av bjelken kan ikke være negativ."] };
+  if (inn.g === null || inn.s === null) return { status: "mangler-inndata", ...tom, meldinger: [] };
+  const b = inn.husbredde / 2;
+  const m = (v: number) => fmt(v, 2);
+  const trinn: Omregningstrinn[] = [{ navn: "Lastbredde b = B / 2", uttrykk: `${m(inn.husbredde)} m / 2`, verdi: b }];
+  const gTak = inn.g * b;
+  trinn.push({ navn: "Egenlast fra taket", uttrykk: `${m(inn.g)} kN/m² · ${m(b)} m`, verdi: gTak });
+  const ikkeMed: string[] = [];
+  let g = gTak;
+  if (inn.egenvektBjelke !== null) {
+    g += inn.egenvektBjelke;
+    trinn.push({ navn: "Egenvekt av bjelken", uttrykk: `${m(inn.egenvektBjelke)} kN/m`, verdi: inn.egenvektBjelke });
+    trinn.push({ navn: "Permanent last G", uttrykk: `${m(gTak)} + ${m(inn.egenvektBjelke)}`, verdi: g });
+  } else {
+    ikkeMed.push("Egenvekt av bjelken (ikke oppgitt).");
+  }
+  const s = inn.s * b;
+  trinn.push({ navn: "Snølast S", uttrykk: `${m(inn.s)} kN/m² · ${m(b)} m`, verdi: s });
+  const wTrykk = inn.wTrykk !== null ? inn.wTrykk * b : null;
+  const wSug = inn.wSug !== null ? inn.wSug * b : null;
+  if (wTrykk !== null) trinn.push({ navn: "Vindtrykk W", uttrykk: `${m(inn.wTrykk!)} kN/m² · ${m(b)} m`, verdi: wTrykk });
+  if (wSug !== null) trinn.push({ navn: "Vindsug W", uttrykk: `${m(inn.wSug!)} kN/m² · ${m(b)} m`, verdi: wSug });
+  return { status: "beregnet", lastbredde: b, g, s, wTrykk, wSug, trinn, meldinger: [], ikkeMed };
 }
 
 /* ─── Lastkombinasjoner ───────────────────────────────────── */
@@ -124,10 +209,10 @@ export const SAMLESTATUS_TEKST: Record<Samlestatus, string> = {
 };
 
 export const SAMLESTATUS_FORKLARING: Record<Samlestatus, string> = {
-  "fullstendig": "Alle laster i lastgrunnlaget er vurdert, og alle faktorer er hentet fra kildegrunnlaget uten registrerte avvik.",
-  "begrenset": "Beregnet, men med begrensninger: en last er utelatt etter brukerens vurdering, en last mangler i én retning, eller en faktor har registrert avvik mellom kilder.",
-  "forelopig": "En last som skal vurderes (vind) er ikke vurdert. Tallene gjelder bare de lastene som er med og er ikke grunnlag for dimensjonering.",
-  "ikke-beregnet": "Nødvendige inndata mangler eller er ugyldige.",
+  "fullstendig": "Alle laster er vurdert, ingen registrerte avvik i faktorene.",
+  "begrenset": "Beregnet med begrensninger (se merknader).",
+  "forelopig": "Vind er ikke vurdert. Ikke grunnlag for dimensjonering.",
+  "ikke-beregnet": "Inndata mangler eller er ugyldige.",
 };
 
 export interface Kombinasjonsinndata {
@@ -137,6 +222,8 @@ export interface Kombinasjonsinndata {
   s: number | null;
   vind: Vind;
   pk: Palitelighetsklasse | null;
+  /** Enhet for lastene (standard kN/m²) */
+  enhet?: Enhet;
 }
 
 export interface Delresultat {
@@ -149,6 +236,7 @@ export interface Delresultat {
 
 export interface Kombinasjonsresultat {
   status: Samlestatus;
+  enhet: Enhet;
   /** Hvorfor statusen er som den er */
   grunner: string[];
   kfi: number | null;
@@ -166,8 +254,7 @@ const NAVN: Record<Lastsymbol, string> = { G: "Egenlast", S: "Snølast", W: "Vin
 
 /** Merknad når vind er medvirkende last: boka bruker 1,05 for alle «andre variable laster». */
 export const VIND_MEDVIRKENDE_AVVIK =
-  "Vind som medvirkende last: Konstruksjonsboka bruker 1,05 (B1/B2) og 0,7 (bruksgrense) for alle andre variable laster. " +
-  "Sekundærkilder oppgir ψ₀ = 0,6 for vind i NA.A1.1, som ville gitt 0,9 og 0,6. Kalkulatoren bruker bokas verdier (størst last). Kontroller mot NS-EN 1990 NA.";
+  "Vind som medvirkende: boka bruker 1,05 / 0,7; sekundærkilder oppgir ψ₀ = 0,6 for vind (→ 0,9 / 0,6). Bokas verdi er brukt (størst last). Uavklart mot NS-EN 1990 NA.";
 
 const t = (v: number) => fmt(v, 2);
 const f = (v: number) => v.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 3 });
@@ -232,20 +319,19 @@ function dimensjonerende(liste: Kombinasjon[]): { ned?: Kombinasjon; opp?: Kombi
 export function beregnKombinasjoner(inn: Kombinasjonsinndata): Kombinasjonsresultat {
   const mangler: string[] = [];
   const grunner: string[] = [];
+  const enhet: Enhet = inn.enhet ?? "kN/m²";
   const ikkeMed: string[] = [
-    "Nyttelast på tak og andre variable laster enn snø og vind.",
-    "Skjev snølast på saltak (0,5 · μ₁ på den ene takflaten) — kontrolleres som eget lasttilfelle.",
-    "Snøfonner ved oppbygg, parapet og nivåforskjeller, og last på takutstikk og snøfangere.",
-    "Ofte forekommende og tilnærmet permanent kombinasjon i bruksgrense (ψ₁ og ψ₂ er ikke verifisert).",
-    "Oppløft i bruksgrensetilstand.",
-    "Dimensjonering av sperrer, bjelker, søyler, fundamenter og forbindelser.",
+    "Nyttelast på tak.",
+    "Skjev snølast, snøfonner, takutstikk og snøfangere.",
+    "Hyppig og tilnærmet permanent kombinasjon (ψ₁/ψ₂ uavklart).",
+    "Oppløft i bruksgrense.",
+    "Dimensjonering av bjelker, søyler og forbindelser.",
   ];
   const forutsetninger: string[] = [
-    "Alle laster er karakteristiske verdier per m² horisontalprojeksjon. Positiv verdi virker nedover.",
-    "Faktorene er de vanligste for bygningskonstruksjoner i Konstruksjonsboka. NS-EN 1990 åpner for andre løsninger.",
-    "Hver variabel last er prøvd som ledende. Den største lasten er dimensjonerende.",
-    "K_FI brukes bare på den ledende variable lasten (Konstruksjonsboka s. 23).",
-    "Egenlast som virker stabiliserende (oppløft) har faktor 1,0. Snølast regnes ikke med når den virker gunstig.",
+    enhet === "kN/m" ? "Linjelast på bjelke som bærer halve husbredden (b = B/2)." : "Laster per m² horisontalprojeksjon.",
+    "Hver variabel last er prøvd som ledende; største B1/B2 er dimensjonerende (Konstruksjonsboka s. 23).",
+    "K_FI brukes bare på ledende variabel last (s. 23).",
+    "Stabiliserende egenlast: faktor 1,0. Snø regnes ikke med når den virker gunstig.",
   ];
 
   // Inndata
@@ -276,7 +362,7 @@ export function beregnKombinasjoner(inn: Kombinasjonsinndata): Kombinasjonsresul
   if (g === null || s === null || ugyldigLast) {
     const status: Status = ugyldigLast ? "ugyldig" : "mangler-inndata";
     return {
-      status: "ikke-beregnet", grunner: ["Egenlast og snølast må være beregnet før lastene kan kombineres."], kfi,
+      status: "ikke-beregnet", enhet, grunner: ["Egenlast og snølast må være beregnet før lastene kan kombineres."], kfi,
       kombinasjoner: [], uls: { status, meldinger: [...mangler, ...ulsMeldinger] }, sls: { status, meldinger: [...mangler] },
       mangler: [...mangler, ...ulsMeldinger], ikkeMed, forutsetninger,
     };
@@ -312,15 +398,15 @@ export function beregnKombinasjoner(inn: Kombinasjonsinndata): Kombinasjonsresul
   };
   if (vind.vurdering === "ikke-vurdert") {
     nedgrader("forelopig");
-    grunner.push("Vindlast er ikke vurdert. Kombinasjonene er uten vind og er ikke grunnlag for dimensjonering.");
+    grunner.push("Vind er ikke vurdert — kombinasjonene er uten vind.");
     ikkeMed.unshift("Vindlast (ikke vurdert).");
   } else if (vind.vurdering === "ikke-aktuell") {
     if (vind.begrunnelse?.trim()) {
       nedgrader("begrenset");
-      grunner.push(`Vindlast er vurdert som ikke aktuell: «${vind.begrunnelse.trim()}».`);
+      grunner.push(`Vind vurdert som ikke aktuell: «${vind.begrunnelse.trim()}».`);
     } else {
       nedgrader("forelopig");
-      grunner.push("Vindlast er markert som ikke aktuell uten begrunnelse.");
+      grunner.push("Vind er markert som ikke aktuell uten begrunnelse.");
     }
     ikkeMed.unshift("Vindlast (vurdert som ikke aktuell).");
   } else {
@@ -328,9 +414,9 @@ export function beregnKombinasjoner(inn: Kombinasjonsinndata): Kombinasjonsresul
       nedgrader("forelopig");
       grunner.push("Vindlast er valgt, men ingen verdi er oppgitt.");
     } else {
-      if (trykk === null) { nedgrader("begrenset"); grunner.push("Vindtrykk (nedadrettet) er ikke oppgitt — nedadrettede kombinasjoner er uten vind."); ikkeMed.unshift("Vindtrykk (nedadrettet)."); }
-      if (sug === null) { nedgrader("begrenset"); grunner.push("Vindsug (oppløft) er ikke oppgitt — oppløft er ikke kontrollert."); ikkeMed.unshift("Vindsug og oppløft."); }
-      if (trykk !== null) { nedgrader("begrenset"); grunner.push("Vind som medvirkende last har registrert avvik mellom kilder (1,05 i boka mot ψ₀ = 0,6 i sekundærkilder)."); }
+      if (trykk === null) { nedgrader("begrenset"); grunner.push("Vindtrykk ikke oppgitt — kombinasjoner nedover er uten vind."); ikkeMed.unshift("Vindtrykk (nedadrettet)."); }
+      if (sug === null) { nedgrader("begrenset"); grunner.push("Vindsug ikke oppgitt — oppløft er ikke kontrollert."); ikkeMed.unshift("Vindsug og oppløft."); }
+      if (trykk !== null) { nedgrader("begrenset"); grunner.push("Faktor for vind som medvirkende last er uavklart (1,05 i boka, 0,9 etter sekundærkilder)."); }
     }
   }
   if (kfi === null) {
@@ -340,5 +426,5 @@ export function beregnKombinasjoner(inn: Kombinasjonsinndata): Kombinasjonsresul
   if (mangler.length) nedgrader("forelopig");
   if (status === "fullstendig") grunner.push(SAMLESTATUS_FORKLARING.fullstendig);
 
-  return { status, grunner, kfi, kombinasjoner, uls, sls, mangler: [...mangler, ...ulsMeldinger], ikkeMed, forutsetninger };
+  return { status, enhet, grunner, kfi, kombinasjoner, uls, sls, mangler: [...mangler, ...ulsMeldinger], ikkeMed, forutsetninger };
 }

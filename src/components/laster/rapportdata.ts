@@ -1,12 +1,10 @@
 import { TAKFORMER, flatelastForLag, lesTall } from "@/lib/beregninger/snolast";
-import { PALITELIGHETSKLASSER } from "@/lib/beregninger/lastkombinasjoner";
 import type { LastRapportData } from "@/lib/rapporter/lastrapport";
 import { tilLag, type Lastgrunnlag } from "./useLastgrunnlag";
 import { FLATE_TEKST } from "./Paneler";
 
 /** Samler verdiene som vises på skjermen i et nøytralt dataobjekt for PDF-rapporten. */
 export function lagRapportdata(lg: Lastgrunnlag): LastRapportData {
-  const pk = PALITELIGHETSKLASSER.find((p) => p.id === lg.pk);
   return {
     prosjekt: lg.prosjekt,
     mark: {
@@ -55,7 +53,8 @@ export function lagRapportdata(lg: Lastgrunnlag): LastRapportData {
       sug: lg.wSug,
       begrunnelse: lg.vind.begrunnelse,
     },
-    pk: { navn: pk?.navn ?? null, kfi: pk?.kfi ?? null },
+    husbredde: lg.husbredde,
+    egenvektBjelke: lg.egenvektBjelke,
     lasterKilde: lg.brukEgne ? "egne" : "grunnlag",
     gKomb: lg.gKomb,
     sKomb: lg.sKomb,

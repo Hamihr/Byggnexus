@@ -7,13 +7,13 @@
  */
 import type { ReactNode } from "react";
 import {
-  Panel, Field, FieldGrid, Input, Select, Segmented, Button, ResultRow, Textarea, TABLE_CONTROL,
+  Panel, Field, FieldGrid, Input, Select, Segmented, Button, ResultRow, Textarea, InfoTip, TABLE_CONTROL,
 } from "@/components/ui";
 import TakSkisse from "@/components/snolast/TakSkisse";
 import { Faktor, MedSymboler, StatusMerke, Symbol, Tallfelt, tallfeil } from "@/components/snolast/Lastfelt";
 import { KOMMUNER, TAKFORMER, flatelastForLag, fmt, type Takform, type EgenlastMetode, type Utfall } from "@/lib/beregninger/snolast";
 import { TAKKONSTRUKSJONER, BYGGEVARER, MATERIALER, type Lastflate } from "@/lib/beregninger/egenlastTabell";
-import { PALITELIGHETSKLASSER, type Palitelighetsklasse, type Vindvurdering } from "@/lib/beregninger/lastkombinasjoner";
+import type { Vindvurdering } from "@/lib/beregninger/lastkombinasjoner";
 import { tilLag, type Lastgrunnlag, type VindFlate } from "./useLastgrunnlag";
 
 const tallTekst = (v: number) => v.toLocaleString("nb-NO", { maximumFractionDigits: 3 });
@@ -34,7 +34,7 @@ export const PANEL_ID = {
   tak: "panel-tak",
   egenlast: "panel-egenlast",
   vind: "panel-vind",
-  pk: "panel-pk",
+  bjelke: "panel-bjelke",
 } as const;
 
 /** Celle i en lastrad. Etiketten vises bare på mobil (på PC står den i kolonnetittelen). */
@@ -75,20 +75,20 @@ export function Punktliste({ punkter, className = "" }: { punkter: string[]; cla
 
 export function ByggestedPanel({ lg }: { lg: Lastgrunnlag }) {
   return (
-    <Panel id={PANEL_ID.byggested} className="scroll-mt-24" title={<Bokstav bokstav="A">Byggested</Bokstav>} description="Kommune og høyde over havet gir snølasten på mark.">
+    <Panel id={PANEL_ID.byggested} className="scroll-mt-24" title={<Bokstav bokstav="A">Byggested</Bokstav>}>
       <div className="flex flex-col gap-4">
         <Segmented<"tabell" | "manuell"> label="Grunnlag for snølast på mark" value={lg.kildeMark} onChange={lg.setKildeMark} size="sm"
           options={[{ value: "tabell", label: "Kommune fra tabell 3" }, { value: "manuell", label: "Egne verdier" }]} />
         <FieldGrid>
           <Field label="Prosjektnavn" optional><Input value={lg.prosjekt} onChange={(e) => lg.setProsjekt(e.target.value)} autoComplete="off" /></Field>
           {lg.kildeMark === "tabell" ? (
-            <Field label="Kommune" hint="Kommunenavn slik de var før 2020. For nye kommuner: velg den tidligere kommunen byggestedet ligger i.">
+            <Field label="Kommune" tip="Kommunenavn før 2020. Nye kommuner: velg den tidligere kommunen byggestedet ligger i.">
               <Input list="last-kommuner" value={lg.kommuneTekst} autoComplete="off" placeholder="Begynn å skrive …"
                 onChange={(e) => { lg.setKommuneTekst(e.target.value); lg.setVariant(""); }} />
             </Field>
           ) : <div className="hidden sm:block" />}
           {lg.kildeMark === "tabell" && lg.varianter.length > 0 && (
-            <Field label="Område i kommunen" hint="Tabell 3 har egne verdier for deler av kommunen.">
+            <Field label="Område i kommunen">
               <Select value={lg.variant} onChange={(e) => lg.setVariant(e.target.value)}>
                 <option value="">Kommunen for øvrig</option>
                 {lg.varianter.map((r) => <option key={r.variant} value={r.variant!}>{r.variant}</option>)}
@@ -112,7 +112,7 @@ export function ByggestedPanel({ lg }: { lg: Lastgrunnlag }) {
 export function MarkPanel({ lg }: { lg: Lastgrunnlag }) {
   const { grunnlag, mark, erOslo, kommune, valgtRad, manuell, setManuell } = lg;
   return (
-    <Panel id={PANEL_ID.mark} className="scroll-mt-24" title={<Bokstav bokstav="B">Snølast på mark</Bokstav>} description="Grunnlag fra tabell 3 og beregnet karakteristisk snølast på mark."
+    <Panel id={PANEL_ID.mark} className="scroll-mt-24" title={<Bokstav bokstav="B">Snølast på mark <Symbol s="s_k" /></Bokstav>}
       actions={<StatusMerke status={mark.status} />}>
       <div className="flex flex-col gap-4">
         {lg.kildeMark === "tabell" ? (
@@ -128,11 +128,11 @@ export function MarkPanel({ lg }: { lg: Lastgrunnlag }) {
                 <Faktor symbol="Δs_k" navn="Tillegg per 100 m" verdi={grunnlag.dsk} enhet="kN/m²" />
                 <Faktor symbol="s_k,maks" navn="Øvre grense" verdi={grunnlag.skmaks} enhet="kN/m²" />
               </div>
-              {erOslo && <p className="text-[0.75rem] text-steel">Oslo har egne verdier per høydeintervall. Intervallet velges ut fra høyden over havet.</p>}
+              {erOslo && <p className="text-[0.75rem] text-steel">Oslo: verdier per høydeintervall, valgt ut fra H.</p>}
             </>
           ) : (
             <p className="text-[0.8125rem] text-steel">
-              {erOslo ? "Oslo har egne verdier per høydeintervall. Skriv inn høyde over havet i A." : "Velg kommune i A for å se verdiene fra tabell 3."}
+              {erOslo ? "Skriv inn høyde over havet i A." : "Velg kommune i A."}
             </p>
           )
         ) : (
@@ -167,7 +167,7 @@ export function MarkPanel({ lg }: { lg: Lastgrunnlag }) {
 export function TakPanel({ lg }: { lg: Lastgrunnlag }) {
   const { form, alfa, mu, s, skjev, tak } = lg;
   return (
-    <Panel id={PANEL_ID.tak} className="scroll-mt-24" title={<Bokstav bokstav="C">Snølast på tak</Bokstav>} description="Takform og takvinkel gir formfaktoren. Snølasten gjelder takets horisontalprojeksjon."
+    <Panel id={PANEL_ID.tak} className="scroll-mt-24" title={<Bokstav bokstav="C">Snølast på tak <Symbol s="s" /></Bokstav>} description="Per m² horisontalprojeksjon."
       actions={<StatusMerke status={tak.status} />}>
       <div className="flex flex-col gap-4">
         <Segmented<Takform> label="Takform" value={form} onChange={lg.setForm} options={TAKFORMER.map((t) => ({ value: t.id, label: t.navn }))} />
@@ -178,7 +178,7 @@ export function TakPanel({ lg }: { lg: Lastgrunnlag }) {
                 <Tallfelt navn="Takvinkel" symbol="α" enhet="°" verdi={lg.alfaTekst} onChange={lg.setAlfaTekst} />
                 <label className="flex items-start gap-2 text-[0.8125rem] text-navy cursor-pointer">
                   <input type="checkbox" className="mt-0.5 accent-[var(--color-navy)]" checked={lg.snofangere} onChange={(e) => lg.setSnofangere(e.target.checked)} />
-                  <span>Taket har snøfangere <span className="text-steel">(da gjelder μ₁ = 0,8 for alle takvinkler)</span></span>
+                  <span>Snøfangere <span className="text-steel">(μ₁ = 0,8)</span></span>
                 </label>
               </>
             )}
@@ -205,9 +205,6 @@ export function TakPanel({ lg }: { lg: Lastgrunnlag }) {
         </dl>
         {mu.verdi && <p className="text-[0.75rem] text-steel">{mu.verdi.regel}</p>}
         <Meldinger utfall={tak} />
-        {form === "saltak" && s !== null && (
-          <p className="text-[0.75rem] text-steel">Saltak skal også kontrolleres for skjev last fra måking og vind: 0,5 · μ₁ på den ene siden og full formfaktor på den andre (471.041 pkt. 23).</p>
-        )}
       </div>
     </Panel>
   );
@@ -218,7 +215,7 @@ export function TakPanel({ lg }: { lg: Lastgrunnlag }) {
 export function EgenlastPanel({ lg, visVinkel = false }: { lg: Lastgrunnlag; visVinkel?: boolean }) {
   const { egenMetode, konstruksjon, aktuelleTillegg, tillegg, lag, egen, egenH, gH } = lg;
   return (
-    <Panel id={PANEL_ID.egenlast} className="scroll-mt-24" title={<Bokstav bokstav="D">Egenlast på tak</Bokstav>} description="Karakteristisk egenlast fra 471.031, regnet om til horisontalprojeksjon."
+    <Panel id={PANEL_ID.egenlast} className="scroll-mt-24" title={<Bokstav bokstav="D">Egenlast på tak <Symbol s="g_h" /></Bokstav>} description="Fra 471.031, omregnet til horisontalprojeksjon."
       actions={<StatusMerke status={egenH.status} />}>
       <div className="flex flex-col gap-4">
         <Segmented<"konstruksjon" | "lag"> label="Metode for egenlast" value={egenMetode} onChange={lg.setEgenMetode} size="sm"
@@ -344,7 +341,7 @@ export function EgenlastPanel({ lg, visVinkel = false }: { lg: Lastgrunnlag; vis
         {visVinkel && egen.verdi?.flate === "skrå" && lg.form !== "flatt" && (
           <div className="max-w-[14rem]">
             <Tallfelt navn="Takvinkel" symbol="α" enhet="°" verdi={lg.alfaTekst} onChange={lg.setAlfaTekst}
-              hint="Brukes til omregning til horisontalprojeksjon. Samme verdi som i snølastdelen." />
+              tip="Brukes til g_h = g / cos α. Samme verdi som i snølastdelen." />
           </div>
         )}
 
@@ -356,7 +353,6 @@ export function EgenlastPanel({ lg, visVinkel = false }: { lg: Lastgrunnlag; vis
           <ResultRow label={<>Egenlast på horisontalprojeksjon <Symbol s="g_h" /></>} value={gH !== null ? fmt(gH) : "—"} unit={gH !== null ? "kN/m²" : undefined} strong />
         </dl>
         {egenH.status !== "beregnet" && <Meldinger utfall={egenH} />}
-        <p className="text-[0.75rem] text-steel">Verdiene gjelder ved vanlig fuktinnhold (RF inntil 80 %). For et bestemt fabrikat bør produsentens verdier brukes (471.031 pkt. 12).</p>
       </div>
     </Panel>
   );
@@ -370,7 +366,7 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
   const feltfeil = (u: Utfall<number>, tekst: string) => (tekst.trim() !== "" && u.status !== "beregnet" ? u.meldinger.join(" ") || undefined : undefined);
   return (
     <Panel id={PANEL_ID.vind} className="scroll-mt-24" title={<Bokstav bokstav={bokstav}>Vindlast på tak</Bokstav>}
-      description="Vindlast regnes ikke ut i kalkulatoren. Oppgi karakteristisk vindlast fra NS-EN 1991-1-4, eller begrunn at den ikke er aktuell.">
+      description="Oppgi karakteristisk vindlast (NS-EN 1991-1-4), eller begrunn at den ikke er aktuell.">
       <div className="flex flex-col gap-4">
         <Segmented<Vindvurdering> label="Vurdering av vindlast" value={vind.vurdering} onChange={(v) => lg.oppdaterVind({ vurdering: v })} size="sm"
           options={[
@@ -380,9 +376,7 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
           ]} />
 
         {vind.vurdering === "ikke-vurdert" && (
-          <p className="text-[0.8125rem] text-steel-700">
-            Vindlasten settes <strong className="text-navy">ikke</strong> til null. Så lenge vind ikke er vurdert, blir lastkombinasjonene merket som foreløpige.
-          </p>
+          <p className="text-[0.8125rem] text-steel-700">Vind regnes ikke som null. Resultatene merkes <strong className="text-navy">foreløpige</strong>.</p>
         )}
 
         {vind.vurdering === "oppgitt" && (
@@ -391,31 +385,26 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
               options={[{ value: "normal", label: "Normalt på takflaten" }, { value: "horisontal", label: "Horisontalprojeksjon" }]} />
             <FieldGrid>
               <Tallfelt navn="Vindtrykk, nedadrettet" symbol="w_trykk" enhet="kN/m²" verdi={vind.trykk} onChange={(v) => lg.oppdaterVind({ trykk: v })}
-                feil={feltfeil(vindTrykk, vind.trykk)} hint="Positiv størrelse. Tomt felt = ikke oppgitt (ikke null)." />
+                feil={feltfeil(vindTrykk, vind.trykk)} tip="Positiv størrelse. Tomt felt = ikke oppgitt (ikke null)." />
               <Tallfelt navn="Vindsug, oppadrettet" symbol="w_sug" enhet="kN/m²" verdi={vind.sug} onChange={(v) => lg.oppdaterVind({ sug: v })}
-                feil={feltfeil(vindSug, vind.sug)} hint="Positiv størrelse. Brukes til kontroll av oppløft." />
+                feil={feltfeil(vindSug, vind.sug)} tip="Positiv størrelse. Brukes til kontroll av oppløft." />
             </FieldGrid>
             {omregnet && form !== "flatt" && alfa === null && (
               <div className="max-w-[14rem]">
-                <Tallfelt navn="Takvinkel" symbol="α" enhet="°" verdi={lg.alfaTekst} onChange={lg.setAlfaTekst} hint="Trengs for omregningen." />
+                <Tallfelt navn="Takvinkel" symbol="α" enhet="°" verdi={lg.alfaTekst} onChange={lg.setAlfaTekst} />
               </div>
             )}
             <dl className="rounded-md border border-line px-3">
-              {omregnet && <ResultRow label={<>Omregning: <Symbol s="w_h" /> = <Symbol s="w" /> / cos² <Symbol s="α" /></>} value={alfa !== null ? `α = ${fmt(alfa, 1)}°` : "—"} />}
+              {omregnet && <ResultRow label={<>Omregning <Symbol s="w_h" /> = <Symbol s="w" /> / cos² <Symbol s="α" /> <InfoTip label="Om omregningen">Gir samme lastkomponent normalt på en skrå bjelke som en loddrett last på horisontalprojeksjonen (Konstruksjonsboka s. 28). Gjelder bøyning, ikke aksialkrefter.</InfoTip></>} value={alfa !== null ? `α = ${fmt(alfa, 1)}°` : "—"} />}
               <ResultRow label={<>Vindtrykk på horisontalprojeksjon <Symbol s="w_h,trykk" /></>} value={wTrykk !== null ? fmt(wTrykk) : "—"} unit={wTrykk !== null ? "kN/m²" : undefined} strong />
               <ResultRow label={<>Vindsug på horisontalprojeksjon <Symbol s="w_h,sug" /></>} value={wSug !== null ? fmt(wSug) : "—"} unit={wSug !== null ? "kN/m²" : undefined} strong />
             </dl>
-            {omregnet && (
-              <p className="text-[0.75rem] text-steel">
-                Omregningen gir samme lastkomponent normalt på en skrå takbjelke som en loddrett last på horisontalprojeksjonen (brukt i Konstruksjonsboka s. 28). Den gjelder bøyning normalt på bjelken, ikke aksialkrefter.
-              </p>
-            )}
           </>
         )}
 
         {vind.vurdering === "ikke-aktuell" && (
-          <Field label="Begrunnelse" hint="Påkrevd. Lastkombinasjonene blir merket som begrensede." error={vind.begrunnelse.trim() === "" ? "Skriv en kort begrunnelse." : undefined}>
-            <Textarea rows={2} value={vind.begrunnelse} onChange={(e) => lg.oppdaterVind({ begrunnelse: e.target.value })} placeholder="F.eks. innvendig tak som ikke er utsatt for vind." />
+          <Field label="Begrunnelse" error={vind.begrunnelse.trim() === "" ? "Skriv en kort begrunnelse." : undefined}>
+            <Textarea rows={2} value={vind.begrunnelse} onChange={(e) => lg.oppdaterVind({ begrunnelse: e.target.value })} placeholder="F.eks. innvendig tak, ikke utsatt for vind" />
           </Field>
         )}
       </div>
@@ -423,26 +412,26 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
   );
 }
 
-/* ─── Pålitelighetsklasse ──────────────────────────────────── */
+/* ─── Bjelke: husbredde og lastbredde ─────────────────────── */
 
-export function PkPanel({ lg, children }: { lg: Lastgrunnlag; children?: ReactNode }) {
-  const valgt = PALITELIGHETSKLASSER.find((p) => p.id === lg.pk);
+export function BjelkePanel({ lg, children }: { lg: Lastgrunnlag; children?: ReactNode }) {
+  const b = lg.husbredde !== null && lg.husbredde > 0 ? lg.husbredde / 2 : null;
   return (
-    <Panel id={PANEL_ID.pk} className="scroll-mt-24" title="Pålitelighetsklasse" description={<>Gir reduksjonsfaktoren <Symbol s="K_FI" /> for den ledende variable lasten i bruddgrensetilstanden.</>}>
-      <div className="flex flex-col gap-3">
-        <Field label="Pålitelighetsklasse">
-          <Select value={lg.pk} onChange={(e) => lg.setPk(e.target.value as Palitelighetsklasse | "")}>
-            <option value="">Velg …</option>
-            {PALITELIGHETSKLASSER.map((p) => (
-              <option key={p.id} value={p.id}>{p.navn}{p.kfi !== null ? ` — KFI = ${fmt(p.kfi, 1)}` : " — KFI ikke i kildegrunnlaget"}</option>
-            ))}
-          </Select>
-        </Field>
-        {valgt && (
-          <p className="text-[0.8125rem] text-steel-700">
-            <MedSymboler tekst={valgt.beskrivelse} /> <span className="text-steel">Kilde: {valgt.kilde}.</span>
-          </p>
-        )}
+    <Panel id={PANEL_ID.bjelke} className="scroll-mt-24" title="Bjelke som bærer halve husbredden"
+      description={<>Lastene regnes om til linjelast med lastbredde <span className="whitespace-nowrap"><Symbol s="b" /> = <Symbol s="B" /> / 2</span>.</>}>
+      <div className="flex flex-col gap-4">
+        <FieldGrid>
+          <Tallfelt navn="Husets bredde" symbol="B" enhet="m" verdi={lg.husbreddeTekst} onChange={lg.setHusbreddeTekst}
+            feil={lg.husbredde !== null && lg.husbredde <= 0 ? "Bredden må være større enn 0." : undefined}
+            tip="Innvendig bredde på tvers av mønet. Bjelken (f.eks. limtredrager i mønet) bærer halve bredden, som i Konstruksjonsboka s. 33–37." />
+          <Tallfelt navn="Egenvekt av bjelken" symbol="g_bjelke" enhet="kN/m" verdi={lg.bjelkeTekst} onChange={lg.setBjelkeTekst}
+            feil={lg.egenvektBjelke !== null && lg.egenvektBjelke < 0 ? "Kan ikke være negativ." : undefined}
+            tip="γ · bredde · høyde, f.eks. 4 kN/m³ · 0,14 m · 0,5 m = 0,28 kN/m. Tomt felt = ikke med." />
+        </FieldGrid>
+        <dl className="rounded-md border border-line px-3">
+          <ResultRow label={<>Lastbredde <Symbol s="b" /> = <Symbol s="B" /> / 2</>} value={b !== null ? fmt(b) : "—"} unit={b !== null ? "m" : undefined} strong />
+        </dl>
+        <p className="text-[0.75rem] text-steel"><MedSymboler tekst="Pålitelighetsklasse 1 (småhus, carport, mindre lager- og landbruksbygg): K_FI = 0,9." /></p>
         {children}
       </div>
     </Panel>
@@ -453,14 +442,14 @@ export function PkPanel({ lg, children }: { lg: Lastgrunnlag; children?: ReactNo
 
 export function EgneLasterPanel({ lg }: { lg: Lastgrunnlag }) {
   return (
-    <Panel title="Karakteristiske laster" description="Lastene som skal kombineres, per m² horisontalprojeksjon.">
+    <Panel title="Karakteristiske laster" description="Per m² horisontalprojeksjon.">
       <div className="flex flex-col gap-4">
         <Segmented<"grunnlag" | "egne"> label="Lastgrunnlag" value={lg.kombKilde} onChange={lg.setKombKilde} size="sm"
           options={[{ value: "egne", label: "Oppgi verdier" }, { value: "grunnlag", label: "Fra trinnvis lastgrunnlag" }]} />
         {lg.kombKilde === "egne" ? (
           <FieldGrid>
-            <Tallfelt navn="Egenlast" symbol="g_h" enhet="kN/m²" verdi={lg.gEgen} onChange={lg.setGEgen} hint="Permanent last på horisontalprojeksjon." />
-            <Tallfelt navn="Snølast på tak" symbol="s" enhet="kN/m²" verdi={lg.sEgen} onChange={lg.setSEgen} hint="Karakteristisk snølast på tak." />
+            <Tallfelt navn="Egenlast" symbol="g_h" enhet="kN/m²" verdi={lg.gEgen} onChange={lg.setGEgen} />
+            <Tallfelt navn="Snølast på tak" symbol="s" enhet="kN/m²" verdi={lg.sEgen} onChange={lg.setSEgen} />
           </FieldGrid>
         ) : (
           <dl className="rounded-md border border-line px-3">

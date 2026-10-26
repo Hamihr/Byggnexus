@@ -50,3 +50,38 @@ Nyttelast på tak, skjev snølast som eget lasttilfelle, snøfonner, takutstikk,
 - `npm test` 191/191, `eslint .` 0 funn, `tsc` OK, `next build` OK (23 ruter).
 - Playwright 1440×900 og 390×844: eksempel → steg 1–3, vind lagt inn i steg 2, tilbake til steg 1 (data bevart), steg 3 oppdatert automatisk, PDF steg 1/3 og hurtig-PDF lastet ned og kontrollert med pdftotext (samme tall som skjerm), hurtigberegning Stavanger, ugyldig takvinkel, ingen horisontal rulling på mobil, ingen sidefeil.
 - Regresjon: alle 20 ruter 200, /snolast → /laster, ingen JS-feil.
+
+
+---
+
+# Revisjon 2 — forenkling, halv husbredde og pålitelighetsklasse (2026-10-26)
+
+## Halv husbredde (lastbredde b = B/2)
+Sporet i Konstruksjonsboka:
+- **Limtredrager s. 33–34:** innvendig bredde 7200 mm, «Egenlast for taket = 1,0/cos 29° · 3,6 m = 4,12 kN/m», + egenvekt drager 0,28 kN/m = 4,40; snø 2,8 · 3,6 = 10,08 kN/m → B1 15,47, B2 18,89, SLS 14,48 kN/m.
+- **Stålbjelke s. 36–37:** bredde 7200 mm, lastbredde 3,6 m, egenvekt bjelke 0,70 kN/m legges til før faktor → B1 10,67, B2 13,15 kN/m.
+
+Implementert i `tilLinjelaster()`: b = B/2, q = q_flate · b (én gang), G = g_h · b + g_bjelke (bjelkens egenvekt ganges ikke med b). Resultatene er linjelast (kN/m). Uten B beregnes ingen kombinasjoner («Husets bredde B mangler»).
+
+Merk: Avrundingsforskjell mot boka (boka avrunder G til 4,40 før faktor): kalkulatoren gir 15,46 / 18,88 / 14,48.
+
+## Pålitelighetsklasse
+K_FI påvirker B1/B2 (multipliseres med ledende variabel last, s. 23). Feltet er fjernet fra brukergrensesnittet. Løsning: kalkulatoren er avgrenset til **pålitelighetsklasse 1** (småhus, rekkehus, carport, mindre lager- og landbruksbygg), K_FI = 0,9 — verifisert i boka s. 23 og brukt i alle bokas takeksempler. Avgrensningen vises ved husbreddefeltet, i «Vis beregning» og i PDF. Intern logikk for andre klasser er beholdt (`PALITELIGHETSKLASSER`, `KALKULATOR_PK`).
+
+## Kontroll av koeffisienter mot NS-EN 1990 NA
+Standardteksten er ikke tilgjengelig i dette arbeidet (nettkilder blokkert/ikke autoritative). Funn fra sekundærkilder:
+- Norsk sett B: γ_G,sup 1,35, ξ = 0,89 (→ 1,2 i 6.10b), γ_Q 1,5 — samsvarer med bokas B1/B2 (1,05 = 1,5 · ψ₀ med ψ₀ = 0,7 for snø).
+- ψ₀ vind = 0,6 (to kilder) — avvik mot bokas 1,05 for medvirkende vind. **Uavklart**, bokas verdi beholdt (størst last), merket i resultat og PDF.
+- ψ₁ snø: 0,5 (BF 2013) mot 0,4 (SCIA) — **uenige**. ψ₂ snø 0,2, vind 0. Hyppig og tilnærmet permanent kombinasjon er derfor **ikke implementert**.
+Ingen koeffisienter er endret.
+
+## Brukergrensesnitt
+- Fjernet Begreper-panelet, pålitelighetsklasse-panelet og lange forklaringer. Tilleggsinfo i ⓘ-ikoner og «Vis beregning».
+- Steg 3: «Bjelke som bærer halve husbredden» (B, egenvekt bjelke, b = B/2) + Beregn → kort for B1, B2, Oppløft og SLS med laster som merker, kort beregningslinje og merknad. «Dimensjonerende» vises bare når status er fullstendig/begrenset; ellers «Størst (foreløpig)».
+- «Last ned PDF», «Tilbake», «Neste», «Beregn».
+
+## PDF
+Husbredde, b = B/2, egenvekt bjelke, omregning til linjelast, alle kombinasjoner med beregningslinje, lastfaktorer med K_FI-avgrensning, mangler/uavklart. Test sjekker at tall og uttrykk i PDF er identiske med beregningen.
+
+## Tester (198)
+Limtredrager (B = 7,2), stålbjelke (B = 7,2, bjelke 0,70), B = 6,0 og 9,0 regnet for hånd etter bokas metode, b brukes én gang (alle kombinasjoner = per m² · B/2), manglende/ugyldig B, vind med samme lastbredde, manglende vind ≠ fullstendig, PDF = skjerm. Playwright PC/mobil: eksempel → steg 3 (15,46 / 18,88 / 14,48), endring B → 6 (12,95 / 15,79), vind lagt inn og data bevart, hurtigberegning med B = 2 (Stavanger 2,67 / 2,99 / 2,34), uten B → «Ikke beregnet», ingen horisontal rulling eller sidefeil.
