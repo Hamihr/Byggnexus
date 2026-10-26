@@ -50,7 +50,7 @@ function SokKnapp({ kompakt = false }: { kompakt?: boolean }) {
 const MENY: { tittel: string; hrefs: string[] }[] = [
   { tittel: "HMS og risiko", hrefs: ["/ros", "/sja", "/bowtie", "/skaderisiko", "/tg", "/sha-plan"] },
   { tittel: "Prosjektstyring", hrefs: ["/pert-standard", "/pert-avansert", "/wbs"] },
-  { tittel: "Tekniske beregninger", hrefs: ["/u-verdi", "/overvann", "/varmetap", "/lcc", "/koordinat"] },
+  { tittel: "Tekniske beregninger", hrefs: ["/u-verdi", "/overvann", "/varmetap", "/lcc", "/koordinat", "/snolast"] },
 ];
 
 function Megameny({
@@ -109,7 +109,7 @@ function Megameny({
           ))}
         </div>
         <div className="flex items-center justify-between px-6 h-14 border-t border-line bg-mist text-[0.9375rem]">
-          <span className="text-steel-700">{KALKULATORER.length} verktøy med referanse til norske standarder</span>
+          <span className="text-steel-700">{KALKULATORER.length} fagverktøy for bygg og anlegg</span>
           <Link href="/kalkulatorer" onClick={onLukk} className="group inline-flex items-center gap-2 font-semibold text-navy hover:text-orange-ink">
             Se alle kalkulatorer <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
