@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  beregnKombinasjoner, vindTilHorisontal, tilLinjelaster, LASTFAKTORER, PALITELIGHETSKLASSER, KALKULATOR_PK,
+  beregnKombinasjoner, vindTilHorisontal, linjelastHalvBredde, formel, tallformel, LASTFAKTORER, PALITELIGHETSKLASSER, KALKULATOR_PK,
   type Kombinasjonsinndata, type Vind,
 } from "../src/lib/beregninger/lastkombinasjoner.ts";
-import { formfaktor, snolastPaTak, tilHorisontal, snolastPaMark, osloIntervall, finnKommune, fmt } from "../src/lib/beregninger/snolast.ts";
+import { formfaktor, snolastPaTak, tilHorisontal, snolastPaMark, osloIntervall, finnKommune } from "../src/lib/beregninger/snolast.ts";
 
 /* Fasit fra Konstruksjonsboka kap. 5 (kN/m² horisontalprojeksjon):
  *  - Røa 29°, PK1: g = 1,0/cos 29° = 1,14; s = 3,5 · 0,8 = 2,80 → B1 4,19 · B2 5,15 · SLS 3,94 (s. 30)
@@ -174,106 +174,80 @@ test("vind normalt på takflaten: w / cos² α", () => {
   assert.equal(vindTilHorisontal(1.0, 95).status, "ugyldig");
 });
 
-test("PDF-rapporten viser de samme tallene som beregningen, med husbredde og b = B/2", async () => {
+/* ─── B1/B2 slik brukeren fører dem, uten K_FI ───────────────
+ * Brukerens egen beregning (Standard Norge 2016): g = 1,14 kN/m², s = 3,6 kN/m²
+ *   B1 = g × 1,35 + s × 1,05 = (1,14 × 1,35) + (3,6 × 1,05) = 5,32 kN/m²
+ *   B2 = g × 1,2 + s × 1,5 = (1,14 × 1,2) + (3,6 × 1,5) = 6,77 kN/m² = q_d */
+const uten = (g: number, s: number, vind: Vind = uvurdert) =>
+  beregnKombinasjoner({ g, s, vind, pk: KALKULATOR_PK, utenKfi: true });
+
+test("uten K_FI: brukerens B1 5,32 og B2 6,77 kN/m², B2 er q_d", () => {
+  const r = uten(1.14, 3.6);
+  nær(finn(r, "B1-nedover-S").sum, 5.32);
+  nær(finn(r, "B2-nedover-S").sum, 6.77);
+  assert.equal(r.uls.ned!.id, "B2-nedover-S");
+  assert.equal(r.kfi, 1);
+});
+
+test("formel og tallformel i brukerens skrivemåte", () => {
+  const r = uten(1.14, 3.6);
+  assert.equal(formel(finn(r, "B1-nedover-S")), "g × 1,35 + s × 1,05");
+  assert.equal(formel(finn(r, "B2-nedover-S")), "g × 1,2 + s × 1,5");
+  assert.equal(tallformel(finn(r, "B1-nedover-S")), "(1,14 kN/m² × 1,35) + (3,60 kN/m² × 1,05)");
+  const med = beregnKombinasjoner(inn({ g: 1.14, s: 2.8 }));
+  assert.equal(formel(finn(med, "B2-nedover-S")), "g × 1,2 + s × 1,5 × 0,9");
+  assert.equal(formel(finn(r, "SLS-nedover-S")), "g + s");
+  assert.equal(tallformel(finn(r, "SLS-nedover-S")), "1,14 kN/m² + 3,60 kN/m²");
+});
+
+test("med og uten K_FI: bare ledende variabel last endres", () => {
+  const med = beregnKombinasjoner(inn({ g: 1.14, s: 2.8 }));
+  const u = uten(1.14, 2.8);
+  // Røa 29° (boka, PK1): B2 5,15. Uten K_FI: 1,2 · 1,14 + 1,5 · 2,8 = 5,57
+  nær(finn(med, "B2-nedover-S").sum, 5.15);
+  nær(finn(u, "B2-nedover-S").sum, 5.568, 0.005);
+  nær(finn(u, "SLS-nedover-S").sum, finn(med, "SLS-nedover-S").sum, 1e-12);
+});
+
+test("halv husbredde: bokas linjelaster g·b = 4,12 og s·b = 10,08 kN/m (B = 7,2 m)", () => {
+  const g = linjelastHalvBredde(tilHorisontal(1.0, 29).verdi!, 7.2);
+  const s = linjelastHalvBredde(2.8, 7.2);
+  nær(g.verdi!.b, 3.6, 1e-12);
+  nær(g.verdi!.q, 4.12);
+  nær(s.verdi!.q, 10.08, 1e-9);
+  // q_d × B/2 med brukerens q_d: 6,768 × 3,6 = 24,36 kN/m
+  nær(linjelastHalvBredde(uten(1.14, 3.6).uls.ned!.sum, 7.2).verdi!.q, 24.36, 0.01);
+  // ulike bredder: b = B/2 brukes én gang
+  for (const B of [4.8, 6.0, 9.0]) nær(linjelastHalvBredde(5.0, B).verdi!.q, 5.0 * B / 2, 1e-12);
+  assert.equal(linjelastHalvBredde(5, null).status, "mangler-inndata");
+  assert.equal(linjelastHalvBredde(5, 0).status, "ugyldig");
+});
+
+test("uten vindsug: oppløft er ikke med, men vindtrykk alene gjør ikke beregningen ufullstendig", () => {
+  const r = uten(1.14, 3.6, { vurdering: "oppgitt", trykk: 0.5, sug: null });
+  assert.ok(!r.grunner.some((g) => g.includes("Vindsug")));
+  assert.equal(r.uls.opp, undefined);
+  assert.ok(r.ikkeMed.some((m) => m.startsWith("Oppløft")));
+  assert.equal(uten(1.14, 3.6).status, "forelopig", "vind ikke vurdert er ikke fullstendig");
+});
+
+test("PDF-rapporten viser de samme tallene og formlene som skjermen", async () => {
   const { rapportKombinasjoner } = await import("../src/lib/rapporter/lastrapport.ts");
-  const l = tilLinjelaster({ g: 1.14, s: 2.8, wTrykk: 0.52, wSug: 1.18, husbredde: 7.2, egenvektBjelke: 0.28 });
-  const r = beregnKombinasjoner({ g: l.g!, s: l.s!, pk: KALKULATOR_PK, enhet: "kN/m", vind: { vurdering: "oppgitt", trykk: l.wTrykk, sug: l.wSug } });
-  const vind = { vurdering: "oppgitt" as const, flateTekst: "horisontalprojeksjon", trykk: 0.52, sug: 1.18, begrunnelse: "" };
+  const r = uten(1.14, 3.6);
+  const qdLinje = linjelastHalvBredde(r.uls.ned!.sum, 7.2);
   const d = {
-    prosjekt: "Test", lasterKilde: "egne" as const, gKomb: 1.14, sKomb: 2.8, vind, husbredde: 7.2, egenvektBjelke: 0.28,
+    prosjekt: "Test", lasterKilde: "egne" as const, gKomb: 1.14, sKomb: 3.6, husbredde: 7.2, brukKfi: false,
+    vind: { vurdering: "ikke-vurdert" as const, flateTekst: "", trykk: null, begrunnelse: "" },
     mark: { grunnlagTekst: "", kommune: null, H: null, sk0: null, Hg: null, dsk: null, skmaks: null, n: null, sk: null, status: "mangler-inndata" as const, meldinger: [] },
     tak: { formNavn: "", flatt: false, alfa: null, snofangere: false, mu: null, Ce: null, Ct: null, s: null, skjevRedusert: null, status: "mangler-inndata" as const, meldinger: [] },
     egen: { grunnlagTekst: "", linjer: [], g: null, flateTekst: null, gH: null, status: "mangler-inndata" as const, meldinger: [] },
   };
-  const cfg = rapportKombinasjoner(d, r, l);
-  assert.equal(cfg.hovedresultat!.verdi, fmt(r.uls.ned!.sum, 2));
-  assert.equal(cfg.hovedresultat!.enhet, "kN/m");
-  assert.ok(cfg.meta!.some((m) => m.label.startsWith("Lastbredde") && m.verdi === "3,60 m"));
-  const tab = cfg.seksjoner.find((s) => s.tittel === "Lastkombinasjoner");
-  assert.ok(tab && tab.type === "tabell");
-  for (const k of r.kombinasjoner) {
-    assert.ok(tab.rader.some((rad) => rad[1] === k.uttrykk && rad[2] === fmt(k.sum, 2)), k.id);
-  }
-  // Uten husbredde: ingen kombinasjoner i rapporten
-  const l0 = tilLinjelaster({ g: 1.14, s: 2.8, wTrykk: null, wSug: null, husbredde: null, egenvektBjelke: null });
-  const r0 = beregnKombinasjoner({ g: null, s: null, pk: KALKULATOR_PK, enhet: "kN/m", vind: { vurdering: "ikke-vurdert", trykk: null, sug: null } });
-  const cfg0 = rapportKombinasjoner({ ...d, husbredde: null }, r0, l0);
-  assert.equal(cfg0.hovedresultat!.verdi, "Ikke beregnet");
-  assert.ok(!cfg0.seksjoner.some((s) => s.tittel === "Lastkombinasjoner"));
-});
-
-/* ─── Halv husbredde (lastbredde b = B/2) ─────────────────────
- * Konstruksjonsboka s. 33–34, limtredrager: innvendig bredde 7200 mm → b = 3,6 m,
- *   g = 1,0/cos 29° · 3,6 = 4,12 kN/m + egenvekt drager 4 · 0,5 · 0,14 = 0,28 → 4,40 kN/m
- *   s = 2,80 · 3,6 = 10,08 kN/m → B1 15,47 · B2 18,89 · SLS 14,48 kN/m (PK1)
- * s. 36–37, stålbjelke: bredde 7200 mm → b = 3,6 m, g = 0,6 kN/m², egenvekt HE 220 B 0,70 kN/m,
- *   variabel last 2,0 kN/m² (nyttelast, samme faktorer i bokas tabell) → B1 10,67 · B2 13,15 kN/m */
-const linje = (p: Partial<Parameters<typeof tilLinjelaster>[0]>) =>
-  tilLinjelaster({ g: null, s: null, wTrykk: null, wSug: null, husbredde: null, egenvektBjelke: null, ...p });
-const kombLinje = (l: ReturnType<typeof tilLinjelaster>) =>
-  beregnKombinasjoner({ g: l.g ?? null, s: l.s ?? null, pk: KALKULATOR_PK, enhet: "kN/m", vind: { vurdering: "ikke-vurdert", trykk: null, sug: null } });
-
-test("kalkulatoren bruker pålitelighetsklasse 1 (K_FI = 0,9) som i bokas takeksempler", () => {
-  assert.equal(PALITELIGHETSKLASSER.find((p) => p.id === KALKULATOR_PK)!.kfi, 0.9);
-});
-
-test("limtredrager: B = 7,2 m gir b = 3,6 m og bokas B1/B2/SLS", () => {
-  const l = linje({ g: tilHorisontal(1.0, 29).verdi!, s: 2.8, husbredde: 7.2, egenvektBjelke: 4 * 0.5 * 0.14 });
-  assert.equal(l.status, "beregnet");
-  nær(l.lastbredde!, 3.6, 1e-12);
-  nær(l.g!, 4.40);
-  nær(l.s!, 10.08, 1e-9);
-  const r = kombLinje(l);
-  assert.equal(r.enhet, "kN/m");
-  // Boka avrunder G til 4,40 før faktorene brukes (uavrundet 4,396) → toleranse 0,01
-  nær(finn(r, "B1-nedover-S").sum, 15.47, 0.01);
-  nær(finn(r, "B2-nedover-S").sum, 18.89, 0.01);
-  nær(finn(r, "SLS-nedover-S").sum, 14.48, 0.01);
-});
-
-test("stålbjelke: egenvekt av bjelken (kN/m) legges til, men ganges ikke med b", () => {
-  const l = linje({ g: 0.6, s: 2.0, husbredde: 7.2, egenvektBjelke: 0.70 });
-  nær(l.g!, 3.6 * 0.6 + 0.70, 1e-12);
-  const r = kombLinje(l);
-  nær(finn(r, "B1-nedover-S").sum, 10.67);
-  nær(finn(r, "B2-nedover-S").sum, 13.15);
-});
-
-test("andre husbredder: bokas metode regnet for hånd (B = 6,0 m og 9,0 m)", () => {
-  // B = 6,0: b = 3,0; G = 1,0/cos29°·3,0 + 0,28 = 3,7113; S = 2,8·3,0 = 8,4
-  //   B1 = 1,35·3,7113 + 0,945·8,4 = 12,948 · B2 = 1,2·3,7113 + 1,35·8,4 = 15,794
-  const r6 = kombLinje(linje({ g: tilHorisontal(1.0, 29).verdi!, s: 2.8, husbredde: 6.0, egenvektBjelke: 0.28 }));
-  nær(finn(r6, "B1-nedover-S").sum, 12.948, 0.002);
-  nær(finn(r6, "B2-nedover-S").sum, 15.794, 0.002);
-  // B = 9,0: b = 4,5; G = 1,1434·4,5 = 5,145 (uten bjelke); S = 12,6
-  //   B1 = 1,35·5,145 + 0,945·12,6 = 18,853 · B2 = 1,2·5,145 + 1,35·12,6 = 23,184
-  const r9 = kombLinje(linje({ g: tilHorisontal(1.0, 29).verdi!, s: 2.8, husbredde: 9.0 }));
-  nær(finn(r9, "B1-nedover-S").sum, 18.853, 0.002);
-  nær(finn(r9, "B2-nedover-S").sum, 23.184, 0.002);
-});
-
-test("endret husbredde endrer alle kombinasjoner, og b brukes én gang", () => {
-  const per = beregnKombinasjoner(inn({ g: 1.0, s: 2.0 }));
-  const l = linje({ g: 1.0, s: 2.0, husbredde: 8.0 });
-  const r = kombLinje(l);
-  for (const k of r.kombinasjoner) {
-    const m2 = per.kombinasjoner.find((x) => x.id === k.id)!;
-    nær(k.sum, m2.sum * 4.0, 1e-9); // b = 8,0/2 = 4,0 — ikke 8 og ikke 2
-  }
-});
-
-test("husbredde mangler eller er ugyldig: ingen linjelast", () => {
-  assert.equal(linje({ g: 1, s: 2 }).status, "mangler-inndata");
-  assert.equal(linje({ g: 1, s: 2, husbredde: 0 }).status, "ugyldig");
-  assert.equal(linje({ g: 1, s: 2, husbredde: 7, egenvektBjelke: -1 }).status, "ugyldig");
-  assert.ok(linje({ g: 1, s: 2, husbredde: 7 }).ikkeMed.some((m) => m.includes("bjelken")));
-});
-
-test("vind regnes om med samme lastbredde, og manglende vind er ikke fullstendig", () => {
-  const l = linje({ g: 1.0, s: 2.0, wTrykk: 0.5, wSug: null, husbredde: 6 });
-  nær(l.wTrykk!, 1.5, 1e-12);
-  assert.equal(l.wSug, null, "vindsug som ikke er oppgitt blir ikke null");
-  const r = beregnKombinasjoner({ g: l.g!, s: l.s!, pk: KALKULATOR_PK, enhet: "kN/m", vind: { vurdering: "oppgitt", trykk: l.wTrykk, sug: l.wSug } });
-  assert.notEqual(r.status, "fullstendig");
-  assert.equal(kombLinje(l).status, "forelopig");
+  const cfg = rapportKombinasjoner(d, r, qdLinje);
+  assert.equal(cfg.hovedresultat!.verdi, "6,77");
+  const tekst = cfg.seksjoner.find((s) => s.type === "tekst" && s.tittel.startsWith("Bruddgrensetilstand"));
+  assert.ok(tekst && tekst.type === "tekst");
+  assert.ok(tekst.avsnitt.includes("B1 = (1,14 kN/m² × 1,35) + (3,60 kN/m² × 1,05) = 5,32 kN/m²"));
+  assert.ok(tekst.avsnitt.includes("B2 = (1,14 kN/m² × 1,2) + (3,60 kN/m² × 1,5) = 6,77 kN/m²"));
+  assert.ok(tekst.avsnitt.some((a) => a.includes("24,36 kN/m")));
+  assert.ok(!cfg.seksjoner.some((s) => JSON.stringify(s).includes("oppløft,")), "ingen oppløftskombinasjon i rapporten");
 });

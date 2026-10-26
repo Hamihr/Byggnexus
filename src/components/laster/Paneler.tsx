@@ -361,7 +361,7 @@ export function EgenlastPanel({ lg, visVinkel = false }: { lg: Lastgrunnlag; vis
 /* ─── Vindlast ─────────────────────────────────────────────── */
 
 export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: string }) {
-  const { vind, vindTrykk, vindSug, wTrykk, wSug, alfa, form } = lg;
+  const { vind, vindTrykk, wTrykk, alfa, form } = lg;
   const omregnet = vind.flate === "normal";
   const feltfeil = (u: Utfall<number>, tekst: string) => (tekst.trim() !== "" && u.status !== "beregnet" ? u.meldinger.join(" ") || undefined : undefined);
   return (
@@ -384,10 +384,8 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
             <Segmented<VindFlate> label="Verdiene gjelder" value={vind.flate} onChange={(v) => lg.oppdaterVind({ flate: v })} size="sm"
               options={[{ value: "normal", label: "Normalt på takflaten" }, { value: "horisontal", label: "Horisontalprojeksjon" }]} />
             <FieldGrid>
-              <Tallfelt navn="Vindtrykk, nedadrettet" symbol="w_trykk" enhet="kN/m²" verdi={vind.trykk} onChange={(v) => lg.oppdaterVind({ trykk: v })}
-                feil={feltfeil(vindTrykk, vind.trykk)} tip="Positiv størrelse. Tomt felt = ikke oppgitt (ikke null)." />
-              <Tallfelt navn="Vindsug, oppadrettet" symbol="w_sug" enhet="kN/m²" verdi={vind.sug} onChange={(v) => lg.oppdaterVind({ sug: v })}
-                feil={feltfeil(vindSug, vind.sug)} tip="Positiv størrelse. Brukes til kontroll av oppløft." />
+              <Tallfelt navn="Vindtrykk" symbol="w" enhet="kN/m²" verdi={vind.trykk} onChange={(v) => lg.oppdaterVind({ trykk: v })}
+                feil={feltfeil(vindTrykk, vind.trykk)} tip="Karakteristisk vindtrykk mot taket (nedadrettet). Tomt felt = ikke oppgitt (ikke null)." />
             </FieldGrid>
             {omregnet && form !== "flatt" && alfa === null && (
               <div className="max-w-[14rem]">
@@ -396,8 +394,7 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
             )}
             <dl className="rounded-md border border-line px-3">
               {omregnet && <ResultRow label={<>Omregning <Symbol s="w_h" /> = <Symbol s="w" /> / cos² <Symbol s="α" /> <InfoTip label="Om omregningen">Gir samme lastkomponent normalt på en skrå bjelke som en loddrett last på horisontalprojeksjonen (Konstruksjonsboka s. 28). Gjelder bøyning, ikke aksialkrefter.</InfoTip></>} value={alfa !== null ? `α = ${fmt(alfa, 1)}°` : "—"} />}
-              <ResultRow label={<>Vindtrykk på horisontalprojeksjon <Symbol s="w_h,trykk" /></>} value={wTrykk !== null ? fmt(wTrykk) : "—"} unit={wTrykk !== null ? "kN/m²" : undefined} strong />
-              <ResultRow label={<>Vindsug på horisontalprojeksjon <Symbol s="w_h,sug" /></>} value={wSug !== null ? fmt(wSug) : "—"} unit={wSug !== null ? "kN/m²" : undefined} strong />
+              <ResultRow label={<>Vindtrykk på horisontalprojeksjon <Symbol s="w_h" /></>} value={wTrykk !== null ? fmt(wTrykk) : "—"} unit={wTrykk !== null ? "kN/m²" : undefined} strong />
             </dl>
           </>
         )}
@@ -412,26 +409,27 @@ export function VindPanel({ lg, bokstav = "E" }: { lg: Lastgrunnlag; bokstav?: s
   );
 }
 
-/* ─── Bjelke: husbredde og lastbredde ─────────────────────── */
+/* ─── Innstillinger for B1 og B2 ───────────────────────────── */
 
-export function BjelkePanel({ lg, children }: { lg: Lastgrunnlag; children?: ReactNode }) {
-  const b = lg.husbredde !== null && lg.husbredde > 0 ? lg.husbredde / 2 : null;
+export function B1B2Panel({ lg, children }: { lg: Lastgrunnlag; children?: ReactNode }) {
   return (
-    <Panel id={PANEL_ID.bjelke} className="scroll-mt-24" title="Bjelke som bærer halve husbredden"
-      description={<>Lastene regnes om til linjelast med lastbredde <span className="whitespace-nowrap"><Symbol s="b" /> = <Symbol s="B" /> / 2</span>.</>}>
+    <Panel id={PANEL_ID.bjelke} className="scroll-mt-24" title="B1 og B2">
       <div className="flex flex-col gap-4">
-        <FieldGrid>
+        <div className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1 text-[0.8125rem] font-medium text-navy">
+            Pålitelighetsklasse
+            <InfoTip label="Om K_FI">
+              Med K_FI ganges den ledende variable lasten med 0,9 (pålitelighetsklasse 1: småhus, rekkehus, carport, mindre lager- og landbruksbygg — Konstruksjonsboka s. 23). Uten K_FI brukes full faktor.
+            </InfoTip>
+          </span>
+          <Segmented<"uten" | "med"> label="Pålitelighetsklasse" value={lg.brukKfi ? "med" : "uten"} onChange={(v) => lg.setBrukKfi(v === "med")} size="sm"
+            options={[{ value: "uten", label: <>Uten <Symbol s="K_FI" /></> }, { value: "med", label: <>Med <Symbol s="K_FI" /> = 0,9 (klasse 1)</> }]} />
+        </div>
+        <div className="max-w-[16rem]">
           <Tallfelt navn="Husets bredde" symbol="B" enhet="m" verdi={lg.husbreddeTekst} onChange={lg.setHusbreddeTekst}
             feil={lg.husbredde !== null && lg.husbredde <= 0 ? "Bredden må være større enn 0." : undefined}
-            tip="Innvendig bredde på tvers av mønet. Bjelken (f.eks. limtredrager i mønet) bærer halve bredden, som i Konstruksjonsboka s. 33–37." />
-          <Tallfelt navn="Egenvekt av bjelken" symbol="g_bjelke" enhet="kN/m" verdi={lg.bjelkeTekst} onChange={lg.setBjelkeTekst}
-            feil={lg.egenvektBjelke !== null && lg.egenvektBjelke < 0 ? "Kan ikke være negativ." : undefined}
-            tip="γ · bredde · høyde, f.eks. 4 kN/m³ · 0,14 m · 0,5 m = 0,28 kN/m. Tomt felt = ikke med." />
-        </FieldGrid>
-        <dl className="rounded-md border border-line px-3">
-          <ResultRow label={<>Lastbredde <Symbol s="b" /> = <Symbol s="B" /> / 2</>} value={b !== null ? fmt(b) : "—"} unit={b !== null ? "m" : undefined} strong />
-        </dl>
-        <p className="text-[0.75rem] text-steel"><MedSymboler tekst="Pålitelighetsklasse 1 (småhus, carport, mindre lager- og landbruksbygg): K_FI = 0,9." /></p>
+            tip="Valgfritt. Gir linjelast på bjelke som bærer halve husbredden: q_d · B/2 (Konstruksjonsboka s. 33–37)." />
+        </div>
         {children}
       </div>
     </Panel>

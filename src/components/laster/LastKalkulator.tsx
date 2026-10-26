@@ -18,9 +18,9 @@ import { KILDE_471031 } from "@/lib/beregninger/egenlastTabell";
 import { KILDE_KONSTRUKSJONSBOKA, KILDE_NS_EN_1990 } from "@/lib/beregninger/lastkombinasjoner";
 import { useLastgrunnlag, type HurtigType, type Steg, type Lastgrunnlag } from "./useLastgrunnlag";
 import {
-  ByggestedPanel, MarkPanel, TakPanel, EgenlastPanel, VindPanel, BjelkePanel, EgneLasterPanel, Punktliste, PANEL_ID,
+  ByggestedPanel, MarkPanel, TakPanel, EgenlastPanel, VindPanel, B1B2Panel, EgneLasterPanel, Punktliste, PANEL_ID,
 } from "./Paneler";
-import { KombinasjonsResultat, SamlestatusMerke, Detaljer } from "./Kombinasjoner";
+import { KombinasjonsResultat, SamlestatusMerke, Detaljer, storst } from "./Kombinasjoner";
 import Stegviser, { type Stegdef } from "./Stegviser";
 import { lagRapportdata } from "./rapportdata";
 
@@ -92,7 +92,7 @@ export default function LastKalkulator() {
   /* ─── Tilstand per steg ─── */
   const steg1Ok = lg.sk !== null && lg.s !== null && lg.gH !== null;
   const steg1Startet = lg.kommuneTekst.trim() !== "" || lg.hoh.trim() !== "" || lg.alfaTekst.trim() !== "" || lg.konstruksjonId !== "" || lg.lag.some((l) => l.flatelast || l.tykkelse);
-  const vindAvklart = lg.vind.vurdering === "oppgitt" ? (lg.wTrykk !== null || lg.wSug !== null) : lg.vind.vurdering === "ikke-aktuell" ? lg.vind.begrunnelse.trim() !== "" : false;
+  const vindAvklart = lg.vind.vurdering === "oppgitt" ? lg.wTrykk !== null : lg.vind.vurdering === "ikke-aktuell" ? lg.vind.begrunnelse.trim() !== "" : false;
 
   const mangler: Mangel[] = [
     ...(lg.mark.status !== "beregnet" ? lg.mark.meldinger.map((m) => ({ tekst: `Snølast på mark: ${m}`, steg: 1 as Steg, panel: lg.kildeMark === "tabell" ? PANEL_ID.byggested : PANEL_ID.mark })) : []),
@@ -100,8 +100,8 @@ export default function LastKalkulator() {
     ...(lg.egenH.status !== "beregnet" ? lg.egenH.meldinger.map((m) => ({ tekst: `Egenlast: ${m}`, steg: 1 as Steg, panel: PANEL_ID.egenlast })) : []),
     ...(lg.vind.vurdering === "ikke-vurdert" ? [{ tekst: "Vindlast er ikke vurdert.", steg: 2 as Steg, panel: PANEL_ID.vind }] : []),
     ...(lg.vind.vurdering === "ikke-aktuell" && !lg.vind.begrunnelse.trim() ? [{ tekst: "Begrunnelse for at vind ikke er aktuell mangler.", steg: 2 as Steg, panel: PANEL_ID.vind }] : []),
-    ...(lg.vind.vurdering === "oppgitt" && lg.wTrykk === null && lg.wSug === null ? [{ tekst: "Ingen gyldig vindlast er oppgitt.", steg: 2 as Steg, panel: PANEL_ID.vind }] : []),
-    ...(lg.vind.vurdering === "oppgitt" ? [lg.vindTrykk, lg.vindSug].filter((u) => u.status === "ugyldig" || (u.status === "mangler-inndata" && u.meldinger.length > 0)).flatMap((u) => u.meldinger).map((m) => ({ tekst: `Vindlast: ${m}`, steg: 2 as Steg, panel: PANEL_ID.vind })) : []),
+    ...(lg.vind.vurdering === "oppgitt" && lg.wTrykk === null ? [{ tekst: "Vindtrykk er ikke oppgitt.", steg: 2 as Steg, panel: PANEL_ID.vind }] : []),
+    ...(lg.vind.vurdering === "oppgitt" ? [lg.vindTrykk].filter((u) => u.status === "ugyldig" || (u.status === "mangler-inndata" && u.meldinger.length > 0)).flatMap((u) => u.meldinger).map((m) => ({ tekst: `Vindlast: ${m}`, steg: 2 as Steg, panel: PANEL_ID.vind })) : []),
   ];
 
   const stegListe: Stegdef[] = [
@@ -120,7 +120,7 @@ export default function LastKalkulator() {
       ]);
       const d = lagRapportdata(lg);
       if (hva === "steg3" || hva === "kombinasjoner") {
-        await lagRapport({ ...rapportKombinasjoner(d, komb, lg.linje), filnavn: rapportFilnavn(lg.prosjekt, "lastkombinasjoner") });
+        await lagRapport({ ...rapportKombinasjoner(d, komb, lg.qdLinje), filnavn: rapportFilnavn(lg.prosjekt, "lastkombinasjoner") });
         return;
       }
       const deler = hva === "steg1" ? (["mark", "tak", "egen"] as const) : hva === "mark" ? (["mark"] as const) : hva === "tak" ? (["mark", "tak"] as const) : (["egen"] as const);
@@ -225,7 +225,7 @@ export default function LastKalkulator() {
             <>
               <EgneLasterPanel lg={lg} />
               <VindPanel lg={lg} bokstav="W" />
-              <BjelkePanel lg={lg} />
+              <B1B2Panel lg={lg} />
             </>
           )}
 
@@ -236,7 +236,7 @@ export default function LastKalkulator() {
             )}
           </div>
 
-          {hurtigType === "kombinasjoner" && visHurtig && <KombinasjonsResultat r={komb} linje={lg.linje} />}
+          {hurtigType === "kombinasjoner" && visHurtig && <KombinasjonsResultat r={komb} qdLinje={lg.qdLinje} />}
         </>
       ) : (
         <>
@@ -286,12 +286,12 @@ export default function LastKalkulator() {
           {steg === 3 && (
             <>
               <StegTittel steg={3} />
-              <BjelkePanel lg={lg}>
+              <B1B2Panel lg={lg}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="primary" icon="calculate" onClick={beregnSteg3}>Beregn</Button>
                 </div>
-              </BjelkePanel>
-              {steg3Beregnet && <KombinasjonsResultat r={komb} linje={lg.linje} />}
+              </B1B2Panel>
+              {steg3Beregnet && <KombinasjonsResultat r={komb} qdLinje={lg.qdLinje} />}
             </>
           )}
 
@@ -320,8 +320,7 @@ function Lastoversikt({ lg, gaTil }: { lg: Lastgrunnlag; gaTil: (s: Steg, panel?
   const rader: { navn: ReactNode; type: string; verdi: number | null; status: ReactNode; steg: Steg; panel: string }[] = [
     { navn: <>Egenlast <Symbol s="g_h" /></>, type: "Permanent", verdi: lg.gH, status: <StatusMerke status={lg.egenH.status} />, steg: 1, panel: PANEL_ID.egenlast },
     { navn: <>Snølast <Symbol s="s" /></>, type: "Variabel", verdi: lg.s, status: <StatusMerke status={lg.tak.status} />, steg: 1, panel: PANEL_ID.tak },
-    { navn: <>Vindtrykk <Symbol s="w_h,trykk" /></>, type: "Variabel", verdi: lg.vind.vurdering === "oppgitt" ? lg.wTrykk : null, status: <VindMerke {...vindStatus(lg.wTrykk)} />, steg: 2, panel: PANEL_ID.vind },
-    { navn: <>Vindsug <Symbol s="w_h,sug" /></>, type: "Variabel, oppløft", verdi: lg.vind.vurdering === "oppgitt" ? lg.wSug : null, status: <VindMerke {...vindStatus(lg.wSug)} />, steg: 2, panel: PANEL_ID.vind },
+    { navn: <>Vindlast <Symbol s="w" /></>, type: "Variabel", verdi: lg.vind.vurdering === "oppgitt" ? lg.wTrykk : null, status: <VindMerke {...vindStatus(lg.wTrykk)} />, steg: 2, panel: PANEL_ID.vind },
   ];
   return (
     <Panel title="Laster" description="Karakteristiske verdier per m² horisontalprojeksjon.">
@@ -384,16 +383,19 @@ function TrinnResultat({ lg }: { lg: Lastgrunnlag }) {
             <Linje navn={<>Snølast på mark <Symbol s="s_k" /></>} verdi={lg.sk} status={lg.mark.status} />
             <Linje navn={<>Snølast på tak <Symbol s="s" /></>} verdi={lg.s} status={lg.tak.status} />
             <Linje navn={<>Egenlast <Symbol s="g_h" /></>} verdi={lg.gH} status={lg.egenH.status} />
-            <ResultRow label="Vind" value={<span className="font-sans">{lg.vind.vurdering === "ikke-vurdert" ? "Ikke vurdert" : lg.vind.vurdering === "ikke-aktuell" ? "Ikke aktuell" : [lg.wTrykk !== null ? `+${fmt(lg.wTrykk)}` : null, lg.wSug !== null ? `−${fmt(lg.wSug)}` : null].filter(Boolean).join(" / ") || "Ikke oppgitt"}</span>} unit={lg.vind.vurdering === "oppgitt" && (lg.wTrykk !== null || lg.wSug !== null) ? "kN/m²" : undefined} />
+            <ResultRow label="Vind" value={<span className="font-sans">{lg.vind.vurdering === "ikke-vurdert" ? "Ikke vurdert" : lg.vind.vurdering === "ikke-aktuell" ? "Ikke aktuell" : lg.wTrykk !== null ? fmt(lg.wTrykk) : "Ikke oppgitt"}</span>} unit={lg.vind.vurdering === "oppgitt" && lg.wTrykk !== null ? "kN/m²" : undefined} />
           </dl>
         </div>
 
         {r.status !== "ikke-beregnet" && (
           <div>
-            <SectionLabel className="mb-1">Bjelke, b = B/2 = {lg.linje.lastbredde !== undefined ? `${fmt(lg.linje.lastbredde)} m` : "—"}</SectionLabel>
+            <SectionLabel className="mb-1">B1 og B2 {lg.brukKfi ? "(med K_FI)" : "(uten K_FI)"}</SectionLabel>
             <dl>
-              <ResultRow label="B1 / B2, størst" value={r.uls.ned ? fmt(r.uls.ned.sum) : <span className="font-sans text-steel">{STATUS_TEKST[r.uls.status]}</span>} unit={r.uls.ned ? e : undefined} strong />
-              {r.uls.opp && <ResultRow label="Oppløft" value={fmt(r.uls.opp.sum)} unit={e} />}
+              {(["B1", "B2"] as const).map((t) => {
+                const k = storst(r.kombinasjoner, t);
+                return <ResultRow key={t} label={t} value={k ? fmt(k.sum) : <span className="font-sans text-steel">{STATUS_TEKST[r.uls.status]}</span>} unit={k ? e : undefined} strong={k === r.uls.ned} />;
+              })}
+              {lg.qdLinje?.status === "beregnet" && <ResultRow label={<><Symbol s="q_d" /> × B/2</>} value={fmt(lg.qdLinje.verdi!.q)} unit="kN/m" />}
               <ResultRow label="SLS, karakteristisk" value={r.sls.ned ? fmt(r.sls.ned.sum) : "—"} unit={r.sls.ned ? e : undefined} />
             </dl>
           </div>
@@ -432,7 +434,7 @@ function HurtigResultat({ lg, vis, r }: { lg: Lastgrunnlag; vis: boolean; r: { n
         )}
         {komb && komb.status !== "ikke-beregnet" && (
           <dl>
-            {komb.uls.opp && <ResultRow label="Oppløft" value={fmt(komb.uls.opp.sum)} unit={komb.enhet} />}
+            {lg.qdLinje?.status === "beregnet" && <ResultRow label={<><Symbol s="q_d" /> × B/2</>} value={fmt(lg.qdLinje.verdi!.q)} unit="kN/m" />}
             <ResultRow label="SLS, karakteristisk" value={komb.sls.ned ? fmt(komb.sls.ned.sum) : "—"} unit={komb.sls.ned ? komb.enhet : undefined} />
           </dl>
         )}
@@ -451,12 +453,12 @@ function Veiledning() {
       <ul className="list-disc pl-4 space-y-1">
         <li><MedSymboler tekst="s = μ_1 · C_e · C_t · s_k" /></li>
         <li><MedSymboler tekst="g_h = g / cos α · w_h = w / cos² α" /></li>
-        <li><MedSymboler tekst="b = B / 2 · q = q_flate · b (+ g_bjelke)" /></li>
-        <li><MedSymboler tekst="B1: 1,35 · G + 1,05 · K_FI · Q_1 + 1,05 · Q_i" /></li>
-        <li><MedSymboler tekst="B2: 1,2 · G + 1,5 · K_FI · Q_1 + 1,05 · Q_i" /></li>
-        <li><MedSymboler tekst="Oppløft: 1,0 · G − 1,5 · K_FI · W" /></li>
-        <li><MedSymboler tekst="SLS kar.: G + Q_1 + 0,7 · Q_i" /></li>
-        <li><MedSymboler tekst="K_FI = 0,9 (pålitelighetsklasse 1)" /></li>
+        <li><MedSymboler tekst="B1 = g × 1,35 + s × 1,05" /></li>
+        <li><MedSymboler tekst="B2 = g × 1,2 + s × 1,5" /></li>
+        <li><MedSymboler tekst="Med K_FI: ledende last × 0,9 (pålitelighetsklasse 1)" /></li>
+        <li><MedSymboler tekst="q_d = største av B1 og B2" /></li>
+        <li><MedSymboler tekst="Linjelast: q_d × B/2" /></li>
+        <li><MedSymboler tekst="SLS = g + s (+ 0,7 · w)" /></li>
       </ul>
       <Detaljer tittel="Kilder og uavklarte forhold">
         <div className="flex flex-col gap-2 text-[0.75rem]">
@@ -470,7 +472,7 @@ function Veiledning() {
           <ul className="list-disc pl-4 space-y-1">
             <li><MedSymboler tekst="Vind som medvirkende: 1,05 (boka) eller 0,9 (ψ_0 = 0,6)." /></li>
             <li><MedSymboler tekst="ψ_1/ψ_2: hyppig og tilnærmet permanent kombinasjon ikke med." /></li>
-            <li><MedSymboler tekst="K_FI for andre pålitelighetsklasser enn 1." /></li>
+            <li><MedSymboler tekst="K_FI for pålitelighetsklasse 3 og 4." /></li>
             <li>Gjeldende NS-EN 1990 NA er ikke lest direkte.</li>
           </ul>
         </div>
