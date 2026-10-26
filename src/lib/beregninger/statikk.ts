@@ -344,3 +344,8 @@ export function tilLinjelastNmm(areallast: number | null, lastbreddeMm: number |
 export function medEnhet(v: number, enhet: string): string {
   return `${fmt(v, ["mm", "N", "Nmm"].includes(enhet) ? 0 : 2)} ${enhet}`;
 }
+
+/** Moment i Nmm med kNm i parentes: «83 462 803 Nmm (= 83,46 kNm)». */
+export function momentTekst(nmm: number): string {
+  return `${fmt(nmm, 0)} Nmm (= ${fmt(nmm / 1e6, 2)} kNm)`;
+}

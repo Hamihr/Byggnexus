@@ -144,3 +144,14 @@ Etter ønske fra bruker: steg 4 bruker lengde mm, punktlast/reaksjon/skjærkraft
 og gir resultat i N og Nmm uten omregning. Areallast → linjelast: q [N/mm] = areallast [kN/m²] × lastbredde [mm] / 1000.
 Kladder fra versjon 1 (m og kN) regnes om (× 1000) ved innlasting. Tester: bokas limtredrager 56 670 N og sperre
 24 675 N / 30 843 750 Nmm, N-mm = 1000 × kraft og 10⁶ × moment for alle tilfeller, og 4,937 kN/m² × 2000 mm / 1000 = 9,874 N/mm.
+
+## Revisjon: ryddigere steg 4 (2026-10-26)
+Brukeren syntes steg 4 var uryddig og vanskelig å lese. Endringer (ingen endring i beregningene):
+1. Én samlet figur: lastskisse, V-diagram og M-diagram stablet med samme bredde og x-akse, som i 421.051.
+2. Statisk modell og lasttilfelle velges med piktogramknapper (`Piktogram.tsx`).
+3. Lasten fra steg 3 vises som én linje (q = 18,55 N/mm, kilde og omregning) med «Endre» for å velge annen kombinasjon eller oppgi selv.
+4. Hvert tall vises én gang: i resultattabellen. Skissen og diagrammene viser bare navn (R₁, V maks, M maks); PDF-en viser fortsatt tall i figurene.
+5. Store tall i vanlig skrift med kNm i parentes: «83 462 803 Nmm (= 83,46 kNm)» (`momentTekst`). I PDF-ens hovedresultat står kNm i etiketten.
+6. Resultatet oppdateres fortløpende; «Beregn»-knappen i steg 4 er fjernet.
+7. PC: inndata til venstre, figur og resultat i fast høyre kolonne. Mobil: modell → figur → mål og last → resultat.
+8. Figurnumre, forutsetninger og fortegnsregel er flyttet inn i «Vis beregning».

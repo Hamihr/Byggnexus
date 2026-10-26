@@ -4,7 +4,7 @@
  */
 import type { RapportConfig, RapportSeksjon } from "../pdfRapport.ts";
 import { fmt } from "../beregninger/snolast.ts";
-import { KILDE_421051, MODELLER, statikkForutsetninger, medEnhet, type Statikkresultat } from "../beregninger/statikk.ts";
+import { KILDE_421051, MODELLER, statikkForutsetninger, medEnhet, momentTekst, type Statikkresultat } from "../beregninger/statikk.ts";
 import { KILDE_KONSTRUKSJONSBOKA } from "../beregninger/lastkombinasjoner.ts";
 
 export interface StatikkRapportData {
@@ -32,6 +32,8 @@ const ren = (t: string) => t.replace(/_/g, "").replace(/₁/g, "1").replace(/₂
 export function rapportStatikk(d: StatikkRapportData, r: Statikkresultat, bilder: { skisse: Bilde; vDiagram: Bilde; mDiagram: Bilde }): RapportConfig {
   const utkraget = r.tilfelle.modell === "utkraget";
   const E = r.enheter;
+  /** Moment i Nmm med kNm i parentes */
+  const mom = (v: number) => (E.moment === "Nmm" ? momentTekst(v) : medEnhet(v, E.moment));
   const seksjoner: RapportSeksjon[] = [];
 
   if (bilder.skisse) seksjoner.push({ type: "bilde", tittel: "Statisk modell", dataUrl: bilder.skisse.dataUrl, forhold: bilder.skisse.forhold, maksHoyde: 62 });
@@ -56,9 +58,9 @@ export function rapportStatikk(d: StatikkRapportData, r: Statikkresultat, bilder
     type: "tabell", tittel: "Opplagerreaksjoner og snittkrefter", kolonner: ["Størrelse", "Verdi", "Plassering"], hoyrejuster: [1], uthev: [r.opplagere.length + (utkraget ? 2 : 1)],
     rader: [
       ...r.opplagere.map((o) => [`Opplagerreaksjon ${ren(o.navn)}`, medEnhet(o.R, E.kraft), `x = ${medEnhet(o.x, E.lengde)}`]),
-      ...r.opplagere.filter((o) => o.M !== undefined).map((o) => ["Innspenningsmoment", medEnhet(o.M!, E.moment), `x = ${medEnhet(o.x, E.lengde)}`]),
+      ...r.opplagere.filter((o) => o.M !== undefined).map((o) => ["Innspenningsmoment", mom(o.M!), `x = ${medEnhet(o.x, E.lengde)}`]),
       ["Maks skjærkraft |V|", medEnhet(Math.abs(r.Vmaks.verdi), E.kraft), `x = ${medEnhet(r.Vmaks.x, E.lengde)}`],
-      ["Maks moment M", medEnhet(r.Mmaks.verdi, E.moment), `x = ${medEnhet(r.Mmaks.x, E.lengde)}`],
+      ["Maks moment M", mom(r.Mmaks.verdi), `x = ${medEnhet(r.Mmaks.x, E.lengde)}`],
     ],
     fotnote: `x fra venstre ende${utkraget ? " (fri ende)" : ""}. Positivt moment gir strekk i underkant. Likevekt: sum last ${medEnhet(r.sumLast, E.kraft)} = sum reaksjoner ${medEnhet(r.opplagere.reduce((s, o) => s + o.R, 0), E.kraft)}.`,
   });
@@ -68,7 +70,7 @@ export function rapportStatikk(d: StatikkRapportData, r: Statikkresultat, bilder
 
   seksjoner.push({
     type: "tabell", tittel: `Beregning (421.051 ${r.tilfelle.figur})`, kolonner: ["Størrelse", "Formel", "Innsatt", "Resultat"], hoyrejuster: [3],
-    rader: r.formler.map((f) => [ren(f.navn), ren(f.formel), f.innsatt, medEnhet(f.verdi, f.enhet)]),
+    rader: r.formler.map((f) => [ren(f.navn), ren(f.formel), f.innsatt, f.enhet === E.moment ? mom(f.verdi) : medEnhet(f.verdi, f.enhet)]),
   });
 
   return {
@@ -81,7 +83,8 @@ export function rapportStatikk(d: StatikkRapportData, r: Statikkresultat, bilder
       { label: "Spennvidde ℓ", verdi: medEnhet(r.l, E.lengde) },
       { label: "Last", verdi: d.lasttype },
     ],
-    hovedresultat: { label: "Maks moment M", verdi: medEnhet(r.Mmaks.verdi, E.moment).replace(` ${E.moment}`, ""), enhet: E.moment },
+    // kNm i parentes står i etiketten, slik at den lange Nmm-verdien ikke kolliderer med nøkkeltallene
+    hovedresultat: { label: E.moment === "Nmm" ? `Maks moment M (= ${fmt(r.Mmaks.verdi / 1e6, 2)} kNm)` : "Maks moment M", verdi: medEnhet(r.Mmaks.verdi, E.moment).replace(` ${E.moment}`, ""), enhet: E.moment },
     nokkeltall: [
       ...r.opplagere.map((o) => ({ label: ren(o.navn), verdi: medEnhet(o.R, E.kraft).replace(` ${E.kraft}`, ""), enhet: E.kraft })),
       { label: "Maks |V|", verdi: medEnhet(Math.abs(r.Vmaks.verdi), E.kraft).replace(` ${E.kraft}`, ""), enhet: E.kraft },
