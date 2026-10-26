@@ -14,10 +14,10 @@ import {
 } from "react";
 
 const CONTROL =
-  "w-full bg-paper text-navy text-sm rounded-md border border-line-strong px-3 h-9 " +
+  "w-full bg-paper text-navy text-sm rounded-md border border-field px-3 h-9 " +
   "transition-[border-color,box-shadow] duration-150 outline-none " +
   "hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15 " +
-  "placeholder:text-[#94A3B8] disabled:bg-mist disabled:text-steel " +
+  "placeholder:text-placeholder disabled:bg-mist disabled:text-steel " +
   "aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15";
 
 /**
@@ -116,7 +116,7 @@ export function Textarea({ className = "", ...rest }: TextareaHTMLAttributes<HTM
 
 /** Klasse for kompakte kontroller i tabeller (samme uttrykk, mindre høyde). */
 export const TABLE_CONTROL =
-  "w-full bg-paper text-navy text-[0.8125rem] rounded-md border border-line-strong px-2 h-8 outline-none " +
+  "w-full bg-paper text-navy text-[0.8125rem] rounded-md border border-field px-2 h-8 outline-none placeholder:text-placeholder " +
   "transition-[border-color,box-shadow] duration-150 hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15";
 
 /** Rutenett for felter: 1 kolonne på mobil, 2 (eller flere) fra sm. */

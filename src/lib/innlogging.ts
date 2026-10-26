@@ -1,13 +1,17 @@
-import { signInWithPopup } from "firebase/auth";
-import { auth, firebaseKonfigurert, googleProvider } from "@/lib/firebase";
+import { hentFirebase, lastetFirebase, startBrukerlytting } from "@/lib/bruker";
 
 /**
  * Google-innlogging (eneste innloggingsmetode i ByggNexus).
  * Returnerer en norsk feilmelding, eller null ved suksess / når brukeren selv lukker vinduet.
+ *
+ * Er Firebase allerede lastet (forhåndslastet ved peker/fokus på knappen), åpnes
+ * innloggingsvinduet uten ventetid, slik at nettleseren ikke blokkerer det.
  */
 export async function loggInnMedGoogle(): Promise<string | null> {
-  if (!firebaseKonfigurert) return "Innlogging er ikke tilgjengelig i denne versjonen av nettsiden.";
   try {
+    const [{ auth, firebaseKonfigurert, googleProvider }, { signInWithPopup }] = lastetFirebase ?? (await hentFirebase());
+    if (!firebaseKonfigurert) return "Innlogging er ikke tilgjengelig i denne versjonen av nettsiden.";
+    startBrukerlytting();
     await signInWithPopup(auth, googleProvider);
     return null;
   } catch (err: unknown) {
@@ -18,4 +22,10 @@ export async function loggInnMedGoogle(): Promise<string | null> {
     if (code === "auth/network-request-failed") return "Ingen nettverksforbindelse. Sjekk tilkoblingen og prøv igjen.";
     return "Innloggingen mislyktes. Prøv igjen.";
   }
+}
+
+/** Logger ut. */
+export async function loggUt(): Promise<void> {
+  const [{ auth }, { signOut }] = await hentFirebase();
+  await signOut(auth);
 }

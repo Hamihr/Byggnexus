@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useRecentTools } from "@/hooks/useRecentTools";
 import { Panel } from "@/components/ui/Card";
 import { finnKalkulator } from "@/lib/kalkulatorer";
@@ -23,12 +21,7 @@ function timeAgo(ms: number): string {
 
 /** «Fortsett der du slapp» — synkronisert via kontoen (kun innlogget). */
 export default function RecentTools() {
-  const [userId, setUserId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setUserId(u?.uid ?? null));
-    return () => unsub();
-  }, []);
+  const userId = useBruker()?.uid ?? null;
 
   const tools = useRecentTools(userId);
 

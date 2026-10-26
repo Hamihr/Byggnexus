@@ -1,7 +1,9 @@
 "use client";
 
 import { brukInter } from "@/lib/pdfRapport";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
+import { useBruker } from "@/lib/bruker";
+import { useFirestoreDraft } from "@/hooks/useFirestoreDraft";
 import { AnimatePresence, motion } from "framer-motion";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -89,26 +91,28 @@ export default function SHAPlanGenerator() {
   const [fremdrift, setFremdrift] = useState<SHAFremdrift[]>([newFremdrift()]);
   const [importStatus, setImportStatus] = useState<string | null>(null);
 
-  // Persist
+  // Automatisk lagring: lokalt i nettleseren, eller på kontoen når brukeren er innlogget
+  const user = useBruker();
+  const draftData = useMemo(() => ({ prosjekt, risikoer, fremdrift }), [prosjekt, risikoer, fremdrift]);
+  const handleDraftLoad = useCallback((d: Partial<{ prosjekt: SHAProsjekt; risikoer: SHARisiko[]; fremdrift: SHAFremdrift[] }>) => {
+    if (d.prosjekt) setProsjekt({ ...DEFAULT_PROSJEKT, ...d.prosjekt });
+    if (Array.isArray(d.risikoer) && d.risikoer.length) setRisikoer(d.risikoer);
+    if (Array.isArray(d.fremdrift) && d.fremdrift.length) setFremdrift(d.fremdrift);
+  }, []);
+  useFirestoreDraft("sha-plan", user?.uid ?? null, draftData, handleDraftLoad);
+
+  // Tidligere versjon lagret bare i fanen (sessionStorage): hent den inn én gang hvis den finnes
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const d = JSON.parse(raw);
-        // Gjenoppretter fra sessionStorage etter hydrering; lazy init i useState ville gitt hydreringsfeil.
+        // Engangs migrering fra eldre lagring etter hydrering
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        if (d.prosjekt) setProsjekt(d.prosjekt);
-        if (d.risikoer) setRisikoer(d.risikoer);
-        if (d.fremdrift) setFremdrift(d.fremdrift);
+        handleDraftLoad(JSON.parse(raw));
+        sessionStorage.removeItem(STORAGE_KEY);
       }
     } catch { /* ignore */ }
-  }, []);
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ prosjekt, risikoer, fremdrift }));
-    } catch { /* ignore */ }
-  }, [prosjekt, risikoer, fremdrift]);
+  }, [handleDraftLoad]);
 
   // Validation
   const fase1Gyldig = erFase1Gyldig(prosjekt);
@@ -345,7 +349,7 @@ export default function SHAPlanGenerator() {
           </span>
         </GuideSection>
         <GuideSection title="PDF-innhold">
-          Prosjektinformasjon, risikoanalyse, vernetiltak og fremdriftsplan — klart til å levere iht. Byggherreforskriften § 8.
+          Prosjektinformasjon, risikoanalyse, vernetiltak og fremdriftsplan, strukturert etter innholdet byggherreforskriften krever i en SHA-plan. Planen må kvalitetssikres av byggherren eller koordinatoren før den tas i bruk.
         </GuideSection>
       </div>
     </div>

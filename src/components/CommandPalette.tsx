@@ -114,7 +114,7 @@ export default function CommandPalette() {
                 aria-controls={listId}
                 aria-activedescendant={treff[valgt] ? `${listId}-${valgt}` : undefined}
                 aria-label="Søk etter kalkulator"
-                className="flex-1 bg-transparent outline-none text-[0.9375rem] text-navy placeholder:text-[#94A3B8]"
+                className="flex-1 bg-transparent outline-none text-[0.9375rem] text-navy placeholder:text-placeholder"
               />
               <button type="button" onClick={lukk} className="text-[0.6875rem] text-steel border border-line rounded px-1.5 py-0.5 hover:text-navy">
                 Esc
@@ -124,7 +124,8 @@ export default function CommandPalette() {
             {treff.length === 0 ? (
               <div className="px-4 py-10 text-center">
                 <p className="font-semibold text-navy">Ingen treff for «{query}»</p>
-                <p className="mt-1 text-[0.8125rem] text-steel">Prøv et annet ord, for eksempel «risiko», «U-verdi» eller «PERT».</p>
+                <p className="mt-1 text-[0.8125rem] text-steel">Prøv et annet ord, for eksempel «risiko», «isolasjon», «snø» eller «PERT».</p>
+                <button type="button" onClick={() => { lukk(); router.push("/kalkulatorer"); }} className="mt-3 text-[0.8125rem] font-semibold text-navy underline underline-offset-2">Se alle kalkulatorer</button>
               </div>
             ) : (
               <ul ref={listRef} id={listId} role="listbox" aria-label="Kalkulatorer" className="overflow-y-auto flex-1 py-1.5">

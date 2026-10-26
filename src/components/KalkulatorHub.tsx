@@ -6,7 +6,6 @@ import { KALKULATORER, KATEGORIER, sokKalkulatorer, type KategoriId } from "@/li
 import KalkulatorKort from "@/components/KalkulatorKort";
 import { PageHeader } from "@/components/ui/CalculatorLayout";
 import { Alert, EmptyState } from "@/components/ui/Feedback";
-import Segmented from "@/components/ui/Segmented";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 
@@ -44,7 +43,7 @@ export default function KalkulatorHub() {
       />
 
       <div className="mx-auto max-w-[80rem] 2xl:max-w-[88rem] px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-6">
+        <div className="flex flex-col gap-3 mb-6">
           <div className="relative w-full md:max-w-sm">
             <Icon name="search" size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel pointer-events-none" />
             <input
@@ -53,22 +52,23 @@ export default function KalkulatorHub() {
               onChange={(e) => setSøk(e.target.value)}
               placeholder="Søk etter kalkulator …"
               aria-label="Søk etter kalkulator"
-              className="w-full h-10 pl-9 pr-3 rounded-md border border-line-strong bg-paper text-sm text-navy outline-none transition-[border-color,box-shadow] hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15 placeholder:text-[#94A3B8]"
+              className="w-full h-10 pl-9 pr-3 rounded-md border border-field bg-paper text-sm text-navy outline-none transition-[border-color,box-shadow] hover:border-steel focus:border-blue focus:ring-[3px] focus:ring-blue/15 placeholder:text-placeholder"
             />
           </div>
-          <Segmented<Filter>
-            label="Filtrer etter kategori"
-            value={filter}
-            onChange={setFilter}
-            size="sm"
-            options={[
-              { value: "alle", label: <>Alle <span className="num text-steel">{KALKULATORER.length}</span></> },
-              ...KATEGORIER.map((k) => ({
-                value: k.id,
-                label: <>{k.navn} <span className="num text-steel">{KALKULATORER.filter((x) => x.kategori === k.id).length}</span></>,
-              })),
-            ]}
-          />
+          <div role="group" aria-label="Filtrer etter kategori" className="flex flex-wrap gap-1.5">
+            {[
+              { value: "alle" as Filter, label: "Alle", antall: KALKULATORER.length },
+              ...KATEGORIER.map((k) => ({ value: k.id as Filter, label: k.navn, antall: KALKULATORER.filter((x) => x.kategori === k.id).length })),
+            ].map((o) => {
+              const aktiv = filter === o.value;
+              return (
+                <button key={o.value} type="button" aria-pressed={aktiv} onClick={() => setFilter(o.value)}
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-[0.8125rem] font-medium transition-colors ${aktiv ? "bg-navy text-white border-navy" : "bg-paper text-navy border-line-strong hover:border-navy"}`}>
+                  {o.label} <span className={`num text-[0.75rem] ${aktiv ? "text-white/75" : "text-steel"}`}>{o.antall}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <p className={søk.trim() || filter !== "alle" ? "mb-4 text-[0.8125rem] text-steel-700" : "sr-only"} aria-live="polite">
@@ -81,7 +81,15 @@ export default function KalkulatorHub() {
               title={`Ingen kalkulatorer passer «${søk}»`}
               action={<Button variant="secondary" icon="close" onClick={() => { setSøk(""); setFilter("alle"); }}>Nullstill søk og filter</Button>}
             >
-              Prøv et annet ord, for eksempel «risiko», «U-verdi», «NS 3031» eller «PERT».
+              Prøv et annet ord, for eksempel «risiko», «isolasjon», «snø» eller «PERT» — eller bla i en kategori:
+              <span className="mt-3 flex flex-wrap justify-center gap-1.5">
+                {KATEGORIER.map((k) => (
+                  <button key={k.id} type="button" onClick={() => { setSøk(""); setFilter(k.id); }}
+                    className="h-7 px-2.5 rounded-md border border-line-strong bg-paper text-[0.75rem] font-medium text-navy hover:border-navy">
+                    {k.navn}
+                  </button>
+                ))}
+              </span>
             </EmptyState>
           </div>
         ) : gruppert ? (

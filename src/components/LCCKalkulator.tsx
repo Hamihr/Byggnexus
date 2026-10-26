@@ -1,5 +1,6 @@
 "use client";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useCallback } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { BlockMath } from "react-katex";
 import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
 import Vannfall from "@/components/ui/Vannfall";
@@ -12,8 +13,7 @@ import {
   Panel, Field, Input, FieldGrid, Button, Badge,
   ResultPanel, ResultValue, ResultList, ResultRow,
 } from "@/components/ui";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import {
   type Inputs, EKSEMPEL, TOM, fmt, fmtKr, beregn, lesInndataPDF, lesInndataSteg,
@@ -29,7 +29,7 @@ function InputRad({
 }) {
   return (
     <Field label={<>{label} {hint && <span className="num font-normal text-steel">{hint}</span>}</>} error={error}>
-      <Input type="number" inputMode="decimal" unit={enhet} value={value} onChange={(e) => onChange(e.target.value)} />
+      <TallInput unit={enhet} value={value} onVerdi={(_, tekst) => onChange(tekst)} />
     </Field>
   );
 }
@@ -78,11 +78,7 @@ export default function LCCKalkulator() {
     [inp.investering, inp.besparelse, inp.rente, inp.periode].every((v) => v.trim() !== "")
     ? "Fyll inn energiprisvekst (bruk 0 hvis ingen)." : undefined;
 
-  const [user, setUser] = useState<User | null>(null);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
+  const user = useBruker();
 
   const draftData = useMemo(() => ({ ...inp, prosjektnavn, ansvarlig }), [inp, prosjektnavn, ansvarlig]);
   const handleDraftLoad = useCallback((draft: Partial<Inputs & { prosjektnavn: string; ansvarlig: string }>) => {

@@ -3,7 +3,7 @@ import UVerdiKalkulator from "@/components/UVerdiKalkulator";
 
 export const metadata: Metadata = {
   title: "U-verdi",
-  description: "Lag-for-lag beregning av varmegjennomgangskoeffisient U iht. NS-EN ISO 6946.",
+  description: "U-verdi lag for lag etter beregningsmetoden i NS-EN ISO 6946, med snitt, kuldebrotillegg og sammenligning med TEK17.",
   alternates: { canonical: "/u-verdi" },
 };
 

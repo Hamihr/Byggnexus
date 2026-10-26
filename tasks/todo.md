@@ -139,3 +139,27 @@
 - Snø ved oppbygg (pkt. 24), nivåforskjell (pkt. 25), takutstikk (pkt. 27).
 - PDF-rapport og lagring.
 - Eventuelt kontroll mot NS-EN 1991-1-3 med nasjonalt tillegg.
+
+# Helhetsvurdering — gjennomførte forbedringer (2026-10-26)
+- Navigasjon: megamenyen bygges fra kategoriene i registeret; filteret på /kalkulatorer bryter linje.
+- Søk: uavhengig av æ/ø/å, bindestrek og store bokstaver; ordstart; flere søkeord; forslag ved null treff (`tests/kalkulatorer.test.ts`).
+- Kontrast: `--color-field` (#8090A3, 3,3:1) på skjemafelt, `--color-steel` (#5B6B80, ≥ 4,5:1 på mist), plassholder #7A889C.
+- Tekster: Om-siden, sidebeskrivelser (ukontrollerte «iht.» fjernet), «Dashbord», «sikker jobbanalyse», SHA- og Bow tie-veiledning.
+- Autolagring: kladder lagres i nettleseren uten innlogging (`bn:kladd:<verktøy>`), i skyen med innlogging. Også SHA-plan og snølast. TG-bibliotek er et oppslagsverk og har ingen kladd.
+- Firebase lastes bare for innloggede (flagg `bn:innlogget`) eller når innlogging starter (`src/lib/bruker.ts`). Innloggingskoden forhåndslastes ved peker/fokus på knappen så vinduet ikke blokkeres.
+- Felles tallfelt `TallInput` (komma og punktum) erstatter alle `type="number"`. Fallback-verdiene i hver kalkulator er uendret. `src/lib/tall.ts` med tester.
+- Snølast: PDF-rapport og eksempel fra 471.041 (Kongsvinger, H = H_u = 146 m).
+- U-verdi: symboler med senket skrift; mobil viser materialnavn og R under valget.
+- Dashbord: «Mest brukt» etter bruk i nettleseren.
+- Fjernet ubrukte malfiler i `public/`.
+
+## Må testes av eier
+- Google-innlogging på forhåndsvisningen (lat lasting av Firebase).
+- Tallfelt med komma på iPhone/Safari.
+
+## Krever faglig kontroll (ikke endret)
+- Varmetap: henvisning til NS 3031 — er SN-NSPEK 3031 gjeldende? Energirammen 95 + 1400/BRA (eiers beslutning: beholdes).
+- SJA (NS 5814) og Risikovurdering (NS 5815): riktige standarder for metodene?
+- TG-bibliotek: utgave av NS 3424 og formuleringer om «SINTEF TG 20550».
+- Snølast: NS-EN 1991-1-3 med nasjonalt tillegg (se `tasks/revisjon-snolast.md`).
+- Overvann (IVF-tabell, klimafaktor, Manning) og LCC (NS-EN 15459) er ikke gjennomgått faglig i denne runden.

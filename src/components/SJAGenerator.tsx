@@ -2,8 +2,7 @@
 import { brukInter } from "@/lib/pdfRapport";
 import { useState, useEffect, useCallback, useRef, useMemo, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import {
   CalculatorLayout, Panel, Field, Input, FieldGrid, TABLE_CONTROL, Button,
@@ -153,12 +152,8 @@ export default function SJAGenerator() {
   const [visModal, setVisModal] = useState(true);
   const [header, setHeader] = useState<SJAHeader>(standardHeader);
   const [rader, setRader] = useState<SJARad[]>([]);
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   const draftData = useMemo(() => ({ header, rader }), [header, rader]);
 

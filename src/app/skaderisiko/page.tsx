@@ -3,7 +3,7 @@ import SkaderisikoKalkulator from "@/components/SkaderisikoKalkulator";
 
 export const metadata: Metadata = {
   title: "Risikovurdering",
-  description: "Fullstendig risikoanalyse med 5×5-matrise, før/etter-tiltak og PDF-rapport iht. NS 5815.",
+  description: "Risikovurdering med 5 × 5-matrise, vurdering før og etter tiltak og PDF-rapport, med referanse til NS 5815.",
   alternates: { canonical: "/skaderisiko" },
 };
 

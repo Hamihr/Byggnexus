@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from "react";
+import TallInput from "@/components/ui/TallInput";
+import { Symbol } from "@/components/ui/Symbol";
 import dynamic from "next/dynamic";
 import { BlockMath } from "react-katex";
 import { AnimatePresence, motion } from "framer-motion";
@@ -16,10 +18,8 @@ import { lagRapport, rapportDato, rapportFilnavn, svgTilPng } from "@/lib/pdfRap
 import Veggsnitt2D from "@/components/uverdi/Veggsnitt2D";
 import Tek17Sammenligning from "@/components/uverdi/Tek17Sammenligning";
 import { KLASSE_STIL, materialKlasse } from "@/components/uverdi/materialstil";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { forhandslastInnlogging, useBruker } from "@/lib/bruker";
 import { loggInnMedGoogle } from "@/lib/innlogging";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import {
   DndContext,
@@ -93,6 +93,50 @@ function SortableLayerRow({ layer, index, r, rTot, updateLayer, removeLayer, akt
   const rPct = rTot > 0 ? (r / rTot) * 100 : 0;
   const nr = index + 1;
 
+  // Feltene brukes både i egne kolonner (PC) og under materialvalget (mobil)
+  const tykkelseFelt = (
+    <>
+      {layer.material === "Luft" ? (
+        <span className="text-[0.75rem] text-steel italic">≥5mm (fast)</span>
+      ) : (
+        <TallInput raw
+          value={layer.thickness}
+          onVerdi={(n) => updateLayer(layer.id, "thickness", n || 0)}
+          className={NUM_CELL}
+          aria-label={`Tykkelse i mm, lag ${nr}`}
+          aria-invalid={layer.thickness <= 0}
+        />
+      )}
+    </>
+  );
+  const lambdaFelt = (
+    <>
+      {layer.material === "Luft" ? (
+        <select
+          value={layer.airDirection ?? "horisontal"}
+          onChange={(e) => updateLayer(layer.id, "airDirection", e.target.value as AirDirection)}
+          className={TABLE_CONTROL}
+          aria-label={`Varmestrømretning for luftlag, lag ${nr}`}
+        >
+          <option value="horisontal">Vegg — 0,18</option>
+          <option value="opp">Tak — 0,13</option>
+          <option value="ned">Gulv — 0,22</option>
+        </select>
+      ) : (
+        <TallInput raw
+          value={layer.lambda}
+          onVerdi={(n) => {
+            updateLayer(layer.id, "lambda", n || 0);
+            updateLayer(layer.id, "lambdaOverride", true);
+          }}
+          className={NUM_CELL}
+          aria-label={`Varmekonduktivitet λ i W/mK, lag ${nr}`}
+          aria-invalid={layer.lambda <= 0 && layer.material !== "Annet"}
+        />
+      )}
+    </>
+  );
+
   return (
     <motion.tr
       ref={setNodeRef}
@@ -143,55 +187,31 @@ function SortableLayerRow({ layer, index, r, rTot, updateLayer, removeLayer, akt
           <option value="Luft">Luft (fast R per ISO 6946)</option>
           <option value="Annet">Annet (angi λ manuelt)</option>
         </select>
+        {/* Mobil: fullt materialnavn og R under valget, siden kolonnene er smale */}
+        <p className="sm:hidden mt-1 text-[0.6875rem] leading-snug text-steel">
+          <span className="num">R {tall(r, 3)} m²K/W</span>{rTot > 0 && <span className="num"> · {tall(rPct, 0)} % av R<sub>tot</sub></span>}
+        </p>
+        <div className="sm:hidden mt-2 grid grid-cols-2 gap-2">
+          <div><p className="mb-1 text-[0.6875rem] font-medium text-steel-700">Tykkelse, mm</p>{tykkelseFelt}</div>
+          <div><p className="mb-1 text-[0.6875rem] font-medium text-steel-700">{layer.material === "Luft" ? "Retning" : "λ, W/mK"}</p>{lambdaFelt}</div>
+        </div>
       </td>
 
       {/* Tykkelse */}
-      <td className="text-right">
-        {layer.material === "Luft" ? (
-          <span className="text-[0.75rem] text-steel italic">≥5mm (fast)</span>
-        ) : (
-          <input
-            type="number" min={0} step={1} value={layer.thickness}
-            onChange={(e) => updateLayer(layer.id, "thickness", parseFloat(e.target.value) || 0)}
-            className={NUM_CELL}
-            aria-label={`Tykkelse i mm, lag ${nr}`}
-            aria-invalid={layer.thickness <= 0}
-          />
-        )}
+      <td className="hidden sm:table-cell text-right">
+        {tykkelseFelt}
       </td>
 
       {/* Lambda */}
-      <td className="text-right">
-        {layer.material === "Luft" ? (
-          <select
-            value={layer.airDirection ?? "horisontal"}
-            onChange={(e) => updateLayer(layer.id, "airDirection", e.target.value as AirDirection)}
-            className={TABLE_CONTROL}
-            aria-label={`Varmestrømretning for luftlag, lag ${nr}`}
-          >
-            <option value="horisontal">Vegg — 0,18</option>
-            <option value="opp">Tak — 0,13</option>
-            <option value="ned">Gulv — 0,22</option>
-          </select>
-        ) : (
-          <input
-            type="number" step="0.001" min={0} value={layer.lambda}
-            onChange={(e) => {
-              updateLayer(layer.id, "lambda", parseFloat(e.target.value) || 0);
-              updateLayer(layer.id, "lambdaOverride", true);
-            }}
-            className={NUM_CELL}
-            aria-label={`Varmekonduktivitet λ i W/mK, lag ${nr}`}
-            aria-invalid={layer.lambda <= 0 && layer.material !== "Annet"}
-          />
-        )}
+      <td className="hidden sm:table-cell text-right">
+        {lambdaFelt}
       </td>
 
       {/* R-verdi */}
-      <td className="text-right num font-semibold text-navy">{tall(r, 4)}</td>
+      <td className="hidden sm:table-cell text-right num font-semibold text-navy">{tall(r, 4)}</td>
 
       {/* R-bidrag % med stolpe */}
-      <td className="text-right">
+      <td className="hidden sm:table-cell text-right">
         <span className="num text-[0.75rem] text-steel-700">{rTot > 0 ? tall(rPct, 1) + " %" : "—"}</span>
         <span className="mt-1 block h-1 bg-mist" aria-hidden>
           <span className="block h-full bg-navy/70" style={{ width: `${Math.min(100, rPct)}%` }} />
@@ -229,7 +249,7 @@ export default function UVerdiKalkulator() {
   const [showCalc, setShowCalc] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   /* Auth */
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
   const [saving, setSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
   /* Snitt: aktivt lag (synkronisert mellom tabell og snitt) og visning */
@@ -243,10 +263,6 @@ export default function UVerdiKalkulator() {
   /* dnd-kit sensors */
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   /* sessionStorage hydration */
   useEffect(() => {
@@ -362,6 +378,7 @@ export default function UVerdiKalkulator() {
     }
     setSaving(true);
     try {
+      const [{ db }, { collection, addDoc, serverTimestamp }] = await Promise.all([import("@/lib/firebase"), import("firebase/firestore")]);
       await addDoc(collection(db, "users", user.uid, "calculations"), {
         type: "u-verdi", prosjektnavn, ansvarlig,
         konstruksjonstype: tek17Type,
@@ -488,62 +505,62 @@ export default function UVerdiKalkulator() {
   /* Guide-panel */
   const guide = (
     <>
-      <GuideSection title="Varmegjennomgang">
-        <p className="mb-2">
-          U-verdien angir varmestrøm gjennom 1 m² per grad temperaturforskjell.
-          Lavere U-verdi = bedre isolasjon.
-        </p>
-        <p>Standard: <strong>NS-EN ISO 6946:2017</strong></p>
-      </GuideSection>
-
-      <GuideSection title="Formel">
-        <GuideFormula>
-          <div className="num text-[0.8125rem] text-navy">U = 1 / (Rsi + ΣRn + Rse)</div>
-          <div className="num text-[0.75rem] text-steel mt-1">Rn = dn / λn &nbsp;|&nbsp; U_korr = U + ΔU_tb</div>
-        </GuideFormula>
-      </GuideSection>
-
-      <GuideSection title="TEK17-krav (boliger)">
-        <table className="w-full text-[0.75rem] border-collapse">
-          <thead>
-            <tr className="text-[0.625rem] font-semibold text-steel">
-              <th className="text-left py-1">Bygningsdel</th>
-              <th className="text-right py-1">§14-3 min.</th>
-              <th className="text-right py-1">§14-2 tiltaks.</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(Object.values(TEK17_GRENSER)).map((g) => (
-              <tr key={g.label} className="border-t border-line">
-                <td className="py-1 text-steel-700">{g.label}</td>
-                <td className="py-1 text-right num text-navy">≤ {tall(g.minstekrav, 2)}</td>
-                <td className="py-1 text-right num text-navy">≤ {tall(g.tiltaksmodell, 2)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="text-[0.6875rem] text-steel mt-1.5">
-          Alle verdier W/m²K. § 14-3 er minstekrav for bygningsdeler. § 14-2 tiltaksmodellen er én av to måter å dokumentere energikravet for bygningen på.
-        </p>
-      </GuideSection>
-
-      <GuideSection title="Eksempler">
-        <GuideExampleButton onClick={() => loadExample(TEK17_WALL,     "yttervegg",  0.05)} label="Yttervegg · 198 mm mineralull" />
-        <GuideExampleButton onClick={() => loadExample(TEK17_TAK,      "tak",        0.05)} label="Tak/loft · 350 mm mineralull" />
-        <GuideExampleButton onClick={() => loadExample(TEK17_GULV,     "gulv-grunn", 0.03)} label="Gulv på grunn · 250 mm EPS" />
-        <GuideExampleButton onClick={() => loadExample(PASSIVHUS_WALL, "yttervegg",  0.02)} label="Passivhusvegg · 300 mm mineralull" />
-      </GuideSection>
+        <GuideSection title="Varmegjennomgang">
+            <p className="mb-2">
+              U-verdien angir varmestrøm gjennom 1 m² per grad temperaturforskjell.
+              Lavere U-verdi = bedre isolasjon.
+            </p>
+            <p>Standard: <strong>NS-EN ISO 6946:2017</strong></p>
+          </GuideSection>
+    
+          <GuideSection title="Formel">
+            <GuideFormula>
+              <div className="num text-[0.8125rem] text-navy">U = 1 / (Rsi + ΣRn + Rse)</div>
+              <div className="num text-[0.75rem] text-steel mt-1"><Symbol s="R_n" /> = <Symbol s="d_n" /> / <Symbol s="λ_n" /> &nbsp;|&nbsp; <Symbol s="U_korr" /> = <Symbol s="U" /> + <Symbol s="ΔU_tb" /></div>
+            </GuideFormula>
+          </GuideSection>
+    
+          <GuideSection title="TEK17-krav (boliger)">
+            <table className="w-full text-[0.75rem] border-collapse">
+              <thead>
+                <tr className="text-[0.625rem] font-semibold text-steel">
+                  <th className="text-left py-1">Bygningsdel</th>
+                  <th className="text-right py-1">§14-3 min.</th>
+                  <th className="text-right py-1">§14-2 tiltaks.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(Object.values(TEK17_GRENSER)).map((g) => (
+                  <tr key={g.label} className="border-t border-line">
+                    <td className="py-1 text-steel-700">{g.label}</td>
+                    <td className="py-1 text-right num text-navy">≤ {tall(g.minstekrav, 2)}</td>
+                    <td className="py-1 text-right num text-navy">≤ {tall(g.tiltaksmodell, 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-[0.6875rem] text-steel mt-1.5">
+              Alle verdier W/m²K. § 14-3 er minstekrav for bygningsdeler. § 14-2 tiltaksmodellen er én av to måter å dokumentere energikravet for bygningen på.
+            </p>
+          </GuideSection>
+    
+          <GuideSection title="Eksempler">
+            <GuideExampleButton onClick={() => loadExample(TEK17_WALL,     "yttervegg",  0.05)} label="Yttervegg · 198 mm mineralull" />
+            <GuideExampleButton onClick={() => loadExample(TEK17_TAK,      "tak",        0.05)} label="Tak/loft · 350 mm mineralull" />
+            <GuideExampleButton onClick={() => loadExample(TEK17_GULV,     "gulv-grunn", 0.03)} label="Gulv på grunn · 250 mm EPS" />
+            <GuideExampleButton onClick={() => loadExample(PASSIVHUS_WALL, "yttervegg",  0.02)} label="Passivhusvegg · 300 mm mineralull" />
+          </GuideSection>
     </>
   );
 
   /* Resultat (høyre kolonne) */
   const result = (
     <ResultPanel title="Resultat">
-      <ResultValue label="U_korrigert (U + ΔU_tb)" value={tall(uKorr, 3)} unit="W/m²K" tone="default" />
+      <ResultValue label={<><Symbol s="U_korrigert" /> (<Symbol s="U" /> + <Symbol s="ΔU_tb" />)</>} value={tall(uKorr, 3)} unit="W/m²K" tone="default" />
       <ResultList className="mt-4">
-        <ResultRow label="R_tot" value={tall(rTot, 3)} unit="m²K/W" />
-        <ResultRow label="U-verdi (uten ΔU_tb)" value={tall(uValue, 3)} unit="W/m²K" />
-        <ResultRow label="ΔU_tb kuldebroer" value={tall(deltaUTb, 3)} unit="W/m²K" />
+        <ResultRow label={<Symbol s="R_tot" />} value={tall(rTot, 3)} unit="m²K/W" />
+        <ResultRow label={<>U-verdi (uten <Symbol s="ΔU_tb" />)</>} value={tall(uValue, 3)} unit="W/m²K" />
+        <ResultRow label={<><Symbol s="ΔU_tb" /> kuldebroer</>} value={tall(deltaUTb, 3)} unit="W/m²K" />
       </ResultList>
 
       <div className="mt-5">
@@ -553,7 +570,7 @@ export default function UVerdiKalkulator() {
       {isolationHint && (
         <p className="mt-4 border-l-2 border-navy pl-3 text-[0.8125rem] leading-relaxed text-steel-700">
           Med samme forutsetninger gir ca. <strong className="text-navy">{isolationHint.mm} mm</strong> ekstra{" "}
-          {isolationHint.material.toLowerCase()} en U_korrigert innenfor tiltaksmodellens grenseverdi (≤ {tall(grense.tiltaksmodell, 2)} W/m²K).
+          {isolationHint.material.toLowerCase()} en <Symbol s="U_korrigert" /> innenfor tiltaksmodellens grenseverdi (≤ {tall(grense.tiltaksmodell, 2)} W/m²K).
         </p>
       )}
     </ResultPanel>
@@ -561,16 +578,19 @@ export default function UVerdiKalkulator() {
 
   const actions = (
     <>
-      <Button
-        variant="secondary"
-        onClick={lagreProsjekt}
-        disabled={saving}
-        icon={savedOk ? "check_circle" : user ? "save" : "login"}
-        className={savedOk ? "!border-ok !text-ok" : ""}
-      >
-        {savedOk ? "Lagret!" : saving ? "Lagrer…" : user ? "Lagre" : "Logg inn"}
-      </Button>
-      <Button variant="primary" onClick={eksporterPDF} icon="picture_as_pdf">Eksporter PDF</Button>
+        <Button
+            variant="secondary"
+            onClick={lagreProsjekt}
+            onPointerEnter={user ? undefined : forhandslastInnlogging}
+            onFocus={user ? undefined : forhandslastInnlogging}
+            onTouchStart={user ? undefined : forhandslastInnlogging}
+            disabled={saving}
+            icon={savedOk ? "check_circle" : user ? "save" : "login"}
+            className={savedOk ? "!border-ok !text-ok" : ""}
+          >
+            {savedOk ? "Lagret!" : saving ? "Lagrer…" : user ? "Lagre" : "Logg inn"}
+          </Button>
+          <Button variant="primary" onClick={eksporterPDF} icon="picture_as_pdf">Eksporter PDF</Button>
     </>
   );
 
@@ -585,7 +605,7 @@ export default function UVerdiKalkulator() {
       actions={actions}
       mobilSammendrag={
         <>
-          <span className="text-[0.75rem] text-steel-700 whitespace-nowrap">U_korr</span>
+          <span className="text-[0.75rem] text-steel-700 whitespace-nowrap"><Symbol s="U_korr" /></span>
           <span className="num text-[1.25rem] font-semibold">{tall(uKorr, 3)}</span>
           <span className="num text-[0.75rem] text-steel">W/m²K</span>
         </>
@@ -626,7 +646,7 @@ export default function UVerdiKalkulator() {
               <option value="vindu">Vindu/glassdør</option>
             </Select>
           </Field>
-          <Field label="ΔU_tb kuldebroer" tip="Tillegg for kuldebroer etter NS-EN ISO 14683. 0,05 W/m²K er en vanlig standardverdi når detaljene ikke er beregnet.">
+          <Field label={<><Symbol s="ΔU_tb" /> kuldebroer</>} tip="Tillegg for kuldebroer etter NS-EN ISO 14683. 0,05 W/m²K er en vanlig standardverdi når detaljene ikke er beregnet.">
             <Select
               value={DELTA_PRESET_VALUES.includes(deltaUTb) ? deltaUTb.toString() : "custom"}
               onChange={(e) => { if (e.target.value !== "custom") setDeltaUTb(parseFloat(e.target.value)); else setDeltaUTb(0); }}
@@ -639,8 +659,8 @@ export default function UVerdiKalkulator() {
           </Field>
           {!DELTA_PRESET_VALUES.includes(deltaUTb) && (
             <Field label="Egendefinert ΔU_tb">
-              <Input type="number" step="0.01" min={0} max={0.5} unit="W/m²K" value={deltaUTb}
-                onChange={(e) => setDeltaUTb(Math.max(0, parseFloat(e.target.value) || 0))}
+              <TallInput unit="W/m²K" value={deltaUTb}
+                onVerdi={(n) => setDeltaUTb(Math.max(0, n || 0))}
                 placeholder="F.eks. 0.08" />
             </Field>
           )}
@@ -657,12 +677,12 @@ export default function UVerdiKalkulator() {
           <div className="mt-3">
             <FieldGrid>
               <Field label="Rsi — innvendig" tip="Standardverdier etter NS-EN ISO 6946 tabell 1. Settes automatisk ved bytte av konstruksjonstype.">
-                <Input type="number" step="0.01" unit="m²K/W" value={rsi}
-                  onChange={(e) => { setRsi(parseFloat(e.target.value) || 0); setRsiManuallySet(true); }} />
+                <TallInput unit="m²K/W" value={rsi}
+                  onVerdi={(n) => { setRsi(n || 0); setRsiManuallySet(true); }} />
               </Field>
               <Field label="Rse — utvendig">
-                <Input type="number" step="0.01" unit="m²K/W" value={rse}
-                  onChange={(e) => { setRse(parseFloat(e.target.value) || 0); setRsiManuallySet(true); }} />
+                <TallInput unit="m²K/W" value={rse}
+                  onVerdi={(n) => { setRse(n || 0); setRsiManuallySet(true); }} />
               </Field>
             </FieldGrid>
           </div>
@@ -680,15 +700,15 @@ export default function UVerdiKalkulator() {
         <div className="overflow-x-auto">
           <DndContext id="uverdi-lag" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={layers.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-              <table className="bn-table min-w-[640px]" onMouseLeave={() => setAktivLag(null)}>
+              <table className="bn-table sm:min-w-[640px]" onMouseLeave={() => setAktivLag(null)}>
                 <thead>
                   <tr>
                     <th className="w-[9%]">#</th>
-                    <th className="w-[31%]">Materiale</th>
-                    <th className="w-[14%] !text-right">Tykkelse (mm)</th>
-                    <th className="w-[16%] !text-right">λ (W/mK)</th>
-                    <th className="w-[13%] !text-right">R (m²K/W)</th>
-                    <th className="w-[9%] !text-right">Andel</th>
+                    <th className="sm:w-[31%]">Materiale</th>
+                    <th className="hidden sm:table-cell w-[14%] !text-right">Tykkelse (mm)</th>
+                    <th className="hidden sm:table-cell w-[16%] !text-right">λ (W/mK)</th>
+                    <th className="hidden sm:table-cell w-[13%] !text-right">R (m²K/W)</th>
+                    <th className="hidden sm:table-cell w-[9%] !text-right">Andel</th>
                     <th className="w-[8%]"><span className="sr-only">Handlinger</span></th>
                   </tr>
                 </thead>

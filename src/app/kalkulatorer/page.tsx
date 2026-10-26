@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import KalkulatorHub from "@/components/KalkulatorHub";
+import { KALKULATORER, KATEGORIER } from "@/lib/kalkulatorer";
 
 export const metadata: Metadata = {
   title: "Kalkulatorer",
-  description: "Alle kalkulatorer for bygg og anlegg — HMS og risiko, prosjektstyring, bygningsfysikk og energi, tilstand, vann og oppmåling.",
+  description: `Alle ${KALKULATORER.length} kalkulatorer for bygg og anlegg: ${KATEGORIER.map((k) => k.navn.toLocaleLowerCase("nb")).join(", ").replace("hms", "HMS")}.`,
   alternates: { canonical: "/kalkulatorer" },
 };
 

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { useBruker } from "@/lib/bruker";
 import { AnimatePresence, motion } from "framer-motion";
-import { auth } from "@/lib/firebase";
 import { useFirestoreDraft } from "@/hooks/useFirestoreDraft";
 import { lagRapport, rapportFilnavn } from "@/lib/pdfRapport";
 import Grensesammenligning, { GrenseRad } from "@/components/ui/Grensesammenligning";
@@ -164,11 +163,7 @@ const ROW_MOTION = {
 
 // ─── Hoved-komponent ──────────────────────────────────────────────────────────
 export default function VarmetapsKalkulator() {
-  const [user, setUser] = useState<User | null>(null);
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
+  const user = useBruker();
 
   // ── State ──
   const [meta, setMeta] = useState<Meta>({

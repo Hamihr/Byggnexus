@@ -61,6 +61,7 @@ export default function Tooltip({ term, children }: TooltipProps) {
       <span
         tabIndex={0}
         aria-describedby={vis ? id : undefined}
+        onClick={() => setVis((v) => !v)}
         className="cursor-help rounded-sm border-b-[1.5px] border-dashed border-blue"
       >
         {children}
@@ -72,7 +73,7 @@ export default function Tooltip({ term, children }: TooltipProps) {
           role="tooltip"
           onMouseEnter={visTooltip}
           onMouseLeave={skjulTooltip}
-          className="bn-tooltip absolute bottom-[calc(100%+8px)] left-1/2 z-50 block w-max min-w-[220px] max-w-[min(300px,80vw)] -translate-x-1/2 whitespace-normal rounded-md bg-navy px-3.5 py-2.5 text-left text-[0.78rem] font-normal normal-case leading-[1.55] tracking-normal text-white shadow-card-hover"
+          className="bn-tooltip absolute bottom-[calc(100%+8px)] left-1/2 z-50 block w-max min-w-[220px] max-w-[min(300px,80vw)] -translate-x-1/2 whitespace-normal rounded-md bg-navy px-3 py-2 text-left text-[0.75rem] font-normal normal-case leading-relaxed tracking-normal text-white shadow-pop"
         >
           <span className="mb-1 block text-[0.72rem] font-bold tracking-[0.04em] text-orange">
             {term}

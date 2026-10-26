@@ -5,7 +5,7 @@ import ROSAnalyse from "@/components/ROSAnalyse";
 export const metadata: Metadata = {
   title: "ROS-analyse",
   description:
-    "Risiko- og Sårbarhetsanalyse (ROS) med interaktiv tabell, automatisk risikotall (S×K) og PDF-eksport iht. NS 5814:2021 og ISO 31000.",
+    "Risiko- og sårbarhetsanalyse (ROS) med risikotall S × K, tiltak, restrisiko og PDF-eksport, med referanse til NS 5814:2021.",
   alternates: { canonical: "/ros" },
 };
 

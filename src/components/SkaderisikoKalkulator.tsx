@@ -1,8 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { BlockMath } from "react-katex";
 import "katex/dist/katex.min.css";
@@ -52,12 +51,8 @@ export default function SkaderisikoKalkulator() {
   const [fase1Error, setFase1Error] = useState("");
   const fase2Ref = useRef<HTMLDivElement>(null);
   const filRef = useRef<HTMLInputElement>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   const draftData = useMemo(
     () => ({ grunnlag, hendelser, fase3, fase4Data, prosjektInfo, grunnlagLastet, aktivFase, fase3Besøkt }),

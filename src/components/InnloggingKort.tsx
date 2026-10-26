@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ArrowRight, Check } from "lucide-react";
 import { loggInnMedGoogle } from "@/lib/innlogging";
+import { forhandslastInnlogging } from "@/lib/bruker";
 import { EASE_UT, FJAER_KVIKK } from "@/lib/bevegelse";
 import { GoogleIkon } from "@/components/LoginButton";
 
@@ -85,6 +86,9 @@ export default function InnloggingKort({
       <motion.button
         type="button"
         onClick={loggInn}
+        onPointerEnter={forhandslastInnlogging}
+        onFocus={forhandslastInnlogging}
+        onTouchStart={forhandslastInnlogging}
         disabled={laster}
         whileHover={laster || redusert ? undefined : { y: -1 }}
         whileTap={laster || redusert ? undefined : { scale: 0.98 }}

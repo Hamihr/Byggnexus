@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect, useCallback, useMemo, useRef, type KeyboardEvent } from "react";
+import TallInput from "@/components/ui/TallInput";
 import { AnimatePresence, motion } from "framer-motion";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useBruker } from "@/lib/bruker";
 import { useFirestoreDraft, type DraftStatus } from "@/hooks/useFirestoreDraft";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { CalculatorLayout, Panel, Field, Input, Select, Button, StatGrid, Stat, Badge, Icon } from "@/components/ui";
@@ -77,13 +77,13 @@ function EditModal({ node, onSave, onClose, onAddChild, onDelete }: {
           </Field>
 
           <Field label="Estimerte timer" hint={isParent ? "Sum fra under-oppgaver" : undefined}>
-            <Input type="number" unit="t" value={isParent ? rolledHours : hours} disabled={isParent}
-              onChange={(e) => !isParent && setHours(Math.max(0, Number(e.target.value)))} />
+            <TallInput unit="t" value={isParent ? rolledHours : hours} disabled={isParent}
+              onVerdi={(n) => { if (!isParent) setHours(Math.max(0, n ?? 0)); }} />
           </Field>
 
           <Field label="Budsjett" hint={isParent ? "Sum fra under-oppgaver" : undefined}>
-            <Input type="number" unit="NOK" value={isParent ? rolledBudget : budget} disabled={isParent}
-              onChange={(e) => !isParent && setBudget(Math.max(0, Number(e.target.value)))} />
+            <TallInput unit="NOK" value={isParent ? rolledBudget : budget} disabled={isParent}
+              onVerdi={(n) => { if (!isParent) setBudget(Math.max(0, n ?? 0)); }} />
           </Field>
 
           {!isParent && (
@@ -286,12 +286,8 @@ export default function WBSVisualisering() {
   const [valgtNode, setValgtNode]       = useState<WBSNode | null>(null);
   const [prosjektNavn, setProsjektNavn] = useState("Nytt Prosjekt");
   const [eksporterer, setEksporterer]   = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const user = useBruker();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, setUser);
-    return () => unsub();
-  }, []);
 
   const draftData = useMemo(() => tre, [tre]);
 

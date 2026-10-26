@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
-import { finnKalkulator, kategoriNavn, KALKULATORER, type Kalkulator } from "@/lib/kalkulatorer";
-import { useSistBrukt } from "@/lib/sistBrukt";
+import { useBrukertilstand } from "@/lib/bruker";
+import { kategoriNavn, KALKULATORER } from "@/lib/kalkulatorer";
+import { useMestBrukt, useSistBrukt } from "@/lib/sistBrukt";
 import RecentTools from "@/components/RecentTools";
 import SavedProjects from "@/components/SavedProjects";
 import InnloggingKort from "@/components/InnloggingKort";
@@ -16,9 +15,8 @@ import KalkulatorIkon from "@/components/KalkulatorIkon";
 import Icon from "@/components/ui/Icon";
 
 // Faste snarveier (de mest brukte kalkulatorene)
-const HURTIGAKSESS = ["/ros", "/sha-plan", "/sja", "/wbs", "/u-verdi", "/overvann"]
-  .map((h) => finnKalkulator(h))
-  .filter((k): k is Kalkulator => !!k);
+/** Standardutvalg når brukeren ikke har brukt noen verktøy ennå */
+const HURTIGAKSESS = ["/ros", "/sha-plan", "/sja", "/wbs", "/u-verdi", "/overvann"];
 
 function getHilsen(): string {
   const h = new Date().getHours();
@@ -40,13 +38,10 @@ export default function HomeDashboard() {
   // Klokkeslett/dato leses i nettleseren (serveren rendrer en nøytral hilsen)
   const hilsen = useSyncExternalStore(ingenAbonnement, getHilsen, () => "Hei");
   const dato = useSyncExternalStore(ingenAbonnement, getDatoStreng, () => "");
-  const [innlogget, setInnlogget] = useState<boolean | null>(null);
+  const { bruker, klar } = useBrukertilstand();
+  const innlogget: boolean | null = klar ? !!bruker : null;
   const sistBrukt = useSistBrukt();
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setInnlogget(!!u));
-    return () => unsub();
-  }, []);
+  const { liste: hurtig, harBruk } = useMestBrukt(HURTIGAKSESS, 6);
 
   return (
     <div>
@@ -92,11 +87,11 @@ export default function HomeDashboard() {
           {innlogget === false ? (
             <InnloggingKort
               tittel="Lagre og synkroniser"
-              beskrivelse="Logg inn for å ta vare på arbeidet ditt. Alle kalkulatorene kan fortsatt brukes uten konto."
+              beskrivelse="Uten konto lagres arbeidet ditt automatisk i denne nettleseren. Logg inn for å få det med deg på andre enheter."
               fordeler={[
+                "Kladder synkroniseres mellom PC, nettbrett og mobil",
                 "Lagre U-verdiberegninger og åpne dem igjen senere",
-                "Kladder lagres automatisk i skyen mens du jobber",
-                "Sist brukte verktøy synkronisert på tvers av enheter",
+                "Sist brukte verktøy på tvers av enheter",
               ]}
             />
           ) : (
@@ -105,9 +100,9 @@ export default function HomeDashboard() {
         </div>
 
         <section aria-labelledby="hurtig">
-          <h2 id="hurtig" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">Hurtigtilgang</h2>
+          <h2 id="hurtig" className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-steel font-sans mb-3">{harBruk ? "Mest brukt" : "Hurtigtilgang"}</h2>
           <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {HURTIGAKSESS.map((k) => (
+            {hurtig.map((k) => (
               <li key={k.href}>
                 <Link href={k.href} className="group flex flex-col items-center text-center gap-2 h-full rounded-lg border border-line bg-paper px-3 py-4 hover:border-navy/40 hover:shadow-card-hover transition-[border-color,box-shadow]">
                   <span className="grid place-items-center w-10 h-10 rounded-lg bg-navy-100 text-navy group-hover:bg-navy group-hover:text-white transition-colors">
