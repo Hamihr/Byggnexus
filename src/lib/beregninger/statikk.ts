@@ -4,9 +4,11 @@
  * Grunnlag: SINTEF Byggforsk, Byggdetaljer 421.051 «Statikkformler for bjelker» (sept. 2019, v. 4.1).
  * Bare tilfeller der kilden gir reaksjoner, V(x) og M(x) er lagt inn:
  *   21 Fritt opplagt, jevnt fordelt last          22 Fritt opplagt, jevnt fordelt last på deler av bjelken
- *   25 Fritt opplagt, vilkårlig plassert punktlast (24 sentrisk: a = ℓ/2)
- *   27 Fritt opplagt, to punktlaster (26 like og symmetriske: F₁ = F₂, a = b)
- *   31 Utkraget, jevnt fordelt last                33 Utkraget, vilkårlig plassert punktlast (32 ytterst: a = 0)
+ *   24 Fritt opplagt, sentrisk punktlast           25 Fritt opplagt, vilkårlig plassert punktlast
+ *   26 Fritt opplagt, to like symmetriske laster   27 Fritt opplagt, to ulike punktlaster
+ *   31 Utkraget, jevnt fordelt last                32 Utkraget, punktlast ytterst
+ *   33 Utkraget, vilkårlig plassert punktlast
+ * Hvert tilfelle har bare inndataene og formlene i sin figur (f.eks. fig. 24: R = V = F/2, Mmaks = Fℓ/4).
  *
  * Enheter: formlene er dimensjonsmessig konsistente. Med enheter «N-mm» (brukes i kalkulatoren) er lengde mm,
  * linjelast N/mm, punktlast/reaksjon/skjærkraft N og moment Nmm; med «kN-m» m, kN/m, kN og kNm.
@@ -26,7 +28,7 @@ export const ENHETER: Record<Enheter, { lengde: string; kraft: string; moment: s
   "kN-m": { lengde: "m", kraft: "kN", moment: "kNm", linjelast: "kN/m" },
   "N-mm": { lengde: "mm", kraft: "N", moment: "Nmm", linjelast: "N/mm" },
 };
-export type TilfelleId = "21" | "22" | "25" | "27" | "31" | "33";
+export type TilfelleId = "21" | "22" | "24" | "25" | "26" | "27" | "31" | "32" | "33";
 export type Felt = "l" | "q" | "a" | "b" | "F" | "F1" | "F2";
 
 export interface Tilfelle {
@@ -49,10 +51,13 @@ export const MODELLER: { id: Modell; navn: string }[] = [
 export const TILFELLER: Tilfelle[] = [
   { id: "21", modell: "fritt", navn: "Jevnt fordelt last", last: "jevn", felt: ["l", "q"], figur: "fig. 21" },
   { id: "22", modell: "fritt", navn: "Jevnt fordelt last på del av bjelken", last: "jevn", felt: ["l", "q", "a", "b"], figur: "fig. 22" },
-  { id: "25", modell: "fritt", navn: "Én punktlast", last: "punkt", felt: ["l", "F", "a"], figur: "fig. 24–25" },
-  { id: "27", modell: "fritt", navn: "To punktlaster", last: "punkt", felt: ["l", "F1", "F2", "a", "b"], figur: "fig. 26–27" },
+  { id: "24", modell: "fritt", navn: "Sentrisk punktlast", last: "punkt", felt: ["l", "F"], figur: "fig. 24" },
+  { id: "25", modell: "fritt", navn: "Vilkårlig plassert punktlast", last: "punkt", felt: ["l", "F", "a"], figur: "fig. 25" },
+  { id: "26", modell: "fritt", navn: "To like punktlaster, symmetrisk", last: "punkt", felt: ["l", "F", "a"], figur: "fig. 26" },
+  { id: "27", modell: "fritt", navn: "To ulike punktlaster", last: "punkt", felt: ["l", "F1", "F2", "a", "b"], figur: "fig. 27" },
   { id: "31", modell: "utkraget", navn: "Jevnt fordelt last", last: "jevn", felt: ["l", "q"], figur: "fig. 31" },
-  { id: "33", modell: "utkraget", navn: "Én punktlast", last: "punkt", felt: ["l", "F", "a"], figur: "fig. 32–33" },
+  { id: "32", modell: "utkraget", navn: "Punktlast ytterst", last: "punkt", felt: ["l", "F"], figur: "fig. 32" },
+  { id: "33", modell: "utkraget", navn: "Vilkårlig plassert punktlast", last: "punkt", felt: ["l", "F", "a"], figur: "fig. 33" },
 ];
 
 export const finnTilfelle = (id: TilfelleId) => TILFELLER.find((t) => t.id === id)!;
@@ -79,9 +84,12 @@ export interface StatikkInndata {
 export const FELT_TEKST: Record<TilfelleId, Partial<Record<Felt, string>>> = {
   "21": {},
   "22": { a: "Avstand fra venstre opplager til lasten", b: "Lengde av lasten" },
+  "24": {},
   "25": { a: "Avstand fra venstre opplager til F" },
+  "26": { a: "Avstand fra hvert opplager til nærmeste last" },
   "27": { a: "Avstand fra venstre opplager til F₁", b: "Avstand fra høyre opplager til F₂" },
   "31": {},
+  "32": {},
   "33": { a: "Avstand fra fri ende til F" },
 };
 
@@ -215,6 +223,21 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       }
       break;
     }
+    case "24": {
+      // Fig. 24: R = V = F/2, Mmaks = Fℓ/4 (under punktlast), Mx = Fx/2 (x < ℓ/2)
+      const P = v("F");
+      const R = P / 2;
+      opplagere = [{ navn: "R₁", x: 0, R, type: "ledd" }, { navn: "R₂", x: l, R, type: "rulle" }];
+      segmenter = [
+        { x0: 0, x1: l / 2, V: () => R, M: (x) => (P * x) / 2 },
+        { x0: l / 2, x1: l, V: () => -R, M: (x) => (P * (l - x)) / 2 },
+      ];
+      sumLast = P;
+      F("R₁ = R₂ = V", "F / 2", `${fF(P)} / 2`, R, E.kraft);
+      Mmaks = { verdi: (P * l) / 4, x: l / 2 };
+      F("Mmaks (under punktlast)", "Fℓ / 4", `${fF(P)} · ${fl(l)} / 4`, Mmaks.verdi, E.moment);
+      break;
+    }
     case "25": {
       // Fig. 25: R₁ = Fb/ℓ, R₂ = Fa/ℓ, Mmaks = Fab/ℓ (under punktlast), Mx = Fbx/ℓ (x < a)
       const P = v("F"), a = v("a");
@@ -232,7 +255,23 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       F("R₂ = V₂", "Fa / ℓ", `${fF(P)} · ${fl(a)} / ${fl(l)}`, R2, E.kraft);
       Mmaks = { verdi: (P * a * b) / l, x: a };
       F("Mmaks (under punktlast)", "Fab / ℓ", `${fF(P)} · ${fl(a)} · ${fl(b)} / ${fl(l)}`, Mmaks.verdi, E.moment);
-      if (Math.abs(a - l / 2) < 1e-9) merknader.push("Sentrisk punktlast (fig. 24): R = F/2, Mmaks = Fℓ/4.");
+      if (Math.abs(a - l / 2) < 1e-9) merknader.push("Lasten står midt på: samme svar som sentrisk punktlast (fig. 24), R = F/2 og Mmaks = Fℓ/4.");
+      break;
+    }
+    case "26": {
+      // Fig. 26: R = V = F, Mmaks = Fa (mellom lastene), Mx = Fx (x < a)
+      const P = v("F"), a = v("a");
+      if (2 * a > l + 1e-9) return feil("ugyldig", ["Lastene står utenfor bjelken eller bytter side: 2a kan ikke være større enn ℓ."]);
+      opplagere = [{ navn: "R₁", x: 0, R: P, type: "ledd" }, { navn: "R₂", x: l, R: P, type: "rulle" }];
+      segmenter = [
+        { x0: 0, x1: a, V: () => P, M: (x) => P * x },
+        { x0: a, x1: l - a, V: () => 0, M: () => P * a },
+        { x0: l - a, x1: l, V: () => -P, M: (x) => P * (l - x) },
+      ];
+      sumLast = 2 * P;
+      F("R₁ = R₂ = V", "F", fF(P), P, E.kraft);
+      Mmaks = { verdi: P * a, x: l / 2 };
+      F("Mmaks (mellom lastene)", "Fa", `${fF(P)} · ${fl(a)}`, Mmaks.verdi, E.moment);
       break;
     }
     case "27": {
@@ -255,7 +294,7 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       F("M₁ (under F₁)", "R₁a", `${fF(R1)} · ${fl(a)}`, M1, E.moment);
       F("M₂ (under F₂)", "R₂b", `${fF(R2)} · ${fl(b)}`, M2, E.moment);
       Mmaks = M1 >= M2 ? { verdi: M1, x: a } : { verdi: M2, x: x2 };
-      if (Math.abs(F1 - F2) < 1e-9 && Math.abs(a - b) < 1e-9) merknader.push("To like, symmetriske punktlaster (fig. 26): R = F, Mmaks = Fa.");
+      if (Math.abs(F1 - F2) < 1e-9 && Math.abs(a - b) < 1e-9) merknader.push("Like laster plassert symmetrisk: samme svar som fig. 26, R = F og Mmaks = Fa.");
       break;
     }
     case "31": {
@@ -269,7 +308,19 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       F("R = V", "qℓ", `${fq(q)} · ${fl(l)}`, R, E.kraft);
       Mmaks = { verdi: -Mi, x: l };
       F("Mmaks (ved innspent ende)", "qℓ² / 2", `${fq(q)} · ${fl(l)}² / 2`, Mi, E.moment);
-      merknader.push("Utkraget bjelke: momentet gir strekk i overkant (negativt fortegn).");
+      merknader.push("Utkraget bjelke: momentet gir strekk i overkant.");
+      break;
+    }
+    case "32": {
+      // Fig. 32: R = V = F, Mmaks = Fℓ (innspent ende), Mx = Fx — x fra fri ende
+      const P = v("F");
+      opplagere = [{ navn: "R", x: l, R: P, M: P * l, type: "innspent" }];
+      segmenter = [{ x0: 0, x1: l, V: () => -P, M: (x) => -P * x }];
+      sumLast = P;
+      F("R = V", "F", fF(P), P, E.kraft);
+      Mmaks = { verdi: -P * l, x: l };
+      F("Mmaks (ved innspent ende)", "Fℓ", `${fF(P)} · ${fl(l)}`, P * l, E.moment);
+      merknader.push("Utkraget bjelke: momentet gir strekk i overkant.");
       break;
     }
     case "33": {
@@ -287,8 +338,8 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       F("R = V", "F", fF(P), P, E.kraft);
       Mmaks = { verdi: -P * b, x: l };
       F("Mmaks (ved innspent ende)", "Fb", `${fF(P)} · ${fl(b)}`, P * b, E.moment);
-      if (a === 0) merknader.push("Punktlast ytterst (fig. 32): Mmaks = Fℓ.");
-      merknader.push("Utkraget bjelke: momentet gir strekk i overkant (negativt fortegn).");
+      if (a === 0) merknader.push("Lasten står ytterst: samme svar som fig. 32, Mmaks = Fℓ.");
+      merknader.push("Utkraget bjelke: momentet gir strekk i overkant.");
       break;
     }
   }
@@ -303,6 +354,34 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       kilde: `${KILDE_421051}, ${tilfelle.figur}`, enheter: E,
     },
   };
+}
+
+/**
+ * Størrelser som kan regnes uten spennvidden (vises mens ℓ mangler):
+ *   fig. 24: R = V = F/2 · fig. 26: R = V = F og Mmaks = Fa · fig. 32 og 33: R = V = F.
+ * Resten (moment som avhenger av ℓ, diagrammer) krever ℓ.
+ */
+export function utenSpennvidde(inn: StatikkInndata): Formel[] {
+  const E = ENHETER[inn.enheter ?? "kN-m"];
+  const mm = E.lengde === "mm";
+  const P = inn.F;
+  if (P === null || P === undefined || P < 0) return [];
+  const fF = (v: number) => fmt(v, mm ? 0 : 2);
+  switch (inn.tilfelle) {
+    case "24":
+      return [{ navn: "R₁ = R₂ = V", formel: "F / 2", innsatt: `${fF(P)} / 2`, verdi: P / 2, enhet: E.kraft }];
+    case "26": {
+      const r: Formel[] = [{ navn: "R₁ = R₂ = V", formel: "F", innsatt: fF(P), verdi: P, enhet: E.kraft }];
+      const a = inn.a;
+      if (a !== null && a !== undefined && a >= 0) r.push({ navn: "Mmaks (mellom lastene)", formel: "Fa", innsatt: `${fF(P)} · ${fmt(a, mm ? 0 : 2)}`, verdi: P * a, enhet: E.moment });
+      return r;
+    }
+    case "32":
+    case "33":
+      return [{ navn: "R = V", formel: "F", innsatt: fF(P), verdi: P, enhet: E.kraft }];
+    default:
+      return [];
+  }
 }
 
 /** Forutsetninger som vises sammen med resultatet (skjerm og PDF). */
