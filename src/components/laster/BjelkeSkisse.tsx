@@ -33,7 +33,8 @@ const X0 = 70, X1 = 570;
 const YB = 132; // bjelkens overkant
 const BH = 7; // bjelkehøyde
 
-const m = (v: number | null) => (v === null ? null : `${fmt(v, 2)} m`);
+/* Enheter i skissen: mm, N, N/mm og Nmm (samme som steg 4) */
+const m = (v: number | null) => (v === null ? null : `${fmt(v, 0)} mm`);
 
 function Pil({ x, y1, y2, farge, bredde = 1.6, hode = 6 }: { x: number; y1: number; y2: number; farge: string; bredde?: number; hode?: number }) {
   const ned = y2 > y1;
@@ -131,7 +132,7 @@ export default function BjelkeSkisse({ inn, opplagere, tekstSkala = 1 }: { inn: 
   const sx = (x: number) => X0 + ((X1 - X0) * klem(x)) / L;
   const vis = (v: number | null, std: number) => (v !== null && l !== null ? v : std * L);
 
-  const qTekst = inn.q !== null ? `q = ${fmt(inn.q, 2)} kN/m` : "q";
+  const qTekst = inn.q !== null ? `q = ${fmt(inn.q, 2)} N/mm` : "q";
   const harReaksjoner = !!opplagere && opplagere.length > 0;
   const hoyde = (harReaksjoner ? 262 : 214) + (k - 1) * 40;
   const maalY = (harReaksjoner ? 236 : 196) + (k - 1) * 30;
@@ -153,7 +154,7 @@ export default function BjelkeSkisse({ inn, opplagere, tekstSkala = 1 }: { inn: 
     );
   } else if (tilfelle === "25" || tilfelle === "33") {
     const a = vis(inn.a, utkraget ? 0.3 : 0.5);
-    last = <Punktlast x={sx(a)} tekst={inn.F !== null ? `F = ${fmt(inn.F, 2)} kN` : "F"} k={k} />;
+    last = <Punktlast x={sx(a)} tekst={inn.F !== null ? `F = ${fmt(inn.F, 0)} N` : "F"} k={k} />;
     delmaal = (
       <>
         <Maal x1={X0} x2={sx(a)} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
@@ -166,8 +167,8 @@ export default function BjelkeSkisse({ inn, opplagere, tekstSkala = 1 }: { inn: 
     const naer = xb - xa < 90;
     last = (
       <>
-        <Punktlast x={xa} tekst={inn.F1 !== null ? `F₁ = ${fmt(inn.F1, 2)} kN` : "F₁"} k={k} />
-        <Punktlast x={xb} tekst={inn.F2 !== null ? `F₂ = ${fmt(inn.F2, 2)} kN` : "F₂"} hoyde={naer ? 22 : 0} k={k} />
+        <Punktlast x={xa} tekst={inn.F1 !== null ? `F₁ = ${fmt(inn.F1, 0)} N` : "F₁"} k={k} />
+        <Punktlast x={xb} tekst={inn.F2 !== null ? `F₂ = ${fmt(inn.F2, 0)} N` : "F₂"} hoyde={naer ? 22 : 0} k={k} />
       </>
     );
     delmaal = (
@@ -178,7 +179,7 @@ export default function BjelkeSkisse({ inn, opplagere, tekstSkala = 1 }: { inn: 
     );
   }
 
-  const beskrivelse = `${utkraget ? "Utkraget" : "Fritt opplagt"} bjelke${l !== null ? ` med spennvidde ${fmt(l, 2)} meter` : ""}.`;
+  const beskrivelse = `${utkraget ? "Utkraget" : "Fritt opplagt"} bjelke${l !== null ? ` med spennvidde ${fmt(l, 0)} millimeter` : ""}.`;
 
   return (
     <svg viewBox={`0 0 ${W} ${hoyde}`} className="w-full h-auto" role="img" aria-label={beskrivelse}>
@@ -200,17 +201,17 @@ export default function BjelkeSkisse({ inn, opplagere, tekstSkala = 1 }: { inn: 
             <Pil x={xr} y1={yTopp + 34} y2={yTopp} farge={FARGE.ok} bredde={2.2} hode={6} />
             {/* Etiketten står innenfor bjelkens ender, så den ikke klippes */}
             <text x={xr + (venstre ? 10 : -10)} y={yTopp + 30} textAnchor={venstre ? "start" : "end"} fontSize={12.5 * k} fontWeight={600} fill={FARGE.ok} fontFamily="ui-monospace, monospace">
-              {o.navn} = {fmt(o.R, 2)} kN
+              {o.navn} = {fmt(o.R, 0)} N
             </text>
             {o.M !== undefined && (
-              <text x={xr - 10} y={yTopp + 30 + 16 * k} textAnchor="end" fontSize={12.5 * k} fontWeight={600} fill={FARGE.ok} fontFamily="ui-monospace, monospace">M = {fmt(o.M, 2)} kNm</text>
+              <text x={xr - 10} y={yTopp + 30 + 16 * k} textAnchor="end" fontSize={12.5 * k} fontWeight={600} fill={FARGE.ok} fontFamily="ui-monospace, monospace">M = {fmt(o.M, 0)} Nmm</text>
             )}
           </g>
         );
       })}
 
       {delmaal}
-      <Maal x1={X0} x2={X1} y={maalY} tekst={`ℓ = ${l !== null ? `${fmt(l, 2)} m` : "?"}`} k={k} />
+      <Maal x1={X0} x2={X1} y={maalY} tekst={`ℓ = ${l !== null ? `${fmt(l, 0)} mm` : "?"}`} k={k} />
     </svg>
   );
 }

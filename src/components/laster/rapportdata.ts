@@ -1,7 +1,7 @@
 import { TAKFORMER, flatelastForLag, lesTall } from "@/lib/beregninger/snolast";
 import type { LastRapportData } from "@/lib/rapporter/lastrapport";
 import type { StatikkRapportData } from "@/lib/rapporter/statikkrapport";
-import { MODELLER, FELT_TEKST } from "@/lib/beregninger/statikk";
+import { MODELLER, FELT_TEKST, medEnhet } from "@/lib/beregninger/statikk";
 import { tilLag, type Lastgrunnlag } from "./useLastgrunnlag";
 import { FLATE_TEKST } from "./Paneler";
 
@@ -82,9 +82,9 @@ export function lagStatikkdata(lg: Lastgrunnlag): StatikkRapportData {
     inndata: t.felt.filter((f) => f !== "q").map((f) => {
       const v = lesTall(s[f]);
       const navn: Record<string, string> = { l: "Spennvidde ℓ", a: "Avstand a", b: "Avstand b", F: "Punktlast F", F1: "Punktlast F1", F2: "Punktlast F2" };
-      const enhet = f.startsWith("F") ? "kN" : "m";
+      const enhet = f.startsWith("F") ? "N" : "mm";
       const tekst = FELT_TEKST[t.id][f];
-      return [navn[f] + (tekst ? ` (${tekst.toLowerCase()})` : ""), v !== null ? `${v.toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${enhet}` : "—"];
+      return [navn[f] + (tekst ? ` (${tekst.toLowerCase()})` : ""), v !== null ? medEnhet(v, enhet) : "—"];
     }),
   };
 }

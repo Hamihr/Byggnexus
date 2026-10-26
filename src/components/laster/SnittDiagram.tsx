@@ -23,7 +23,8 @@ export default function SnittDiagram({
 }) {
   const k = tekstSkala;
   const H = 130 + (k - 1) * 40, y0 = H / 2;
-  const enhet = type === "V" ? "kN" : "kNm";
+  // Steg 4 bruker N og Nmm; x er i mm
+  const enhet = type === "V" ? "N" : "Nmm";
   const farge = type === "V" ? FARGE.blaa : FARGE.oransje;
   const storst = Math.max(...punkter.map((p) => Math.abs(p[type])), 1e-9);
   const skala = (H / 2 - 10 - 9 * k) / storst;
@@ -43,7 +44,7 @@ export default function SnittDiagram({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img"
-      aria-label={`${tittel}. Største verdi ${fmt(maks.verdi, 2)} ${enhet} ved x = ${fmt(maks.x, 2)} meter.`}>
+      aria-label={`${tittel}. Største verdi ${fmt(maks.verdi, 0)} ${enhet} ved x = ${fmt(maks.x, 0)} millimeter.`}>
       <text x={8} y={18} fontSize={12 * k} fontWeight={600} fill={FARGE.navy}>{type === "V" ? "V" : "M"}</text>
       <text x={8} y={18 + 14 * k} fontSize={11 * k} fill={FARGE.staal}>[{enhet}]</text>
       {type === "M" && <text x={8} y={H - 8} fontSize={10 * k} fill={FARGE.staal}>+ ned</text>}
@@ -60,13 +61,13 @@ export default function SnittDiagram({
           <g key={i}>
             <circle cx={x} cy={y} r={2.8} fill={farge} />
             <text x={x} y={over ? y - 6 : y + 4 + 11 * k} textAnchor={anker} fontSize={12 * k} fontWeight={600} fill={FARGE.navy} fontFamily="ui-monospace, monospace">
-              {fmt(e.v, 2)}
+              {fmt(e.v, 0)}
             </text>
           </g>
         );
       })}
       {type === "M" && Math.abs(maks.verdi) > 1e-9 && maks.x > 1e-9 && maks.x < l - 1e-9 && (
-        <text x={sx(maks.x)} y={y0 - 6} textAnchor="middle" fontSize={10.5 * k} fill={FARGE.staal} fontFamily="ui-monospace, monospace">x = {fmt(maks.x, 2)} m</text>
+        <text x={sx(maks.x)} y={y0 - 6} textAnchor="middle" fontSize={10.5 * k} fill={FARGE.staal} fontFamily="ui-monospace, monospace">x = {fmt(maks.x, 0)} mm</text>
       )}
     </svg>
   );

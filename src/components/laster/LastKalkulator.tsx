@@ -16,7 +16,7 @@ import { MedSymboler, StatusMerke, Symbol } from "@/components/snolast/Lastfelt"
 import { fmt, KILDE_471041, STATUS_TEKST, type Status } from "@/lib/beregninger/snolast";
 import { KILDE_471031 } from "@/lib/beregninger/egenlastTabell";
 import { KILDE_KONSTRUKSJONSBOKA, KILDE_NS_EN_1990 } from "@/lib/beregninger/lastkombinasjoner";
-import { KILDE_421051 } from "@/lib/beregninger/statikk";
+import { KILDE_421051, medEnhet } from "@/lib/beregninger/statikk";
 import { useLastgrunnlag, type HurtigType, type Steg, type Lastgrunnlag } from "./useLastgrunnlag";
 import {
   ByggestedPanel, MarkPanel, TakPanel, EgenlastPanel, VindPanel, B1B2Panel, EgneLasterPanel, Punktliste, PANEL_ID,
@@ -182,7 +182,7 @@ export default function LastKalkulator() {
       case "mark": return { navn: "Snølast på mark", symbol: "s_k", verdi: lg.sk, enhet: "kN/m²", status: lg.mark.status, meldinger: lg.mark.meldinger };
       case "tak": return { navn: "Snølast på tak", symbol: "s", verdi: lg.s, enhet: "kN/m²", status: lg.tak.status, meldinger: lg.tak.meldinger };
       case "egenlast": return { navn: "Egenlast, horisontalprojeksjon", symbol: "g_h", verdi: lg.gH, enhet: "kN/m²", status: lg.egenH.status, meldinger: lg.egenH.meldinger };
-      case "statikk": return { navn: "Maks moment", symbol: "M_maks", verdi: lg.statikkRes.verdi?.Mmaks.verdi ?? null, enhet: "kNm", status: lg.statikkRes.status, meldinger: lg.statikkRes.meldinger };
+      case "statikk": return { navn: "Maks moment", symbol: "M_maks", verdi: lg.statikkRes.verdi?.Mmaks.verdi ?? null, enhet: "Nmm", status: lg.statikkRes.status, meldinger: lg.statikkRes.meldinger };
       default: return { navn: komb.status === "forelopig" ? "Størst av B1/B2 (foreløpig)" : "Dimensjonerende last", symbol: "q_d", verdi: komb.uls.ned?.sum ?? null, enhet: komb.enhet, status: komb.uls.status, meldinger: komb.uls.meldinger };
     }
   })();
@@ -211,7 +211,7 @@ export default function LastKalkulator() {
   const mobilSammendrag = modus === "hurtig"
     ? (visHurtig && hurtigResultat.verdi !== null ? <><Symbol s={hurtigResultat.symbol} /> = <span className="num font-semibold">{fmt(hurtigResultat.verdi)} {hurtigResultat.enhet}</span></> : undefined)
     : steg === 4 && statikkBeregnet && lg.statikkRes.verdi
-      ? <><Symbol s="M_maks" /> = <span className="num font-semibold">{fmt(lg.statikkRes.verdi.Mmaks.verdi)} kNm</span></>
+      ? <><Symbol s="M_maks" /> = <span className="num font-semibold">{medEnhet(lg.statikkRes.verdi.Mmaks.verdi, "Nmm")}</span></>
     : komb.uls.ned && steg === 3
       ? <><Symbol s="q_d" /> = <span className="num font-semibold">{fmt(komb.uls.ned.sum)} {komb.enhet}</span></>
       : lg.s !== null ? <><Symbol s="s" /> = <span className="num font-semibold">{fmt(lg.s)} kN/m²</span></> : undefined;
@@ -424,11 +424,11 @@ function TrinnResultat({ lg, visStatikk }: { lg: Lastgrunnlag; visStatikk: boole
       <ResultPanel title="Resultat – bjelke" empty="Fyll inn og trykk «Beregn».">
         {visStatikk && st ? (
           <div className="flex flex-col gap-4">
-            <ResultValue label={<>Maks moment <Symbol s="M_maks" /></>} value={fmt(st.Mmaks.verdi)} unit="kNm" sub={`ved x = ${fmt(st.Mmaks.x)} m · ${lg.statikkLast.type.toLowerCase()}`} />
+            <ResultValue label={<>Maks moment <Symbol s="M_maks" /></>} value={fmt(st.Mmaks.verdi, 0)} unit="Nmm" sub={`ved x = ${medEnhet(st.Mmaks.x, "mm")} · ${lg.statikkLast.type.toLowerCase()}`} />
             <dl>
-              {st.opplagere.map((o) => <ResultRow key={o.navn} label={o.navn} value={fmt(o.R)} unit="kN" />)}
-              <ResultRow label={<>Maks skjærkraft <Symbol s="V_maks" /></>} value={fmt(Math.abs(st.Vmaks.verdi))} unit="kN" />
-              {lg.qStatikk !== null && st.tilfelle.felt.includes("q") && <ResultRow label={<>Linjelast <Symbol s="q" /></>} value={fmt(lg.qStatikk)} unit="kN/m" />}
+              {st.opplagere.map((o) => <ResultRow key={o.navn} label={o.navn} value={fmt(o.R, 0)} unit="N" />)}
+              <ResultRow label={<>Maks skjærkraft <Symbol s="V_maks" /></>} value={fmt(Math.abs(st.Vmaks.verdi), 0)} unit="N" />
+              {lg.qStatikk !== null && st.tilfelle.felt.includes("q") && <ResultRow label={<>Linjelast <Symbol s="q" /></>} value={fmt(lg.qStatikk)} unit="N/mm" />}
             </dl>
             <p className="text-[0.75rem] text-steel">Ikke kapasitetskontroll.</p>
           </div>
@@ -495,10 +495,10 @@ function HurtigResultat({ lg, vis, r }: { lg: Lastgrunnlag; vis: boolean; r: { n
     return (
       <ResultPanel title="Resultat – bjelke">
         <div className="flex flex-col gap-4">
-          <ResultValue label={<>Maks moment <Symbol s="M_maks" /></>} value={fmt(st.Mmaks.verdi)} unit="kNm" sub={`ved x = ${fmt(st.Mmaks.x)} m`} />
+          <ResultValue label={<>Maks moment <Symbol s="M_maks" /></>} value={fmt(st.Mmaks.verdi, 0)} unit="Nmm" sub={`ved x = ${medEnhet(st.Mmaks.x, "mm")}`} />
           <dl>
-            {st.opplagere.map((o) => <ResultRow key={o.navn} label={o.navn} value={fmt(o.R)} unit="kN" />)}
-            <ResultRow label={<>Maks skjærkraft <Symbol s="V_maks" /></>} value={fmt(Math.abs(st.Vmaks.verdi))} unit="kN" />
+            {st.opplagere.map((o) => <ResultRow key={o.navn} label={o.navn} value={fmt(o.R, 0)} unit="N" />)}
+            <ResultRow label={<>Maks skjærkraft <Symbol s="V_maks" /></>} value={fmt(Math.abs(st.Vmaks.verdi), 0)} unit="N" />
           </dl>
         </div>
       </ResultPanel>

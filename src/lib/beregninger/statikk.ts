@@ -8,7 +8,8 @@
  *   27 Fritt opplagt, to punktlaster (26 like og symmetriske: F₁ = F₂, a = b)
  *   31 Utkraget, jevnt fordelt last                33 Utkraget, vilkårlig plassert punktlast (32 ytterst: a = 0)
  *
- * Enheter: lengde m, linjelast kN/m, punktlast og reaksjon kN, skjærkraft kN, moment kNm.
+ * Enheter: formlene er dimensjonsmessig konsistente. Med enheter «N-mm» (brukes i kalkulatoren) er lengde mm,
+ * linjelast N/mm, punktlast/reaksjon/skjærkraft N og moment Nmm; med «kN-m» m, kN/m, kN og kNm.
  * Fortegn: x måles fra venstre ende. V(x) = sum av krefter til venstre for snittet (opp positiv).
  * M(x) positivt gir strekk i underkant. For utkraget bjelke er venstre ende fri og høyre ende innspent,
  * som i 421.051 fig. 31–33; momentet blir da negativt (strekk i overkant).
@@ -19,6 +20,12 @@ import { fmt, type Utfall } from "./snolast.ts";
 export const KILDE_421051 = "SINTEF Byggforsk, Byggdetaljer 421.051 Statikkformler for bjelker (2019, versjon 4.1)";
 
 export type Modell = "fritt" | "utkraget";
+
+export type Enheter = "kN-m" | "N-mm";
+export const ENHETER: Record<Enheter, { lengde: string; kraft: string; moment: string; linjelast: string }> = {
+  "kN-m": { lengde: "m", kraft: "kN", moment: "kNm", linjelast: "kN/m" },
+  "N-mm": { lengde: "mm", kraft: "N", moment: "Nmm", linjelast: "N/mm" },
+};
 export type TilfelleId = "21" | "22" | "25" | "27" | "31" | "33";
 export type Felt = "l" | "q" | "a" | "b" | "F" | "F1" | "F2";
 
@@ -64,6 +71,8 @@ export interface StatikkInndata {
   F?: number | null;
   F1?: number | null;
   F2?: number | null;
+  /** Enhetssystem for inndata og resultat (standard kN-m) */
+  enheter?: Enheter;
 }
 
 /** Hva a og b betyr i hvert tilfelle (som i figurene i 421.051). */
@@ -96,7 +105,7 @@ export interface Formel {
   /** Innsatt, f.eks. «5,00 · 6,00 / 2» */
   innsatt: string;
   verdi: number;
-  enhet: "kN" | "kNm" | "m";
+  enhet: string;
 }
 
 export interface Statikkresultat {
@@ -112,9 +121,9 @@ export interface Statikkresultat {
   sumLast: number;
   merknader: string[];
   kilde: string;
+  enheter: (typeof ENHETER)[Enheter];
 }
 
-const t = (v: number) => fmt(v, 2);
 
 /** Én del av bjelken med lineært/kvadratisk forløp. */
 interface Segment { x0: number; x1: number; V: (x: number) => number; M: (x: number) => number }
@@ -153,6 +162,12 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
   for (const f of ["a", "b"] as const) if (tilfelle.felt.includes(f) && v(f) < 0) ugyldig.push(`${navn[f]} kan ikke være negativ.`);
   if (ugyldig.length) return feil("ugyldig", ugyldig);
 
+  const E = ENHETER[inn.enheter ?? "kN-m"];
+  const mm = E.lengde === "mm";
+  /** Tallformat: mm og N uten desimaler, ellers to desimaler */
+  const fl = (v: number) => fmt(v, mm ? 0 : 2);
+  const fq = (v: number) => fmt(v, 2);
+  const fF = (v: number) => fmt(v, mm ? 0 : 2);
   const formler: Formel[] = [];
   const merknader: string[] = [];
   const F = (navn: string, formel: string, innsatt: string, verdi: number, enhet: Formel["enhet"]) => formler.push({ navn, formel, innsatt, verdi, enhet });
@@ -169,9 +184,9 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       opplagere = [{ navn: "R₁", x: 0, R, type: "ledd" }, { navn: "R₂", x: l, R, type: "rulle" }];
       segmenter = [{ x0: 0, x1: l, V: (x) => q * (l / 2 - x), M: (x) => ((q * x) / 2) * (l - x) }];
       sumLast = q * l;
-      F("R₁ = R₂ = V", "qℓ / 2", `${t(q)} · ${t(l)} / 2`, R, "kN");
+      F("R₁ = R₂ = V", "qℓ / 2", `${fq(q)} · ${fl(l)} / 2`, R, E.kraft);
       Mmaks = { verdi: (q * l * l) / 8, x: l / 2 };
-      F("Mmaks (på midten)", "qℓ² / 8", `${t(q)} · ${t(l)}² / 8`, Mmaks.verdi, "kNm");
+      F("Mmaks (på midten)", "qℓ² / 8", `${fq(q)} · ${fl(l)}² / 8`, Mmaks.verdi, E.moment);
       break;
     }
     case "22": {
@@ -189,14 +204,14 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
         { x0: a + b, x1: l, V: () => -R2, M: (x) => R2 * (l - x) },
       ];
       sumLast = q * b;
-      F("c = ℓ − a − b", "ℓ − a − b", `${t(l)} − ${t(a)} − ${t(b)}`, c, "m");
-      F("R₁ = V₁", "qb(2c + b) / (2ℓ)", `${t(q)} · ${t(b)} · (2 · ${t(c)} + ${t(b)}) / (2 · ${t(l)})`, R1, "kN");
-      F("R₂ = V₂", "qb(2a + b) / (2ℓ)", `${t(q)} · ${t(b)} · (2 · ${t(a)} + ${t(b)}) / (2 · ${t(l)})`, R2, "kN");
+      F("c = ℓ − a − b", "ℓ − a − b", `${fl(l)} − ${fl(a)} − ${fl(b)}`, c, E.lengde);
+      F("R₁ = V₁", "qb(2c + b) / (2ℓ)", `${fq(q)} · ${fl(b)} · (2 · ${fl(c)} + ${fl(b)}) / (2 · ${fl(l)})`, R1, E.kraft);
+      F("R₂ = V₂", "qb(2a + b) / (2ℓ)", `${fq(q)} · ${fl(b)} · (2 · ${fl(a)} + ${fl(b)}) / (2 · ${fl(l)})`, R2, E.kraft);
       if (q > 0) {
         const xm = a + R1 / q;
         Mmaks = { verdi: R1 * (a + R1 / (2 * q)), x: xm };
-        F("x for Mmaks", "a + R₁ / q", `${t(a)} + ${t(R1)} / ${t(q)}`, xm, "m");
-        F("Mmaks", "R₁(a + R₁ / (2q))", `${t(R1)} · (${t(a)} + ${t(R1)} / (2 · ${t(q)}))`, Mmaks.verdi, "kNm");
+        F("x for Mmaks", "a + R₁ / q", `${fl(a)} + ${fF(R1)} / ${fq(q)}`, xm, E.lengde);
+        F("Mmaks", "R₁(a + R₁ / (2q))", `${fF(R1)} · (${fl(a)} + ${fF(R1)} / (2 · ${fq(q)}))`, Mmaks.verdi, E.moment);
       }
       break;
     }
@@ -212,11 +227,11 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
         { x0: a, x1: l, V: () => -R2, M: (x) => R2 * (l - x) },
       ];
       sumLast = P;
-      F("b = ℓ − a", "ℓ − a", `${t(l)} − ${t(a)}`, b, "m");
-      F("R₁ = V₁", "Fb / ℓ", `${t(P)} · ${t(b)} / ${t(l)}`, R1, "kN");
-      F("R₂ = V₂", "Fa / ℓ", `${t(P)} · ${t(a)} / ${t(l)}`, R2, "kN");
+      F("b = ℓ − a", "ℓ − a", `${fl(l)} − ${fl(a)}`, b, E.lengde);
+      F("R₁ = V₁", "Fb / ℓ", `${fF(P)} · ${fl(b)} / ${fl(l)}`, R1, E.kraft);
+      F("R₂ = V₂", "Fa / ℓ", `${fF(P)} · ${fl(a)} / ${fl(l)}`, R2, E.kraft);
       Mmaks = { verdi: (P * a * b) / l, x: a };
-      F("Mmaks (under punktlast)", "Fab / ℓ", `${t(P)} · ${t(a)} · ${t(b)} / ${t(l)}`, Mmaks.verdi, "kNm");
+      F("Mmaks (under punktlast)", "Fab / ℓ", `${fF(P)} · ${fl(a)} · ${fl(b)} / ${fl(l)}`, Mmaks.verdi, E.moment);
       if (Math.abs(a - l / 2) < 1e-9) merknader.push("Sentrisk punktlast (fig. 24): R = F/2, Mmaks = Fℓ/4.");
       break;
     }
@@ -234,11 +249,11 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
         { x0: x2, x1: l, V: () => -R2, M: (x) => R2 * (l - x) },
       ];
       sumLast = F1 + F2;
-      F("R₁ = V₁", "[F₁(ℓ − a) + F₂b] / ℓ", `[${t(F1)} · (${t(l)} − ${t(a)}) + ${t(F2)} · ${t(b)}] / ${t(l)}`, R1, "kN");
-      F("R₂ = V₂", "[F₁a + F₂(ℓ − b)] / ℓ", `[${t(F1)} · ${t(a)} + ${t(F2)} · (${t(l)} − ${t(b)})] / ${t(l)}`, R2, "kN");
+      F("R₁ = V₁", "[F₁(ℓ − a) + F₂b] / ℓ", `[${fF(F1)} · (${fl(l)} − ${fl(a)}) + ${fF(F2)} · ${fl(b)}] / ${fl(l)}`, R1, E.kraft);
+      F("R₂ = V₂", "[F₁a + F₂(ℓ − b)] / ℓ", `[${fF(F1)} · ${fl(a)} + ${fF(F2)} · (${fl(l)} − ${fl(b)})] / ${fl(l)}`, R2, E.kraft);
       const M1 = R1 * a, M2 = R2 * b;
-      F("M₁ (under F₁)", "R₁a", `${t(R1)} · ${t(a)}`, M1, "kNm");
-      F("M₂ (under F₂)", "R₂b", `${t(R2)} · ${t(b)}`, M2, "kNm");
+      F("M₁ (under F₁)", "R₁a", `${fF(R1)} · ${fl(a)}`, M1, E.moment);
+      F("M₂ (under F₂)", "R₂b", `${fF(R2)} · ${fl(b)}`, M2, E.moment);
       Mmaks = M1 >= M2 ? { verdi: M1, x: a } : { verdi: M2, x: x2 };
       if (Math.abs(F1 - F2) < 1e-9 && Math.abs(a - b) < 1e-9) merknader.push("To like, symmetriske punktlaster (fig. 26): R = F, Mmaks = Fa.");
       break;
@@ -251,9 +266,9 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
       opplagere = [{ navn: "R", x: l, R, M: Mi, type: "innspent" }];
       segmenter = [{ x0: 0, x1: l, V: (x) => -q * x, M: (x) => -(q * x * x) / 2 }];
       sumLast = q * l;
-      F("R = V", "qℓ", `${t(q)} · ${t(l)}`, R, "kN");
+      F("R = V", "qℓ", `${fq(q)} · ${fl(l)}`, R, E.kraft);
       Mmaks = { verdi: -Mi, x: l };
-      F("Mmaks (ved innspent ende)", "qℓ² / 2", `${t(q)} · ${t(l)}² / 2`, Mi, "kNm");
+      F("Mmaks (ved innspent ende)", "qℓ² / 2", `${fq(q)} · ${fl(l)}² / 2`, Mi, E.moment);
       merknader.push("Utkraget bjelke: momentet gir strekk i overkant (negativt fortegn).");
       break;
     }
@@ -268,10 +283,10 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
         { x0: a, x1: l, V: () => -P, M: (x) => -P * (x - a) },
       ];
       sumLast = P;
-      F("b = ℓ − a", "ℓ − a", `${t(l)} − ${t(a)}`, b, "m");
-      F("R = V", "F", t(P), P, "kN");
+      F("b = ℓ − a", "ℓ − a", `${fl(l)} − ${fl(a)}`, b, E.lengde);
+      F("R = V", "F", fF(P), P, E.kraft);
       Mmaks = { verdi: -P * b, x: l };
-      F("Mmaks (ved innspent ende)", "Fb", `${t(P)} · ${t(b)}`, P * b, "kNm");
+      F("Mmaks (ved innspent ende)", "Fb", `${fF(P)} · ${fl(b)}`, P * b, E.moment);
       if (a === 0) merknader.push("Punktlast ytterst (fig. 32): Mmaks = Fℓ.");
       merknader.push("Utkraget bjelke: momentet gir strekk i overkant (negativt fortegn).");
       break;
@@ -285,7 +300,7 @@ export function beregnStatikk(inn: StatikkInndata): Utfall<Statikkresultat> {
     meldinger: [],
     verdi: {
       tilfelle, l, opplagere, Vmaks, Mmaks: Mmaks ?? absMaks(punkter, "M"), punkter, formler, sumLast, merknader,
-      kilde: `${KILDE_421051}, ${tilfelle.figur}`,
+      kilde: `${KILDE_421051}, ${tilfelle.figur}`, enheter: E,
     },
   };
 }
@@ -314,4 +329,18 @@ export function tilLinjelast(areallast: number | null, lastbredde: number | null
   if (lastbredde <= 0) return { status: "ugyldig", meldinger: ["Lastbredden må være større enn 0."] };
   if (areallast < 0) return { status: "ugyldig", meldinger: ["Areallasten kan ikke være negativ."] };
   return { status: "beregnet", verdi: areallast * lastbredde, meldinger: [] };
+}
+
+/**
+ * Som tilLinjelast, men med lastbredde i mm og resultat i N/mm:
+ *   q [N/mm] = areallast [kN/m²] · lastbredde [mm] / 1000   (1 kN/m² = 0,001 N/mm², og kN/m = N/mm)
+ */
+export function tilLinjelastNmm(areallast: number | null, lastbreddeMm: number | null): Utfall<number> {
+  const r = tilLinjelast(areallast, lastbreddeMm);
+  return r.status === "beregnet" ? { ...r, verdi: (r.verdi as number) / 1000 } : r;
+}
+
+/** Tall med enhet: mm, N og Nmm uten desimaler, øvrige (N/mm, kN, kNm, m) med to. */
+export function medEnhet(v: number, enhet: string): string {
+  return `${fmt(v, ["mm", "N", "Nmm"].includes(enhet) ? 0 : 2)} ${enhet}`;
 }

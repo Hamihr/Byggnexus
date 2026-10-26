@@ -2,14 +2,15 @@
 
 /**
  * Steg 4: statikk for bjelke. Valg av modell og lasttilfelle, dynamisk skisse,
- * lastoverføring fra steg 3 (kN/m² · lastbredde = kN/m) og resultater med V- og M-diagram.
+ * lastoverføring fra steg 3 (kN/m² · lastbredde [mm] / 1000 = N/mm) og resultater med V- og M-diagram.
+ * Enheter i steg 4: lengde mm, punktlast/reaksjon/skjærkraft N, linjelast N/mm, moment Nmm.
  * Beregningene ligger i lib/beregninger/statikk.ts.
  */
 import type { ReactNode } from "react";
 import { Panel, Segmented, Select, Field, FieldGrid, Badge, Button, Icon } from "@/components/ui";
 import { MedSymboler, Symbol, Tallfelt } from "@/components/snolast/Lastfelt";
 import { fmt, lesTall } from "@/lib/beregninger/snolast";
-import { MODELLER, TILFELLER, FELT_TEKST, KILDE_421051, finnTilfelle, statikkForutsetninger, type Modell, type TilfelleId, type Felt, type Statikkresultat } from "@/lib/beregninger/statikk";
+import { MODELLER, TILFELLER, FELT_TEKST, KILDE_421051, finnTilfelle, statikkForutsetninger, medEnhet, type Modell, type TilfelleId, type Felt, type Statikkresultat } from "@/lib/beregninger/statikk";
 import { STATIKK_KOMBINASJON, type Lastgrunnlag, type StatikkKombinasjon } from "./useLastgrunnlag";
 import { Detaljer } from "./Kombinasjoner";
 import { Punktliste } from "./Paneler";
@@ -19,13 +20,13 @@ import SnittDiagram from "./SnittDiagram";
 export const PANEL_STATIKK = "panel-statikk";
 
 const FELT_ETIKETT: Record<Felt, { navn: string; symbol: string; enhet: string }> = {
-  l: { navn: "Spennvidde", symbol: "ℓ", enhet: "m" },
-  q: { navn: "Last", symbol: "q", enhet: "kN/m" },
-  a: { navn: "Avstand", symbol: "a", enhet: "m" },
-  b: { navn: "Avstand", symbol: "b", enhet: "m" },
-  F: { navn: "Punktlast", symbol: "F", enhet: "kN" },
-  F1: { navn: "Punktlast", symbol: "F_1", enhet: "kN" },
-  F2: { navn: "Punktlast", symbol: "F_2", enhet: "kN" },
+  l: { navn: "Spennvidde", symbol: "ℓ", enhet: "mm" },
+  q: { navn: "Last", symbol: "q", enhet: "N/mm" },
+  a: { navn: "Avstand", symbol: "a", enhet: "mm" },
+  b: { navn: "Avstand", symbol: "b", enhet: "mm" },
+  F: { navn: "Punktlast", symbol: "F", enhet: "N" },
+  F1: { navn: "Punktlast", symbol: "F_1", enhet: "N" },
+  F2: { navn: "Punktlast", symbol: "F_2", enhet: "N" },
 };
 
 /** Innspill til skissen fra skjemaet (q er linjelasten som faktisk brukes). */
@@ -117,8 +118,8 @@ export function StatikkPanel({ lg, visReaksjoner, children }: { lg: Lastgrunnlag
               <FieldGrid>
                 <div className="flex flex-col gap-2">
                   <Tallfelt navn="Last" symbol="q" enhet={s.qEnhet} verdi={s.q} onChange={(v) => sett({ q: v })} />
-                  <Segmented<"kN/m" | "kN/m²"> label="Enhet for lasten" value={s.qEnhet} onChange={(v) => sett({ qEnhet: v })} size="sm"
-                    options={[{ value: "kN/m", label: "Linjelast kN/m" }, { value: "kN/m²", label: "Areallast kN/m²" }]} />
+                  <Segmented<"N/mm" | "kN/m²"> label="Enhet for lasten" value={s.qEnhet} onChange={(v) => sett({ qEnhet: v })} size="sm"
+                    options={[{ value: "N/mm", label: "Linjelast N/mm" }, { value: "kN/m²", label: "Areallast kN/m²" }]} />
                 </div>
                 {s.qEnhet === "kN/m²" && <Lastbredde lg={lg} halvB={halvB} />}
               </FieldGrid>
@@ -127,10 +128,10 @@ export function StatikkPanel({ lg, visReaksjoner, children }: { lg: Lastgrunnlag
             {/* Omregning vises eksplisitt: én gang areallast · lastbredde */}
             {lg.qFlate !== null && lg.lastbredde !== null && lg.qStatikk !== null ? (
               <p className="tabular-nums text-[0.8125rem] text-steel-700">
-                <Symbol s="q" /> = {fmt(lg.qFlate, 2)} kN/m² × {fmt(lg.lastbredde, 2)} m = <span className="font-bold text-navy">{fmt(lg.qStatikk, 2)} kN/m</span>
+                <Symbol s="q" /> = {fmt(lg.qFlate, 2)} kN/m² × {fmt(lg.lastbredde, 0)} mm / 1000 = <span className="font-bold text-navy">{fmt(lg.qStatikk, 2)} N/mm</span>
               </p>
             ) : lg.qStatikk !== null ? (
-              <p className="tabular-nums text-[0.8125rem] text-steel-700"><Symbol s="q" /> = <span className="font-bold text-navy">{fmt(lg.qStatikk, 2)} kN/m</span></p>
+              <p className="tabular-nums text-[0.8125rem] text-steel-700"><Symbol s="q" /> = <span className="font-bold text-navy">{fmt(lg.qStatikk, 2)} N/mm</span></p>
             ) : (
               lg.qUtfall.meldinger.length > 0 && <Punktliste punkter={lg.qUtfall.meldinger} />
             )}
@@ -150,13 +151,13 @@ function Lastbredde({ lg, halvB }: { lg: Lastgrunnlag; halvB: number | null }) {
   const sperre = lg.statikk.konstruksjon === "sperre";
   return (
     <div className="flex flex-col gap-1.5">
-      <Tallfelt navn={sperre ? "Lastbredde (c/c)" : "Lastbredde"} symbol="b_last" enhet="m" verdi={lg.statikk.lastbredde}
+      <Tallfelt navn={sperre ? "Lastbredde (c/c)" : "Lastbredde"} symbol="b_last" enhet="mm" verdi={lg.statikk.lastbredde}
         onChange={(v) => lg.oppdaterStatikk({ lastbredde: v })}
         feil={lg.lastbredde !== null && lg.lastbredde <= 0 ? "Må være større enn 0." : undefined}
-        tip={sperre ? "Senteravstand mellom sperrene (Konstruksjonsboka s. 28: c/c 2,0 m)." : "Bredden bjelken bærer last fra. Midtbjelke/mønedrager: halve husbredden (Konstruksjonsboka s. 33–37)."} />
+        tip={sperre ? "Senteravstand mellom sperrene (Konstruksjonsboka s. 28: c/c 2000 mm)." : "Bredden bjelken bærer last fra. Midtbjelke/mønedrager: halve husbredden (Konstruksjonsboka s. 33–37)."} />
       {halvB !== null && !sperre && (
-        <Button size="sm" variant="ghost" className="self-start -ml-2" onClick={() => lg.oppdaterStatikk({ lastbredde: fmt(halvB, 2) })}>
-          Bruk B/2 = {fmt(halvB, 2)} m
+        <Button size="sm" variant="ghost" className="self-start -ml-2" onClick={() => lg.oppdaterStatikk({ lastbredde: String(Math.round(halvB * 1000)) })}>
+          Bruk B/2 = {fmt(halvB * 1000, 0)} mm
         </Button>
       )}
     </div>
@@ -176,6 +177,7 @@ export function StatikkResultat({ lg }: { lg: Lastgrunnlag }) {
     );
   }
   const r = res.verdi!;
+  const E = r.enheter;
   const utkraget = r.tilfelle.modell === "utkraget";
   const mTekst = utkraget ? "strekk i overkant" : "strekk i underkant";
 
@@ -191,13 +193,13 @@ export function StatikkResultat({ lg }: { lg: Lastgrunnlag }) {
         <div className="px-4 sm:px-6 pb-5 pt-3 flex flex-col gap-4" aria-live="polite">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {r.opplagere.map((o) => (
-              <Verdi key={o.navn} navn={<>Opplagerreaksjon {o.navn}</>} verdi={o.R} enhet="kN" />
+              <Verdi key={o.navn} navn={<>Opplagerreaksjon {o.navn}</>} verdi={o.R} enhet={E.kraft} />
             ))}
             {r.opplagere.filter((o) => o.M !== undefined).map((o) => (
-              <Verdi key={`${o.navn}-M`} navn="Innspenningsmoment" verdi={o.M!} enhet="kNm" />
+              <Verdi key={`${o.navn}-M`} navn="Innspenningsmoment" verdi={o.M!} enhet={E.moment} />
             ))}
-            <Verdi navn={<>Maks skjærkraft <Symbol s="V_maks" /></>} verdi={Math.abs(r.Vmaks.verdi)} enhet="kN" sub={`ved x = ${fmt(r.Vmaks.x, 2)} m`} />
-            <Verdi navn={<>Maks moment <Symbol s="M_maks" /></>} verdi={r.Mmaks.verdi} enhet="kNm" sub={`ved x = ${fmt(r.Mmaks.x, 2)} m · ${mTekst}`} uthev />
+            <Verdi navn={<>Maks skjærkraft <Symbol s="V_maks" /></>} verdi={Math.abs(r.Vmaks.verdi)} enhet={E.kraft} sub={`ved x = ${medEnhet(r.Vmaks.x, E.lengde)}`} />
+            <Verdi navn={<>Maks moment <Symbol s="M_maks" /></>} verdi={r.Mmaks.verdi} enhet={E.moment} sub={`ved x = ${medEnhet(r.Mmaks.x, E.lengde)} · ${mTekst}`} uthev />
           </div>
           <div className="flex flex-col gap-1">
             <p className="text-[0.75rem] font-semibold text-navy">Skjærkraftdiagram</p>
@@ -217,9 +219,9 @@ export function StatikkResultat({ lg }: { lg: Lastgrunnlag }) {
             <ul className="flex flex-col gap-0.5 tabular-nums text-steel-700">
               <li><MedSymboler tekst={lg.statikkLast.tekst} /></li>
               {r.tilfelle.felt.includes("q") && lg.qFlate !== null && lg.lastbredde !== null && lg.qStatikk !== null && (
-                <li>q = {fmt(lg.qFlate, 2)} kN/m² × {fmt(lg.lastbredde, 2)} m = {fmt(lg.qStatikk, 2)} kN/m</li>
+                <li>q = {fmt(lg.qFlate, 2)} kN/m² × {fmt(lg.lastbredde, 0)} mm / 1000 = {fmt(lg.qStatikk, 2)} N/mm (1 kN/m² = 0,001 N/mm²)</li>
               )}
-              <li>Sum last = {fmt(r.sumLast, 2)} kN · sum reaksjoner = {fmt(r.opplagere.reduce((s, o) => s + o.R, 0), 2)} kN</li>
+              <li>Sum last = {medEnhet(r.sumLast, E.kraft)} · sum reaksjoner = {medEnhet(r.opplagere.reduce((s, o) => s + o.R, 0), E.kraft)}</li>
             </ul>
           </div>
           <div className="overflow-x-auto">
@@ -238,7 +240,7 @@ export function StatikkResultat({ lg }: { lg: Lastgrunnlag }) {
                     <td className="py-1.5 pr-3 text-navy"><MedSymboler tekst={f.navn} /></td>
                     <td className="py-1.5 pr-3 tabular-nums">{f.formel}</td>
                     <td className="py-1.5 pr-3 tabular-nums text-steel-700">{f.innsatt}</td>
-                    <td className="py-1.5 tabular-nums text-right whitespace-nowrap font-semibold text-navy">{fmt(f.verdi, 2)} {f.enhet}</td>
+                    <td className="py-1.5 tabular-nums text-right whitespace-nowrap font-semibold text-navy">{medEnhet(f.verdi, f.enhet)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -271,7 +273,7 @@ function Verdi({ navn, verdi, enhet, sub, uthev }: { navn: ReactNode; verdi: num
     <div className={`rounded-md border px-3 py-2.5 min-w-0 ${uthev ? "border-orange/60 bg-orange-50/50" : "border-line"}`}>
       <p className="text-[0.75rem] text-steel-700">{navn}</p>
       <p className="mt-0.5 flex items-baseline gap-1">
-        <span className="num text-[1.375rem] font-semibold leading-tight text-navy">{fmt(verdi, 2)}</span>
+        <span className="num text-[1.375rem] font-semibold leading-tight text-navy">{medEnhet(verdi, enhet).replace(` ${enhet}`, "")}</span>
         <span className="num text-[0.75rem] text-steel">{enhet}</span>
       </p>
       {sub && <p className="text-[0.6875rem] text-steel">{sub}</p>}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beregnStatikk, tilLinjelast, type StatikkInndata, type Statikkresultat } from "../src/lib/beregninger/statikk.ts";
+import { beregnStatikk, tilLinjelast, tilLinjelastNmm, medEnhet, type StatikkInndata, type Statikkresultat } from "../src/lib/beregninger/statikk.ts";
 
 /* Referanser:
  *  - Formlene i Byggforsk 421.051 (fig. 21–33), regnet for hånd med tallene i hver test.
@@ -151,4 +151,56 @@ test("areallast til linjelast: q = areallast · lastbredde (én gang)", () => {
   nær(tilLinjelast(2.8, 3.6).verdi!, 10.08, 1e-9);
   assert.equal(tilLinjelast(2.8, null).status, "mangler-inndata");
   assert.equal(tilLinjelast(2.8, 0).status, "ugyldig");
+});
+
+/* ─── mm og N (brukes i kalkulatoren) ─────────────────────────
+ * Konstruksjonsboka: limtredrager q_d = 18,89 kN/m = 18,89 N/mm, ℓ = 6000 mm → Q_d = 56 670 N (56,67 kN);
+ * sperre q = 9,87 N/mm, ℓ = 5000 mm → R = 24 675 N (24,68 kN), M = 30 843 750 Nmm (30,84 kNm). */
+test("mm og N: bokas limtredrager og sperre", () => {
+  const limtre = ber({ tilfelle: "21", l: 6000, q: 18.89, enheter: "N-mm" });
+  nær(R(limtre, 0), 56670, 1e-6);
+  assert.equal(limtre.enheter.kraft, "N");
+  assert.equal(limtre.enheter.moment, "Nmm");
+  const sperre = ber({ tilfelle: "21", l: 5000, q: 9.87, enheter: "N-mm" });
+  nær(R(sperre, 0), 24675, 1e-6);
+  nær(sperre.Mmaks.verdi, 30843750, 1e-3);
+  nær(sperre.Mmaks.x, 2500);
+  const f = sperre.formler.find((x) => x.navn.startsWith("Mmaks"))!;
+  assert.equal(f.enhet, "Nmm");
+  // nb-NO bruker hardt mellomrom som tusenskille
+  const mellomrom = (t: string) => t.replace(/\u00a0|\u202f/g, " ");
+  assert.equal(mellomrom(f.innsatt), "9,87 · 5 000² / 8");
+  assert.equal(mellomrom(medEnhet(f.verdi, f.enhet)), "30 843 750 Nmm");
+});
+
+test("mm og N gir 1000 × kraft og 10⁶ × moment i forhold til kN og m, for alle tilfeller", () => {
+  const tilfeller: StatikkInndata[] = [
+    { tilfelle: "21", l: 6, q: 5 },
+    { tilfelle: "22", l: 6, q: 4, a: 1, b: 3 },
+    { tilfelle: "25", l: 6, F: 10, a: 2 },
+    { tilfelle: "27", l: 6, F1: 10, F2: 6, a: 1, b: 2 },
+    { tilfelle: "31", l: 3, q: 2 },
+    { tilfelle: "33", l: 4, F: 5, a: 1 },
+  ];
+  for (const kn of tilfeller) {
+    // kN/m = N/mm (q uendret), m → mm og kN → N (× 1000)
+    const k = (v?: number | null) => (v === undefined || v === null ? v : v * 1000);
+    const nmm = ber({ ...kn, l: k(kn.l)!, a: k(kn.a), b: k(kn.b), F: k(kn.F), F1: k(kn.F1), F2: k(kn.F2), enheter: "N-mm" });
+    const r = ber(kn);
+    r.opplagere.forEach((o, i) => {
+      nær(nmm.opplagere[i].R, o.R * 1000, 1e-6);
+      if (o.M !== undefined) nær(nmm.opplagere[i].M!, o.M * 1e6, 1e-3);
+    });
+    nær(nmm.Mmaks.verdi, r.Mmaks.verdi * 1e6, 1e-3);
+    nær(nmm.Mmaks.x, r.Mmaks.x * 1000, 1e-6);
+    nær(Math.abs(nmm.Vmaks.verdi), Math.abs(r.Vmaks.verdi) * 1000, 1e-6);
+    likevekt(nmm);
+  }
+});
+
+test("areallast kN/m² og lastbredde i mm → linjelast i N/mm", () => {
+  // 1 kN/m² = 0,001 N/mm²: 4,937 kN/m² × 2000 mm / 1000 = 9,874 N/mm (Konstruksjonsboka s. 28: 9,87 kN/m)
+  nær(tilLinjelastNmm(4.937, 2000).verdi!, 9.874, 1e-9);
+  nær(tilLinjelastNmm(2.8, 3600).verdi!, 10.08, 1e-9);
+  assert.equal(tilLinjelastNmm(2.8, 0).status, "ugyldig");
 });
