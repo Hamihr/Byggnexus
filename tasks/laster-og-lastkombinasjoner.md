@@ -155,3 +155,19 @@ Brukeren syntes steg 4 var uryddig og vanskelig å lese. Endringer (ingen endrin
 6. Resultatet oppdateres fortløpende; «Beregn»-knappen i steg 4 er fjernet.
 7. PC: inndata til venstre, figur og resultat i fast høyre kolonne. Mobil: modell → figur → mål og last → resultat.
 8. Figurnumre, forutsetninger og fortegnsregel er flyttet inn i «Vis beregning».
+
+## Revisjon: egne tilfeller for fig. 24, 26 og 32 (2026-10-26)
+Brukeren fant at punktlast ga feil svar: forventet R = V = F/2 uten å måtte oppgi avstand. Årsak: fig. 24, 26 og 32
+var slått sammen med de generelle tilfellene (25, 27 og 33), så kalkulatoren krevde alltid a (og b), og en a-verdi
+fra et annet tilfelle kunne bli stående. Formlene i motoren var kontrollert mot 421.051 og var riktige.
+Rettet:
+- Alle tilfellene i 421.051 fig. 21, 22, 24–27 og 31–33 er egne valg med bare figurens inndata og formler:
+  24 sentrisk punktlast (F, ℓ): R = V = F/2, Mmaks = Fℓ/4 · 26 to like symmetriske (F, a, ℓ): R = V = F, Mmaks = Fa ·
+  32 utkraget, punktlast ytterst (F, ℓ): R = V = F, Mmaks = Fℓ.
+- Svar som ikke trenger spennvidden vises med en gang (`utenSpennvidde`): R = F/2 (fig. 24), R = F og Mmaks = Fa
+  (fig. 26), R = F (fig. 32 og 33). Moment og diagrammer kommer når ℓ er fylt inn.
+- a og b tømmes når brukeren bytter tilfelle (de betyr ulike ting i figurene); ℓ, q og F beholdes.
+- Utkraget: Mmaks vises som tallverdi slik boka oppgir den («ved innspenningen, strekk i overkant»); fortegnet vises bare
+  i diagrammet. Raden «Innspenningsmoment» (samme tall) er fjernet fra tabell og PDF.
+Kontrollert i nettleser for alle 9 tilfellene mot håndregning (q = 5 N/mm, F = 10 000 N osv.), og nye tester for
+fig. 24, 26, 32 og svar uten spennvidde.

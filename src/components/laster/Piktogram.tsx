@@ -53,15 +53,18 @@ export function ModellPiktogram({ modell }: { modell: Modell }) {
 }
 
 export function LastPiktogram({ tilfelle }: { tilfelle: TilfelleId }) {
-  const utkraget = tilfelle === "31" || tilfelle === "33";
+  const utkraget = tilfelle === "31" || tilfelle === "32" || tilfelle === "33";
   const x0 = utkraget ? 6 : 8, x1 = utkraget ? 62 : 60;
   return (
     <svg viewBox="0 0 70 30" width={56} height={24} aria-hidden className="shrink-0">
       {(tilfelle === "21" || tilfelle === "31") && <Jevn x1={x0} x2={x1} />}
       {tilfelle === "22" && <Jevn x1={22} x2={46} />}
-      {tilfelle === "25" && <Pil x={26} />}
-      {tilfelle === "33" && <Pil x={22} />}
-      {tilfelle === "27" && <><Pil x={22} /><Pil x={46} /></>}
+      {tilfelle === "24" && <Pil x={34} />}
+      {tilfelle === "25" && <Pil x={24} />}
+      {tilfelle === "26" && <><Pil x={22} /><Pil x={46} /></>}
+      {tilfelle === "27" && <><Pil x={20} y1={1} /><Pil x={44} y1={7} /></>}
+      {tilfelle === "32" && <Pil x={8} />}
+      {tilfelle === "33" && <Pil x={28} />}
       <line x1={x0} y1={18} x2={x1} y2={18} stroke={B} strokeWidth={2.4} />
       <Opplager utkraget={utkraget} />
     </svg>

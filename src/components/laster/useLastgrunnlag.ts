@@ -14,7 +14,7 @@ import {
   type Grunnlag, type Takform, type EgenlastLag, type EgenlastMetode, type Utfall, type MarkResultat, type Formfaktor,
 } from "@/lib/beregninger/snolast";
 import { TAKKONSTRUKSJONER, TILLEGG, type Lastflate } from "@/lib/beregninger/egenlastTabell";
-import { beregnStatikk, finnTilfelle, tilLinjelastNmm, TILFELLER, type TilfelleId, type Statikkresultat } from "@/lib/beregninger/statikk";
+import { beregnStatikk, utenSpennvidde, finnTilfelle, tilLinjelastNmm, TILFELLER, type TilfelleId, type Statikkresultat } from "@/lib/beregninger/statikk";
 import {
   beregnKombinasjoner, vindTilHorisontal, linjelastHalvBredde, storstAvType, KALKULATOR_PK,
   type Vindvurdering, type Kombinasjonsresultat,
@@ -300,11 +300,14 @@ export function useLastgrunnlag() {
       : { status: "beregnet", verdi: qManuell, meldinger: [] };
   }
   const qStatikk = qUtfall.status === "beregnet" ? qUtfall.verdi! : null;
-  const statikkRes: Utfall<Statikkresultat> = beregnStatikk({
+  const statikkInn = {
     tilfelle: statikk.tilfelle, l: lesTall(statikk.l), q: qStatikk,
     a: lesTall(statikk.a), b: lesTall(statikk.b), F: lesTall(statikk.F), F1: lesTall(statikk.F1), F2: lesTall(statikk.F2),
-    enheter: "N-mm",
-  });
+    enheter: "N-mm" as const,
+  };
+  const statikkRes: Utfall<Statikkresultat> = beregnStatikk(statikkInn);
+  /** Svar som ikke trenger spennvidden (f.eks. R = F/2), vist mens ℓ mangler */
+  const statikkDel = statikkRes.status === "mangler-inndata" && statikkInn.l === null ? utenSpennvidde(statikkInn) : [];
   if (statikkRes.status !== "beregnet" && stTilfelle.felt.includes("q") && qUtfall.status !== "beregnet") {
     statikkRes.meldinger = [...qUtfall.meldinger, ...statikkRes.meldinger.filter((m) => !m.startsWith("Last q"))];
   }
@@ -360,7 +363,7 @@ export function useLastgrunnlag() {
     konstruksjon, aktuelleTillegg, valgteTillegg, egen, egenH, gH,
     vindTrykk, wTrykk,
     brukEgne, gKomb, sKomb, husbredde, qdLinje, komb,
-    statikk, oppdaterStatikk, stTilfelle, kombValgt, lastbredde, qFlate, qUtfall, qStatikk, statikkRes, statikkLast,
+    statikk, oppdaterStatikk, stTilfelle, kombValgt, lastbredde, qFlate, qUtfall, qStatikk, statikkRes, statikkDel, statikkLast,
   };
 }
 

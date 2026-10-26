@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beregnStatikk, tilLinjelast, tilLinjelastNmm, medEnhet, type StatikkInndata, type Statikkresultat } from "../src/lib/beregninger/statikk.ts";
+import { beregnStatikk, utenSpennvidde, tilLinjelast, tilLinjelastNmm, medEnhet, type StatikkInndata, type Statikkresultat } from "../src/lib/beregninger/statikk.ts";
 
 /* Referanser:
  *  - Formlene i Byggforsk 421.051 (fig. 21–33), regnet for hånd med tallene i hver test.
@@ -134,6 +134,55 @@ test("fig. 32/33: utkraget punktlast → R = F, Mmaks = Fb", () => {
   nær(ytterst.opplagere[0].M!, 20); // Fℓ
 });
 
+test("fig. 24: sentrisk punktlast → R = V = F/2, Mmaks = Fℓ/4, uten avstand a", () => {
+  // F = 10 000 N, ℓ = 6 000 mm: R = 5 000 N, Mmaks = 10 000 · 6 000 / 4 = 15 000 000 Nmm (15 kNm)
+  const r = ber({ tilfelle: "24", l: 6000, F: 10000, enheter: "N-mm" });
+  nær(R(r, 0), 5000); nær(R(r, 1), 5000);
+  nær(r.Mmaks.verdi, 15e6); nær(r.Mmaks.x, 3000);
+  nær(verdiVed(r, 1000, "M"), 10000 * 1000 / 2); // Mx = Fx/2
+  likevekt(r); dMdxErV(r);
+  // Samme svar som fig. 25 med a = ℓ/2
+  const f25 = ber({ tilfelle: "25", l: 6000, F: 10000, a: 3000, enheter: "N-mm" });
+  nær(R(f25, 0), R(r, 0)); nær(f25.Mmaks.verdi, r.Mmaks.verdi);
+});
+
+test("fig. 26: to like symmetriske punktlaster → R = V = F, Mmaks = Fa (mellom lastene)", () => {
+  const r = ber({ tilfelle: "26", l: 6000, F: 8000, a: 1500, enheter: "N-mm" });
+  nær(R(r, 0), 8000); nær(R(r, 1), 8000);
+  nær(r.Mmaks.verdi, 8000 * 1500);
+  nær(verdiVed(r, 3000, "V"), 0); nær(verdiVed(r, 3000, "M"), 12e6);
+  nær(verdiVed(r, 1000, "M"), 8000 * 1000); // Mx = Fx
+  likevekt(r); dMdxErV(r);
+  const f27 = ber({ tilfelle: "27", l: 6000, F1: 8000, F2: 8000, a: 1500, b: 1500, enheter: "N-mm" });
+  nær(R(f27, 0), R(r, 0)); nær(f27.Mmaks.verdi, r.Mmaks.verdi);
+  assert.equal(beregnStatikk({ tilfelle: "26", l: 6000, F: 8000, a: 3500 }).status, "ugyldig");
+});
+
+test("fig. 32: utkraget, punktlast ytterst → R = V = F, Mmaks = Fℓ", () => {
+  const r = ber({ tilfelle: "32", l: 2000, F: 5000, enheter: "N-mm" });
+  nær(R(r, 0), 5000); nær(r.opplagere[0].M!, 10e6);
+  nær(Math.abs(r.Mmaks.verdi), 10e6); nær(r.Mmaks.x, 2000);
+  nær(verdiVed(r, 500, "M"), -5000 * 500); // Mx = Fx (strekk i overkant)
+  nær(Math.abs(verdiVed(r, 1000, "V")), 5000);
+  likevekt(r);
+  const f33 = ber({ tilfelle: "33", l: 2000, F: 5000, a: 0, enheter: "N-mm" });
+  nær(f33.Mmaks.verdi, r.Mmaks.verdi);
+});
+
+test("svar uten spennvidde: R = F/2 (fig. 24), R = F og M = Fa (fig. 26), R = F (fig. 32 og 33)", () => {
+  assert.equal(beregnStatikk({ tilfelle: "24", l: null, F: 10000, enheter: "N-mm" }).status, "mangler-inndata");
+  const f24 = utenSpennvidde({ tilfelle: "24", l: null, F: 10000, enheter: "N-mm" });
+  assert.equal(f24.length, 1); nær(f24[0].verdi, 5000); assert.equal(f24[0].formel, "F / 2");
+  const f26 = utenSpennvidde({ tilfelle: "26", l: null, F: 8000, a: 1500, enheter: "N-mm" });
+  nær(f26[0].verdi, 8000); nær(f26[1].verdi, 12e6); assert.equal(f26[1].enhet, "Nmm");
+  nær(utenSpennvidde({ tilfelle: "32", l: null, F: 5000, enheter: "N-mm" })[0].verdi, 5000);
+  nær(utenSpennvidde({ tilfelle: "33", l: null, F: 5000, a: 300, enheter: "N-mm" })[0].verdi, 5000);
+  // Tilfeller der R avhenger av ℓ gir ingenting, og manglende F gir ingenting
+  assert.equal(utenSpennvidde({ tilfelle: "25", l: null, F: 10000, a: 2000 }).length, 0);
+  assert.equal(utenSpennvidde({ tilfelle: "21", l: null, q: 5 }).length, 0);
+  assert.equal(utenSpennvidde({ tilfelle: "24", l: null, F: null }).length, 0);
+});
+
 test("manglende og ugyldige inndata gir ingen resultat", () => {
   assert.equal(beregnStatikk({ tilfelle: "21", l: null, q: 5 }).status, "mangler-inndata");
   assert.equal(beregnStatikk({ tilfelle: "21", l: 6, q: null }).status, "mangler-inndata");
@@ -177,9 +226,12 @@ test("mm og N gir 1000 × kraft og 10⁶ × moment i forhold til kN og m, for al
   const tilfeller: StatikkInndata[] = [
     { tilfelle: "21", l: 6, q: 5 },
     { tilfelle: "22", l: 6, q: 4, a: 1, b: 3 },
+    { tilfelle: "24", l: 6, F: 10 },
     { tilfelle: "25", l: 6, F: 10, a: 2 },
+    { tilfelle: "26", l: 6, F: 8, a: 1.5 },
     { tilfelle: "27", l: 6, F1: 10, F2: 6, a: 1, b: 2 },
     { tilfelle: "31", l: 3, q: 2 },
+    { tilfelle: "32", l: 2, F: 5 },
     { tilfelle: "33", l: 4, F: 5, a: 1 },
   ];
   for (const kn of tilfeller) {

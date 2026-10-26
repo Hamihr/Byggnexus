@@ -37,7 +37,9 @@ const FELT_ETIKETT: Record<Felt, { navn: string; symbol: string; enhet: string }
 
 /** Korte navn på valgknappene */
 const KORT_NAVN: Record<TilfelleId, string> = {
-  "21": "Jevn last", "22": "Jevn last på del", "25": "Punktlast", "27": "To punktlaster", "31": "Jevn last", "33": "Punktlast",
+  "21": "Jevn last", "22": "Jevn last på del", "24": "Punktlast på midten", "25": "Punktlast, valgfri plass",
+  "26": "To like punktlaster", "27": "To ulike punktlaster",
+  "31": "Jevn last", "32": "Punktlast ytterst", "33": "Punktlast, valgfri plass",
 };
 
 const lastTone = (t: string) => (t === "Dimensjonerende" ? "orange" : t === "Karakteristisk" ? "blue" : "neutral") as "orange" | "blue" | "neutral";
@@ -75,10 +77,12 @@ export function StatikkModell({ lg }: { lg: Lastgrunnlag }) {
   const s = lg.statikk;
   const t = lg.stTilfelle;
   const sett = lg.oppdaterStatikk;
+  // a og b betyr ulike ting i figurene, så de tømmes ved bytte av tilfelle (ℓ, q og F beholdes)
+  const velgTilfelle = (id: TilfelleId) => { if (id !== s.tilfelle) sett({ tilfelle: id, a: "", b: "" }); };
   const velgModell = (m: Modell) => {
     if (t.modell === m) return;
     const forste = TILFELLER.find((x) => x.modell === m && x.last === t.last) ?? TILFELLER.find((x) => x.modell === m)!;
-    sett({ tilfelle: forste.id });
+    velgTilfelle(forste.id);
   };
   return (
     <Panel id={PANEL_STATIKK} className="scroll-mt-24" title={<Nummer n={1}>Modell</Nummer>}
@@ -95,9 +99,9 @@ export function StatikkModell({ lg }: { lg: Lastgrunnlag }) {
             </Valg>
           ))}
         </div>
-        <div role="radiogroup" aria-label="Lasttilfelle" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div role="radiogroup" aria-label="Lasttilfelle" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {TILFELLER.filter((x) => x.modell === t.modell).map((x) => (
-            <Valg key={x.id} valgt={x.id === s.tilfelle} onClick={() => sett({ tilfelle: x.id })}>
+            <Valg key={x.id} valgt={x.id === s.tilfelle} onClick={() => velgTilfelle(x.id)}>
               <LastPiktogram tilfelle={x.id} />
               <span className="text-[0.75rem] font-semibold leading-tight">{KORT_NAVN[x.id]}</span>
             </Valg>
@@ -230,20 +234,46 @@ export function StatikkFigur({ lg, tekstSkala = 1 }: { lg: Lastgrunnlag; tekstSk
           <SnittDiagram punkter={r.punkter} l={r.l} type="M" maks={r.Mmaks} tekstSkala={tekstSkala} visVerdier={false} />
         </>
       ) : (
-        <div className="px-1 pt-1"><Punktliste punkter={lg.statikkRes.meldinger} /></div>
+        lg.statikkDel.length === 0 && <div className="px-1 pt-1"><Punktliste punkter={lg.statikkRes.meldinger} /></div>
       )}
     </div>
   );
 }
 
-/** Resultattabell: hvert tall én gang. */
+type Rad = { navn: ReactNode; verdi: string; ved?: string; uthev?: boolean };
+
+/**
+ * Resultattabell: hvert tall én gang, som tallverdier slik 421.051 oppgir dem.
+ * Utkraget: Mmaks er momentet ved innspenningen (strekk i overkant); fortegnet vises bare i diagrammet.
+ */
 export function StatikkTabell({ r }: { r: Statikkresultat }) {
-  const rader: { navn: ReactNode; verdi: string; ved?: string; uthev?: boolean }[] = [
+  const utkraget = r.tilfelle.modell === "utkraget";
+  const rader: Rad[] = [
     ...r.opplagere.map((o) => ({ navn: <>Opplagerreaksjon {o.navn}</>, verdi: medEnhet(o.R, "N") })),
-    ...r.opplagere.filter((o) => o.M !== undefined).map((o) => ({ navn: "Innspenningsmoment", verdi: momentTekst(o.M!) })),
     { navn: <>Maks skjærkraft <Symbol s="V_maks" /></>, verdi: medEnhet(Math.abs(r.Vmaks.verdi), "N"), ved: medEnhet(r.Vmaks.x, "mm") },
-    { navn: <>Maks moment <Symbol s="M_maks" /></>, verdi: momentTekst(r.Mmaks.verdi), ved: medEnhet(r.Mmaks.x, "mm"), uthev: true },
+    utkraget
+      ? { navn: <>Maks moment <Symbol s="M_maks" /> <span className="font-normal text-steel">(ved innspenningen, strekk i overkant)</span></>, verdi: momentTekst(Math.abs(r.Mmaks.verdi)), uthev: true }
+      : { navn: <>Maks moment <Symbol s="M_maks" /></>, verdi: momentTekst(r.Mmaks.verdi), ved: medEnhet(r.Mmaks.x, "mm"), uthev: true },
   ];
+  return <Rader rader={rader} />;
+}
+
+/** Svar som ikke trenger spennvidden (f.eks. R = F/2), mens ℓ mangler. */
+function DelTabell({ lg }: { lg: Lastgrunnlag }) {
+  const rader: Rad[] = lg.statikkDel.map((f) => ({
+    navn: <><MedSymboler tekst={f.navn.replace("Mmaks", "M_maks")} /> = {f.formel}</>,
+    verdi: f.enhet === "Nmm" ? momentTekst(f.verdi) : medEnhet(f.verdi, f.enhet),
+    uthev: true,
+  }));
+  return (
+    <>
+      <Rader rader={rader} />
+      <p className="pt-1 text-[0.8125rem] text-steel">Fyll inn spennvidden ℓ for {lg.stTilfelle.id === "26" ? "diagrammene" : "moment og diagrammer"}.</p>
+    </>
+  );
+}
+
+function Rader({ rader }: { rader: Rad[] }) {
   return (
     <dl className="divide-y divide-line">
       {rader.map((rad, i) => (
@@ -268,6 +298,7 @@ export function StatikkResultatKort({ lg }: { lg: Lastgrunnlag }) {
       </header>
       <div className="px-3 pt-2 pb-1"><StatikkFigur lg={lg} tekstSkala={1.45} /></div>
       {r && <div className="px-4 pb-3"><StatikkTabell r={r} /></div>}
+      {!r && lg.statikkDel.length > 0 && <div className="px-4 pb-3"><DelTabell lg={lg} /></div>}
     </section>
   );
 }
@@ -283,7 +314,8 @@ export function StatikkFigurKort({ lg }: { lg: Lastgrunnlag }) {
 }
 
 export function StatikkTabellKort({ lg }: { lg: Lastgrunnlag }) {
-  if (lg.statikkRes.status !== "beregnet") return null;
+  const beregnet = lg.statikkRes.status === "beregnet";
+  if (!beregnet && lg.statikkDel.length === 0) return null;
   return (
     <section id="statikk-resultat" aria-label="Resultat" className="relative bg-paper border border-line rounded-lg overflow-hidden scroll-mt-24">
       <span className="absolute inset-x-0 top-0 h-[3px] bg-orange" aria-hidden />
@@ -291,7 +323,7 @@ export function StatikkTabellKort({ lg }: { lg: Lastgrunnlag }) {
         <h2 className="text-[0.9375rem] font-bold">Resultat</h2>
         <Badge tone={lastTone(lg.statikkLast.type)}>{lg.statikkLast.type}</Badge>
       </header>
-      <div className="px-4 pb-3"><StatikkTabell r={lg.statikkRes.verdi!} /></div>
+      <div className="px-4 pb-3">{beregnet ? <StatikkTabell r={lg.statikkRes.verdi!} /> : <DelTabell lg={lg} />}</div>
     </section>
   );
 }

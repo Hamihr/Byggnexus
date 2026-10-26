@@ -132,7 +132,7 @@ export default function BjelkeSkisse({
 }) {
   const k = tekstSkala;
   const { tilfelle } = inn;
-  const utkraget = tilfelle === "31" || tilfelle === "33";
+  const utkraget = tilfelle === "31" || tilfelle === "32" || tilfelle === "33";
   // Ukjent spennvidde: tegn skjematisk med ℓ = 1 og relative plasseringer
   const l = inn.l !== null && inn.l > 0 ? inn.l : null;
   const L = l ?? 1;
@@ -169,6 +169,33 @@ export default function BjelkeSkisse({
         <Maal x1={sx(a)} x2={X1} y={delMaalY} tekst={`b = ${l !== null && inn.a !== null ? m(l - inn.a) : "?"}`} k={k} />
       </>
     );
+  } else if (tilfelle === "24" || tilfelle === "32") {
+    // Fig. 24: midt på (ℓ/2 + ℓ/2). Fig. 32: ytterst på fri ende.
+    const Ftekst = inn.F !== null ? `F = ${fmt(inn.F, 0)} N` : "F";
+    if (tilfelle === "24") {
+      last = <Punktlast x={sx(L / 2)} tekst={Ftekst} k={k} />;
+      const halv = l !== null ? m(l / 2) : "ℓ/2";
+      delmaal = (
+        <>
+          <Maal x1={X0} x2={sx(L / 2)} y={delMaalY} tekst={halv ?? "ℓ/2"} k={k} />
+          <Maal x1={sx(L / 2)} x2={X1} y={delMaalY} tekst={halv ?? "ℓ/2"} k={k} />
+        </>
+      );
+    } else {
+      last = <Punktlast x={X0 + 2} tekst={Ftekst} k={k} />;
+    }
+  } else if (tilfelle === "26") {
+    // Fig. 26: to like laster F, avstand a fra hvert opplager
+    const a = vis(inn.a, 0.25);
+    const xa = sx(a), xb = sx(L - a);
+    const Ftekst = inn.F !== null ? `F = ${fmt(inn.F, 0)} N` : "F";
+    last = <><Punktlast x={xa} tekst={Ftekst} k={k} /><Punktlast x={xb} tekst={Ftekst} hoyde={xb - xa < 90 ? 22 : 0} k={k} /></>;
+    delmaal = (
+      <>
+        <Maal x1={X0} x2={xa} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
+        <Maal x1={xb} x2={X1} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
+      </>
+    );
   } else if (tilfelle === "27") {
     const a = vis(inn.a, 0.25), b = vis(inn.b, 0.25);
     const xa = sx(a), xb = sx(L - b);
@@ -196,7 +223,7 @@ export default function BjelkeSkisse({
       <rect x={X0} y={YB} width={X1 - X0} height={BH} fill={FARGE.navy} rx={1} />
       {/* Opplager */}
       {utkraget ? <Innspenning x={X1} /> : (<><Leddopplager x={X0} /><Rulleopplager x={X1} /></>)}
-      {utkraget && <text x={X0} y={YB - 8} textAnchor="middle" fontSize={11 * k} fill={FARGE.staal}>fri ende</text>}
+      {utkraget && <text x={X0} y={YB + BH + 4 + 11 * k} textAnchor="start" fontSize={11 * k} fill={FARGE.staal}>fri ende</text>}
 
       {/* Reaksjoner etter beregning */}
       {harReaksjoner && opplagere!.map((o) => {
