@@ -11,7 +11,7 @@ const W = 640;
 const X0 = 70, X1 = 570;
 
 export default function SnittDiagram({
-  punkter, l, type, maks, tekstSkala = 1,
+  punkter, l, type, maks, tekstSkala = 1, visVerdier = true,
 }: {
   punkter: Snittpunkt[];
   l: number;
@@ -20,10 +20,13 @@ export default function SnittDiagram({
   maks: { verdi: number; x: number };
   /** > 1 gir større tekst når diagrammet vises smalt (mobil) */
   tekstSkala?: number;
+  /** false: merker bare maks med navn (tallene står i resultattabellen) */
+  visVerdier?: boolean;
 }) {
   const k = tekstSkala;
   const H = 130 + (k - 1) * 40, y0 = H / 2;
-  const enhet = type === "V" ? "kN" : "kNm";
+  // Steg 4 bruker N og Nmm; x er i mm
+  const enhet = type === "V" ? "N" : "Nmm";
   const farge = type === "V" ? FARGE.blaa : FARGE.oransje;
   const storst = Math.max(...punkter.map((p) => Math.abs(p[type])), 1e-9);
   const skala = (H / 2 - 10 - 9 * k) / storst;
@@ -35,7 +38,7 @@ export default function SnittDiagram({
 
   // Verdier ved endene (V) eller ved maks
   const etiketter: { x: number; v: number }[] = [{ x: maks.x, v: maks.verdi }];
-  if (type === "V") {
+  if (type === "V" && visVerdier) {
     const forste = punkter[0], siste = punkter[punkter.length - 1];
     for (const p of [forste, siste]) if (Math.abs(p.V) > 1e-9 && !etiketter.some((e) => Math.abs(e.x - p.x) < 1e-6 && Math.abs(e.v - p.V) < 1e-6)) etiketter.push({ x: p.x, v: p.V });
   }
@@ -43,7 +46,7 @@ export default function SnittDiagram({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img"
-      aria-label={`${tittel}. Største verdi ${fmt(maks.verdi, 2)} ${enhet} ved x = ${fmt(maks.x, 2)} meter.`}>
+      aria-label={`${tittel}. Største verdi ${fmt(maks.verdi, 0)} ${enhet} ved x = ${fmt(maks.x, 0)} millimeter.`}>
       <text x={8} y={18} fontSize={12 * k} fontWeight={600} fill={FARGE.navy}>{type === "V" ? "V" : "M"}</text>
       <text x={8} y={18 + 14 * k} fontSize={11 * k} fill={FARGE.staal}>[{enhet}]</text>
       {type === "M" && <text x={8} y={H - 8} fontSize={10 * k} fill={FARGE.staal}>+ ned</text>}
@@ -59,14 +62,14 @@ export default function SnittDiagram({
         return (
           <g key={i}>
             <circle cx={x} cy={y} r={2.8} fill={farge} />
-            <text x={x} y={over ? y - 6 : y + 4 + 11 * k} textAnchor={anker} fontSize={12 * k} fontWeight={600} fill={FARGE.navy} fontFamily="ui-monospace, monospace">
-              {fmt(e.v, 2)}
+            <text x={x} y={over ? y - 6 : y + 4 + 11 * k} textAnchor={anker} fontSize={12 * k} fontWeight={600} fill={FARGE.navy} fontFamily="Inter, Arial, sans-serif" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {visVerdier ? fmt(e.v, 0) : type === "V" ? "V maks" : "M maks"}
             </text>
           </g>
         );
       })}
-      {type === "M" && Math.abs(maks.verdi) > 1e-9 && maks.x > 1e-9 && maks.x < l - 1e-9 && (
-        <text x={sx(maks.x)} y={y0 - 6} textAnchor="middle" fontSize={10.5 * k} fill={FARGE.staal} fontFamily="ui-monospace, monospace">x = {fmt(maks.x, 2)} m</text>
+      {visVerdier && type === "M" && Math.abs(maks.verdi) > 1e-9 && maks.x > 1e-9 && maks.x < l - 1e-9 && (
+        <text x={sx(maks.x)} y={y0 - 6} textAnchor="middle" fontSize={10.5 * k} fill={FARGE.staal} fontFamily="Inter, Arial, sans-serif" style={{ fontVariantNumeric: "tabular-nums" }}>x = {fmt(maks.x, 0)} mm</text>
       )}
     </svg>
   );

@@ -14,7 +14,7 @@ import {
   type Grunnlag, type Takform, type EgenlastLag, type EgenlastMetode, type Utfall, type MarkResultat, type Formfaktor,
 } from "@/lib/beregninger/snolast";
 import { TAKKONSTRUKSJONER, TILLEGG, type Lastflate } from "@/lib/beregninger/egenlastTabell";
-import { beregnStatikk, finnTilfelle, tilLinjelast, TILFELLER, type TilfelleId, type Statikkresultat } from "@/lib/beregninger/statikk";
+import { beregnStatikk, finnTilfelle, tilLinjelastNmm, TILFELLER, type TilfelleId, type Statikkresultat } from "@/lib/beregninger/statikk";
 import {
   beregnKombinasjoner, vindTilHorisontal, linjelastHalvBredde, storstAvType, KALKULATOR_PK,
   type Vindvurdering, type Kombinasjonsresultat,
@@ -44,9 +44,11 @@ export interface StatikkSkjema {
   kombinasjon: StatikkKombinasjon;
   /** Manuell jevn last og enheten den er oppgitt i */
   q: string;
-  qEnhet: "kN/m" | "kN/m²";
-  /** Lastbredde (tributær bredde) for omregning kN/m² → kN/m */
+  qEnhet: "N/mm" | "kN/m²";
+  /** Lastbredde (tributær bredde) i mm for omregning kN/m² → N/mm */
   lastbredde: string;
+  /** Lengder i mm og krefter i N fra versjon 2 (versjon 1 brukte m og kN) */
+  versjon?: number;
   a: string;
   b: string;
   F: string;
@@ -63,8 +65,19 @@ export const STATIKK_KOMBINASJON: Record<StatikkKombinasjon, { navn: string; typ
 
 export const TOM_STATIKK: StatikkSkjema = {
   konstruksjon: "bjelke", tilfelle: "21", l: "", kilde: "kombinasjon", kombinasjon: "qd",
-  q: "", qEnhet: "kN/m", lastbredde: "", a: "", b: "", F: "", F1: "", F2: "",
+  q: "", qEnhet: "N/mm", lastbredde: "", a: "", b: "", F: "", F1: "", F2: "", versjon: 2,
 };
+
+/** Kladd fra versjon 1 (m og kN) regnes om til mm og N. kN/m = N/mm, så linjelasten er uendret. */
+function oppgraderStatikk(st: StatikkSkjema): StatikkSkjema {
+  if (st.versjon === 2) return st;
+  const ganger1000 = (v: string) => { const n = lesTall(v); return n === null ? v : String(Math.round(n * 1000 * 1000) / 1000).replace(".", ","); };
+  return {
+    ...st, versjon: 2, qEnhet: st.qEnhet === "kN/m²" ? "kN/m²" : "N/mm",
+    l: ganger1000(st.l), a: ganger1000(st.a), b: ganger1000(st.b), lastbredde: ganger1000(st.lastbredde),
+    F: ganger1000(st.F), F1: ganger1000(st.F1), F2: ganger1000(st.F2),
+  };
+}
 export type VindFlate = "normal" | "horisontal";
 
 export interface VindSkjema {
@@ -149,7 +162,7 @@ export function useLastgrunnlag() {
     if (d.steg === 1 || d.steg === 2 || d.steg === 3 || d.steg === 4) setSteg(d.steg);
     if (d.hurtigType === "mark" || d.hurtigType === "tak" || d.hurtigType === "egenlast" || d.hurtigType === "kombinasjoner" || d.hurtigType === "statikk") setHurtigType(d.hurtigType);
     if (d.statikk && typeof d.statikk === "object") {
-      const st = { ...TOM_STATIKK, ...d.statikk };
+      const st = oppgraderStatikk({ ...TOM_STATIKK, versjon: undefined, ...d.statikk });
       if (!TILFELLER.some((t) => t.id === st.tilfelle)) st.tilfelle = "21";
       setStatikk(st);
     }
@@ -277,10 +290,10 @@ export function useLastgrunnlag() {
     qFlate = kombValgt?.sum ?? null;
     qUtfall = qFlate === null
       ? { status: "mangler-inndata", meldinger: [`${STATIKK_KOMBINASJON[statikk.kombinasjon].navn} er ikke beregnet. Fullfør steg 1–3.`] }
-      : tilLinjelast(qFlate, lastbredde);
+      : tilLinjelastNmm(qFlate, lastbredde);
   } else if (statikk.qEnhet === "kN/m²") {
     qFlate = qManuell;
-    qUtfall = tilLinjelast(qManuell, lastbredde);
+    qUtfall = tilLinjelastNmm(qManuell, lastbredde);
   } else {
     qUtfall = qManuell === null ? { status: "mangler-inndata", meldinger: ["Last q mangler."] }
       : qManuell < 0 ? { status: "ugyldig", meldinger: ["Last q kan ikke være negativ."] }
@@ -290,6 +303,7 @@ export function useLastgrunnlag() {
   const statikkRes: Utfall<Statikkresultat> = beregnStatikk({
     tilfelle: statikk.tilfelle, l: lesTall(statikk.l), q: qStatikk,
     a: lesTall(statikk.a), b: lesTall(statikk.b), F: lesTall(statikk.F), F1: lesTall(statikk.F1), F2: lesTall(statikk.F2),
+    enheter: "N-mm",
   });
   if (statikkRes.status !== "beregnet" && stTilfelle.felt.includes("q") && qUtfall.status !== "beregnet") {
     statikkRes.meldinger = [...qUtfall.meldinger, ...statikkRes.meldinger.filter((m) => !m.startsWith("Last q"))];
@@ -325,8 +339,8 @@ export function useLastgrunnlag() {
     setVind(TOM_VIND);
     /* Samme hus: pålitelighetsklasse 1 (K_FI = 0,9), innvendig bredde 7,2 m (s. 30 og 33) */
     setHusbreddeTekst("7,2"); setBrukKfi(true);
-    /* Steg 4: limtredrageren i samme hus (s. 33–35): fritt opplagt, ℓ = 6,0 m, lastbredde B/2 = 3,6 m */
-    setStatikk({ ...TOM_STATIKK, tilfelle: "21", l: "6", kilde: "kombinasjon", kombinasjon: "qd", lastbredde: "3,6" });
+    /* Steg 4: limtredrageren i samme hus (s. 33–35): fritt opplagt, ℓ = 6000 mm, lastbredde B/2 = 3600 mm */
+    setStatikk({ ...TOM_STATIKK, tilfelle: "21", l: "6000", kilde: "kombinasjon", kombinasjon: "qd", lastbredde: "3600" });
     setKombKilde("grunnlag");
   }, []);
 

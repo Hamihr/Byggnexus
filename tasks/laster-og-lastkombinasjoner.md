@@ -137,3 +137,21 @@ q [kN/m] = areallast [kN/m²] × lastbredde [m] — én gang, vises eksplisitt. 
 Fig. 21 (q = 5, ℓ = 6 → R 15, M 22,5) og Konstruksjonsboka (limtredrager 56,67 kN; sperre 24,68 kN og 30,84 kNm; takbjelke 178,02 kN og 534,06 kNm), M ∝ ℓ², null og svært liten last, fig. 22 (R 7/5, M 13,125 ved 2,75), fig. 25 ved ulike posisjoner og sprang i V, fig. 24 (Fℓ/4), fig. 27 (62/6, 34/6, M 68/6), fig. 26 (R = F, M = Fa), fig. 31 (R 6, M −9), fig. 32–33, ugyldige data, likevekt i alle tilfeller, dM/dx = V, og areallast × lastbredde (Konstruksjonsboka 9,87 og 10,08 kN/m).
 
 Playwright PC/mobil: eksempel → steg 4 (q = 5,15 × 3,60 = 18,55 kN/m → R 55,64, M 83,46), punktlast (6,67 / 3,33 / 13,33), utkraget (6,00 / −9,00), hurtigberegning (15,00 / 22,50), reaksjoner i skissen, PDF med skisse og diagrammer, ingen horisontal rulling eller sidefeil.
+
+## Revisjon: steg 4 i mm og N (2026-10-26)
+Etter ønske fra bruker: steg 4 bruker lengde mm, punktlast/reaksjon/skjærkraft N, linjelast N/mm og moment Nmm
+(steg 1–3 beholder kN/m²). Formlene i 421.051 er dimensjonsmessig konsistente, så `beregnStatikk` tar `enheter: "N-mm"`
+og gir resultat i N og Nmm uten omregning. Areallast → linjelast: q [N/mm] = areallast [kN/m²] × lastbredde [mm] / 1000.
+Kladder fra versjon 1 (m og kN) regnes om (× 1000) ved innlasting. Tester: bokas limtredrager 56 670 N og sperre
+24 675 N / 30 843 750 Nmm, N-mm = 1000 × kraft og 10⁶ × moment for alle tilfeller, og 4,937 kN/m² × 2000 mm / 1000 = 9,874 N/mm.
+
+## Revisjon: ryddigere steg 4 (2026-10-26)
+Brukeren syntes steg 4 var uryddig og vanskelig å lese. Endringer (ingen endring i beregningene):
+1. Én samlet figur: lastskisse, V-diagram og M-diagram stablet med samme bredde og x-akse, som i 421.051.
+2. Statisk modell og lasttilfelle velges med piktogramknapper (`Piktogram.tsx`).
+3. Lasten fra steg 3 vises som én linje (q = 18,55 N/mm, kilde og omregning) med «Endre» for å velge annen kombinasjon eller oppgi selv.
+4. Hvert tall vises én gang: i resultattabellen. Skissen og diagrammene viser bare navn (R₁, V maks, M maks); PDF-en viser fortsatt tall i figurene.
+5. Store tall i vanlig skrift med kNm i parentes: «83 462 803 Nmm (= 83,46 kNm)» (`momentTekst`). I PDF-ens hovedresultat står kNm i etiketten.
+6. Resultatet oppdateres fortløpende; «Beregn»-knappen i steg 4 er fjernet.
+7. PC: inndata til venstre, figur og resultat i fast høyre kolonne. Mobil: modell → figur → mål og last → resultat.
+8. Figurnumre, forutsetninger og fortegnsregel er flyttet inn i «Vis beregning».

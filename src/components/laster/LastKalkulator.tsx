@@ -24,7 +24,9 @@ import {
 import { KombinasjonsResultat, SamlestatusMerke, Detaljer, storst } from "./Kombinasjoner";
 import Stegviser, { type Stegdef } from "./Stegviser";
 import { lagRapportdata, lagStatikkdata } from "./rapportdata";
-import { StatikkPanel, StatikkResultat, skisseInndata } from "./Statikk";
+import {
+  StatikkModell, StatikkMaal, StatikkFigurKort, StatikkTabellKort, StatikkResultatKort, StatikkBeregning, skisseInndata,
+} from "./Statikk";
 import BjelkeSkisse from "./BjelkeSkisse";
 import SnittDiagram from "./SnittDiagram";
 
@@ -74,7 +76,6 @@ export default function LastKalkulator() {
   /* «Beregn» viser resultatet; deretter oppdateres det automatisk ved endringer */
   const [hurtigBeregnet, setHurtigBeregnet] = useState<HurtigType | null>(null);
   const [steg3Beregnet, setSteg3Beregnet] = useState(false);
-  const [statikkBeregnet, setStatikkBeregnet] = useState(false);
   const visHurtig = hurtigBeregnet === hurtigType;
 
   /* Stegbytte: rull til toppen av steget (eller til et bestemt panel) og flytt fokus */
@@ -115,7 +116,7 @@ export default function LastKalkulator() {
     { nr: 1, tittel: STEG_TITTEL[1], kort: "Laster", tilstand: steg1Ok ? "ok" : steg1Startet ? "advarsel" : "tom" },
     { nr: 2, tittel: STEG_TITTEL[2], kort: "Grunnlag", tilstand: steg1Ok && vindAvklart ? "ok" : steg1Startet || lg.vind.vurdering !== "ikke-vurdert" ? "advarsel" : "tom" },
     { nr: 3, tittel: STEG_TITTEL[3], kort: "Kombinasjoner", tilstand: komb.status === "fullstendig" || komb.status === "begrenset" ? "ok" : steg3Beregnet || lg.husbredde !== null ? "advarsel" : "tom" },
-    { nr: 4, tittel: STEG_TITTEL[4], kort: "Bjelke", tilstand: statikkBeregnet && lg.statikkRes.status === "beregnet" ? "ok" : statikkBeregnet || lg.statikk.l.trim() !== "" ? "advarsel" : "tom" },
+    { nr: 4, tittel: STEG_TITTEL[4], kort: "Bjelke", tilstand: lg.statikkRes.status === "beregnet" ? "ok" : lg.statikk.l.trim() !== "" ? "advarsel" : "tom" },
   ];
 
   /* ─── PDF ─── */
@@ -163,7 +164,6 @@ export default function LastKalkulator() {
     if (!window.confirm("Fjerne alle verdier og starte på nytt?")) return;
     lg.nullstill();
     setSteg3Beregnet(false);
-    setStatikkBeregnet(false);
     setHurtigBeregnet(null);
     toast.success("Alle felt er tømt");
   };
@@ -171,7 +171,6 @@ export default function LastKalkulator() {
   const lastEksempel = () => {
     lg.lastEksempel();
     setSteg3Beregnet(false);
-    setStatikkBeregnet(false);
     setHurtigBeregnet(null);
     toast.success("Eksempel lastet inn: Røa, 29°, husbredde 7,2 m");
   };
@@ -182,7 +181,7 @@ export default function LastKalkulator() {
       case "mark": return { navn: "Snølast på mark", symbol: "s_k", verdi: lg.sk, enhet: "kN/m²", status: lg.mark.status, meldinger: lg.mark.meldinger };
       case "tak": return { navn: "Snølast på tak", symbol: "s", verdi: lg.s, enhet: "kN/m²", status: lg.tak.status, meldinger: lg.tak.meldinger };
       case "egenlast": return { navn: "Egenlast, horisontalprojeksjon", symbol: "g_h", verdi: lg.gH, enhet: "kN/m²", status: lg.egenH.status, meldinger: lg.egenH.meldinger };
-      case "statikk": return { navn: "Maks moment", symbol: "M_maks", verdi: lg.statikkRes.verdi?.Mmaks.verdi ?? null, enhet: "kNm", status: lg.statikkRes.status, meldinger: lg.statikkRes.meldinger };
+      case "statikk": return { navn: "Maks moment", symbol: "M_maks", verdi: lg.statikkRes.verdi?.Mmaks.verdi ?? null, enhet: "Nmm", status: lg.statikkRes.status, meldinger: lg.statikkRes.meldinger };
       default: return { navn: komb.status === "forelopig" ? "Størst av B1/B2 (foreløpig)" : "Dimensjonerende last", symbol: "q_d", verdi: komb.uls.ned?.sum ?? null, enhet: komb.enhet, status: komb.uls.status, meldinger: komb.uls.meldinger };
     }
   })();
@@ -191,11 +190,6 @@ export default function LastKalkulator() {
     setHurtigBeregnet(hurtigType);
     if (hurtigResultat.verdi === null) toast.error("Inndata mangler. Se meldingene.");
     requestAnimationFrame(() => document.getElementById(hurtigType === "kombinasjoner" ? "kombinasjoner-resultat" : hurtigType === "statikk" ? "statikk-resultat" : "resultat")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-  const beregnStatikk = () => {
-    setStatikkBeregnet(true);
-    if (lg.statikkRes.status !== "beregnet") toast.error("Inndata mangler. Se meldingene.");
-    requestAnimationFrame(() => document.getElementById("statikk-resultat")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const beregnSteg3 = () => {
     setSteg3Beregnet(true);
@@ -206,19 +200,18 @@ export default function LastKalkulator() {
   /* ─── Høyre kolonne ─── */
   const resultat = modus === "hurtig"
     ? <HurtigResultat lg={lg} vis={visHurtig} r={hurtigResultat} />
-    : <TrinnResultat lg={lg} visStatikk={statikkBeregnet} />;
+    : <TrinnResultat lg={lg} />;
 
   const mobilSammendrag = modus === "hurtig"
-    ? (visHurtig && hurtigResultat.verdi !== null ? <><Symbol s={hurtigResultat.symbol} /> = <span className="num font-semibold">{fmt(hurtigResultat.verdi)} {hurtigResultat.enhet}</span></> : undefined)
-    : steg === 4 && statikkBeregnet && lg.statikkRes.verdi
-      ? <><Symbol s="M_maks" /> = <span className="num font-semibold">{fmt(lg.statikkRes.verdi.Mmaks.verdi)} kNm</span></>
+    ? (hurtigType !== "statikk" && visHurtig && hurtigResultat.verdi !== null ? <><Symbol s={hurtigResultat.symbol} /> = <span className="num font-semibold">{fmt(hurtigResultat.verdi)} {hurtigResultat.enhet}</span></> : undefined)
+    : steg === 4 ? undefined // resultatet står rett under feltene på mobil
     : komb.uls.ned && steg === 3
       ? <><Symbol s="q_d" /> = <span className="num font-semibold">{fmt(komb.uls.ned.sum)} {komb.enhet}</span></>
       : lg.s !== null ? <><Symbol s="s" /> = <span className="num font-semibold">{fmt(lg.s)} kN/m²</span></> : undefined;
 
   const pdfHode = modus === "hurtig"
-    ? { hva: hurtigType as "steg1" | "steg3" | "steg4" | HurtigType, av: !visHurtig || (hurtigType === "statikk" && lg.statikkRes.status !== "beregnet") }
-    : steg === 4 ? { hva: "steg4" as const, av: !statikkBeregnet || lg.statikkRes.status !== "beregnet" }
+    ? { hva: hurtigType as "steg1" | "steg3" | "steg4" | HurtigType, av: hurtigType === "statikk" ? lg.statikkRes.status !== "beregnet" : !visHurtig }
+    : steg === 4 ? { hva: "steg4" as const, av: lg.statikkRes.status !== "beregnet" }
     : steg === 3 ? { hva: "steg3" as const, av: komb.status === "ikke-beregnet" }
     : { hva: "steg1" as const, av: lg.sk === null && lg.gH === null };
 
@@ -262,7 +255,7 @@ export default function LastKalkulator() {
           {(hurtigType === "mark" || hurtigType === "tak") && <><ByggestedPanel lg={lg} /><MarkPanel lg={lg} /></>}
           {hurtigType === "tak" && <TakPanel lg={lg} />}
           {hurtigType === "egenlast" && <EgenlastPanel lg={lg} visVinkel />}
-          {hurtigType === "statikk" && <StatikkPanel lg={lg} visReaksjoner={visHurtig} />}
+          {hurtigType === "statikk" && <StatikkSteg lg={lg} />}
           {hurtigType === "kombinasjoner" && (
             <>
               <EgneLasterPanel lg={lg} />
@@ -271,15 +264,20 @@ export default function LastKalkulator() {
             </>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" icon="calculate" onClick={beregnHurtig}>Beregn</Button>
-            {visHurtig && (
-              <Button variant="secondary" icon="picture_as_pdf" onClick={() => eksporter(hurtigType)} disabled={eksporterer}>Last ned PDF</Button>
-            )}
-          </div>
+          {hurtigType === "statikk" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" icon="picture_as_pdf" onClick={() => eksporter("statikk")} disabled={eksporterer || lg.statikkRes.status !== "beregnet"}>Last ned PDF</Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" icon="calculate" onClick={beregnHurtig}>Beregn</Button>
+              {visHurtig && (
+                <Button variant="secondary" icon="picture_as_pdf" onClick={() => eksporter(hurtigType)} disabled={eksporterer}>Last ned PDF</Button>
+              )}
+            </div>
+          )}
 
           {hurtigType === "kombinasjoner" && visHurtig && <KombinasjonsResultat r={komb} qdLinje={lg.qdLinje} />}
-          {hurtigType === "statikk" && visHurtig && <StatikkResultat lg={lg} />}
         </>
       ) : (
         <>
@@ -341,12 +339,7 @@ export default function LastKalkulator() {
           {steg === 4 && (
             <>
               <StegTittel steg={4} />
-              <StatikkPanel lg={lg} visReaksjoner={statikkBeregnet}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="primary" icon="calculate" onClick={beregnStatikk}>Beregn</Button>
-                </div>
-              </StatikkPanel>
-              {statikkBeregnet && <StatikkResultat lg={lg} />}
+              <StatikkSteg lg={lg} />
             </>
           )}
 
@@ -357,11 +350,26 @@ export default function LastKalkulator() {
               : <span />}
             {steg < 4
               ? <Button variant="navy" iconRight="arrow_forward" onClick={() => gaTil((steg + 1) as Steg)}>Neste</Button>
-              : <Button variant="primary" icon="picture_as_pdf" onClick={() => eksporter("steg4")} disabled={eksporterer || !statikkBeregnet || lg.statikkRes.status !== "beregnet"}>Last ned PDF</Button>}
+              : <Button variant="primary" icon="picture_as_pdf" onClick={() => eksporter("steg4")} disabled={eksporterer || lg.statikkRes.status !== "beregnet"}>Last ned PDF</Button>}
           </nav>
         </>
       )}
     </CalculatorLayout>
+  );
+}
+
+/* ─── Steg 4 / hurtig: bjelke ──────────────────────────────── */
+
+/** Modell → (mobil: figur) → mål og last → (mobil: resultat) → vis beregning. Oppdateres mens brukeren skriver. */
+function StatikkSteg({ lg }: { lg: Lastgrunnlag }) {
+  return (
+    <>
+      <StatikkModell lg={lg} />
+      <div className="lg:hidden"><StatikkFigurKort lg={lg} /></div>
+      <StatikkMaal lg={lg} />
+      <div className="lg:hidden"><StatikkTabellKort lg={lg} /></div>
+      <StatikkBeregning lg={lg} />
+    </>
   );
 }
 
@@ -415,27 +423,11 @@ function VindMerke({ tekst, tone }: { tekst: string; tone: "ok" | "warn" | "neut
 
 /* ─── Resultatpaneler ──────────────────────────────────────── */
 
-function TrinnResultat({ lg, visStatikk }: { lg: Lastgrunnlag; visStatikk: boolean }) {
+function TrinnResultat({ lg }: { lg: Lastgrunnlag }) {
   const r = lg.komb;
   const e = r.enhet;
-  const st = lg.statikkRes.verdi;
-  if (lg.steg === 4) {
-    return (
-      <ResultPanel title="Resultat – bjelke" empty="Fyll inn og trykk «Beregn».">
-        {visStatikk && st ? (
-          <div className="flex flex-col gap-4">
-            <ResultValue label={<>Maks moment <Symbol s="M_maks" /></>} value={fmt(st.Mmaks.verdi)} unit="kNm" sub={`ved x = ${fmt(st.Mmaks.x)} m · ${lg.statikkLast.type.toLowerCase()}`} />
-            <dl>
-              {st.opplagere.map((o) => <ResultRow key={o.navn} label={o.navn} value={fmt(o.R)} unit="kN" />)}
-              <ResultRow label={<>Maks skjærkraft <Symbol s="V_maks" /></>} value={fmt(Math.abs(st.Vmaks.verdi))} unit="kN" />
-              {lg.qStatikk !== null && st.tilfelle.felt.includes("q") && <ResultRow label={<>Linjelast <Symbol s="q" /></>} value={fmt(lg.qStatikk)} unit="kN/m" />}
-            </dl>
-            <p className="text-[0.75rem] text-steel">Ikke kapasitetskontroll.</p>
-          </div>
-        ) : undefined}
-      </ResultPanel>
-    );
-  }
+  // Steg 4: figur og resultat fast i høyre kolonne på PC (på mobil står de mellom feltene)
+  if (lg.steg === 4) return <div className="hidden lg:block"><StatikkResultatKort lg={lg} /></div>;
   return (
     <ResultPanel title="Resultat" actions={<SamlestatusMerke status={r.status} />}>
       <div className="flex flex-col gap-5">
@@ -488,22 +480,9 @@ function Linje({ navn, verdi, status }: { navn: ReactNode; verdi: number | null;
 }
 
 function HurtigResultat({ lg, vis, r }: { lg: Lastgrunnlag; vis: boolean; r: { navn: string; symbol: string; verdi: number | null; enhet: string; status: Status; meldinger: string[] } }) {
+  if (lg.hurtigType === "statikk") return <div className="hidden lg:block"><StatikkResultatKort lg={lg} /></div>;
   if (!vis) return <ResultPanel title="Resultat" empty="Fyll inn og trykk «Beregn»." />;
   const komb = lg.hurtigType === "kombinasjoner" ? lg.komb : null;
-  const st = lg.hurtigType === "statikk" ? lg.statikkRes.verdi : undefined;
-  if (st) {
-    return (
-      <ResultPanel title="Resultat – bjelke">
-        <div className="flex flex-col gap-4">
-          <ResultValue label={<>Maks moment <Symbol s="M_maks" /></>} value={fmt(st.Mmaks.verdi)} unit="kNm" sub={`ved x = ${fmt(st.Mmaks.x)} m`} />
-          <dl>
-            {st.opplagere.map((o) => <ResultRow key={o.navn} label={o.navn} value={fmt(o.R)} unit="kN" />)}
-            <ResultRow label={<>Maks skjærkraft <Symbol s="V_maks" /></>} value={fmt(Math.abs(st.Vmaks.verdi))} unit="kN" />
-          </dl>
-        </div>
-      </ResultPanel>
-    );
-  }
   return (
     <ResultPanel title="Resultat" actions={komb ? <SamlestatusMerke status={komb.status} /> : <StatusMerke status={r.status} />}>
       <div className="flex flex-col gap-4">
