@@ -39,6 +39,8 @@ export interface StatikkSkjema {
   konstruksjon: "bjelke" | "sperre";
   tilfelle: TilfelleId;
   l: string;
+  /** Spennvidde ℓ₂ i mm (kontinuerlig bjelke med ulike spenn) */
+  l2: string;
   /** Jevnt fordelt last: fra lastkombinasjon i steg 3, eller oppgitt */
   kilde: "kombinasjon" | "manuell";
   kombinasjon: StatikkKombinasjon;
@@ -64,7 +66,7 @@ export const STATIKK_KOMBINASJON: Record<StatikkKombinasjon, { navn: string; typ
 };
 
 export const TOM_STATIKK: StatikkSkjema = {
-  konstruksjon: "bjelke", tilfelle: "21", l: "", kilde: "kombinasjon", kombinasjon: "qd",
+  konstruksjon: "bjelke", tilfelle: "21", l: "", l2: "", kilde: "kombinasjon", kombinasjon: "qd",
   q: "", qEnhet: "N/mm", lastbredde: "", a: "", b: "", F: "", F1: "", F2: "", versjon: 2,
 };
 
@@ -301,7 +303,7 @@ export function useLastgrunnlag() {
   }
   const qStatikk = qUtfall.status === "beregnet" ? qUtfall.verdi! : null;
   const statikkInn = {
-    tilfelle: statikk.tilfelle, l: lesTall(statikk.l), q: qStatikk,
+    tilfelle: statikk.tilfelle, l: lesTall(statikk.l), l2: lesTall(statikk.l2), q: qStatikk,
     a: lesTall(statikk.a), b: lesTall(statikk.b), F: lesTall(statikk.F), F1: lesTall(statikk.F1), F2: lesTall(statikk.F2),
     enheter: "N-mm" as const,
   };

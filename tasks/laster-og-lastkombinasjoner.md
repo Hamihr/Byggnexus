@@ -171,3 +171,53 @@ Rettet:
   i diagrammet. Raden «Innspenningsmoment» (samme tall) er fjernet fra tabell og PDF.
 Kontrollert i nettleser for alle 9 tilfellene mot håndregning (q = 5 N/mm, F = 10 000 N osv.), og nye tester for
 fig. 24, 26, 32 og svar uten spennvidde.
+
+## Revisjon: komplett steg 4 – flere statiske modeller (2026-10-26)
+
+### Kildegjennomgang (421.051, versjon 4.1, sept. 2019, alle 9 sider lest)
+Anvisningen inneholder: kap. 2 fritt opplagt (fig. 21–27), kap. 3 utkraget (31–33), kap. 4 innspent/fritt opplagt (41–42),
+kap. 5 fritt opplagt med utkragning (51–52), kap. 6 innspent i begge ender (61–62), kap. 7 kontinuerlig med to like spenn
+(71–74) og kap. 8 kontinuerlig med to ulike spenn (81–82). Generelle forutsetninger står ikke uttalt utover betegnelsene
+(ℓ, F, q, R, M, V i N og m).
+
+### Implementert og verifisert
+| Modell | Figurer | Kontroll |
+|---|---|---|
+| Fritt opplagt | 21, 22, 24–27 | håndregning, likevekt, dM/dx = V |
+| Konsoll (utkraget) | 31–33 | håndregning, likevekt, M = 0 ved fri ende |
+| Med utkragning | 51, 52 | håndregning (R, Mfelt, M₂, Mx, My), likevekt |
+| Kontinuerlig, to like spenn | 71–74 | håndregning, Clapeyrons tremomentligning for M₂, virtuelt arbeid (nedbøyning 0 ved R₂) |
+| Kontinuerlig, to ulike spenn | 81, 82 | som over; like spenn gir samme svar som 71 og 74 |
+
+Felles beregning: reaksjonene er bokas formler. V(x) og M(x) regnes av likevekt for delen til venstre for snittet
+(`likevektSegmenter`), og testene kontrollerer at dette gir bokas Mx, Mfelt og M₂. Der V skifter fortegn legges et
+punkt inn eksakt, slik at feltmomentet treffes. Største felt- og støttemoment rapporteres hver for seg.
+
+Fortegn: boka oppgir mange størrelser som tallverdi. Kalkulatoren regner med fortegn og viser:
+- R₁ i fig. 52 og R₃ i fig. 72–73 som **negative (virker nedover)**: følger av likevekt (f.eks. 7/16 + 10/16 − 1/16 = 1)
+  og bokas skjærkraftdiagram.
+- M₂ over midtopplager og ved R₂ (utkragning) som støttemoment (strekk i overkant).
+
+### Ikke implementert (dokumentert, ikke gjettet)
+- Fig. 23 (skrått fordelt last), kap. 4 (41–42) og kap. 6 (61–62) innspente bjelker: står i kilden, men er ikke prioritert nå.
+- Flere enn to punktlaster, legg til/fjern punktlaster og jevn last + punktlast samtidig: krever superposisjon, som ikke er
+  formulert i 421.051.
+- Oppadrettet last, nedbøyning (krever E og I), kapasitetskontroll (Eurokode 5/3).
+- Kontinuerlig bjelke: konstant EI og opplager uten setning er forutsatt (vanlig for slike tabeller, ikke uttalt i kilden).
+  Mønsterlast er nevnt: last i ett felt (fig. 72) kan gi større feltmoment enn last i begge (fig. 71).
+
+### Lastgrunnlag
+Ved last fra steg 3 vises kombinasjonen med symboler og tall, f.eks. «B2, snølast ledende: g × 1,2 + s × 1,5 × 0,9
+= (1,14 × 1,2) + (2,80 × 1,5 × 0,9) = 5,15 kN/m²», hvilke laster som inngår, og at vind ikke er vurdert (foreløpig).
+Lastbredden fylles inn av brukeren; B/2 er bare en snarvei. Faktorene i steg 3 er ikke endret.
+
+### Enheter
+Steg 4 bruker mm og N med kNm i parentes etter brukerens tidligere beslutning (beregningsmotoren støtter også m og kN).
+
+### Tester
+`tests/statikk.test.ts` (32): alle 17 tilfeller med håndregning, likevekt, ingen NaN, M = 0 ved ender, felt-/støttemoment
+med riktig fortegn, mm/N = 1000 × kN/m, null og stor last, ugyldige lengder, punktlast ved opplager og ulike posisjoner,
+svar uten spennvidde, Clapeyron og virtuelt arbeid for kontinuerlige bjelker, kjeden steg 1–3 → bjelke (Røa 29°:
+5,15 kN/m² × 3 600 mm → R = 55 642 N; limtredrager 18,89 kN/m → 56,67 kN), og PDF-innhold (samme resultat, ingen tomme
+lastseksjoner for punktlast, R₃ nedover, felt- og støttemoment, kombinasjon). Feil funnet av testene: senket ₃ ble ikke
+gjort om i PDF-en (rettet).

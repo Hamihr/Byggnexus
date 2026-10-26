@@ -14,8 +14,9 @@ import { MedSymboler, Symbol, Tallfelt } from "@/components/snolast/Lastfelt";
 import { fmt, lesTall } from "@/lib/beregninger/snolast";
 import {
   MODELLER, TILFELLER, FELT_TEKST, statikkForutsetninger, medEnhet, momentTekst,
-  type Modell, type TilfelleId, type Felt, type Statikkresultat,
+  type Modell, type Tilfelle, type TilfelleId, type Felt, type Statikkresultat,
 } from "@/lib/beregninger/statikk";
+import { formel, tallformel } from "@/lib/beregninger/lastkombinasjoner";
 import { STATIKK_KOMBINASJON, type Lastgrunnlag, type StatikkKombinasjon } from "./useLastgrunnlag";
 import { Detaljer } from "./Kombinasjoner";
 import { Punktliste } from "./Paneler";
@@ -27,6 +28,7 @@ export const PANEL_STATIKK = "panel-statikk";
 
 const FELT_ETIKETT: Record<Felt, { navn: string; symbol: string; enhet: string }> = {
   l: { navn: "Spennvidde", symbol: "ℓ", enhet: "mm" },
+  l2: { navn: "Spennvidde", symbol: "ℓ_2", enhet: "mm" },
   q: { navn: "Last", symbol: "q", enhet: "N/mm" },
   a: { navn: "Avstand", symbol: "a", enhet: "mm" },
   b: { navn: "Avstand", symbol: "b", enhet: "mm" },
@@ -40,7 +42,25 @@ const KORT_NAVN: Record<TilfelleId, string> = {
   "21": "Jevn last", "22": "Jevn last på del", "24": "Punktlast på midten", "25": "Punktlast, valgfri plass",
   "26": "To like punktlaster", "27": "To ulike punktlaster",
   "31": "Jevn last", "32": "Punktlast ytterst", "33": "Punktlast, valgfri plass",
+  "51": "Jevn last", "52": "Jevn last på utkragningen",
+  "71": "Jevn last", "72": "Jevn last i ett felt", "73": "Punktlast, valgfri plass", "74": "Punktlast midt i hvert felt",
+  "81": "Jevn last, ulike spenn", "82": "Punktlast midt i hvert felt, ulike spenn",
 };
+
+/** Feltnavn og symbol tilpasset modellen (ℓ₁ ved ulike spenn, «per felt» ved like spenn, utkragning a) */
+function etikett(t: Tilfelle, f: Felt) {
+  const e = FELT_ETIKETT[f];
+  if (t.modell === "kontinuerlig" && f === "l") return t.felt.includes("l2") ? { ...e, symbol: "ℓ_1" } : { ...e, navn: "Spennvidde per felt" };
+  if (t.modell === "utkragning" && f === "a") return { ...e, navn: "Utkragning" };
+  return e;
+}
+
+/** Kort oppsummering av lasttilfellene for en modell, til modellkortet */
+function lastSammendrag(m: Modell): string {
+  const t = TILFELLER.filter((x) => x.modell === m);
+  const typer = [t.some((x) => x.last === "jevn") && "jevn last", t.some((x) => x.last === "punkt") && "punktlast"].filter(Boolean).join(" og ");
+  return `${t.length} lasttilfeller: ${typer}`;
+}
 
 const lastTone = (t: string) => (t === "Dimensjonerende" ? "orange" : t === "Karakteristisk" ? "blue" : "neutral") as "orange" | "blue" | "neutral";
 
@@ -48,7 +68,7 @@ const lastTone = (t: string) => (t === "Dimensjonerende" ? "orange" : t === "Kar
 export function skisseInndata(lg: Lastgrunnlag) {
   const s = lg.statikk;
   return {
-    tilfelle: s.tilfelle, l: lesTall(s.l), q: lg.qStatikk,
+    tilfelle: s.tilfelle, l: lesTall(s.l), l2: lesTall(s.l2), q: lg.qStatikk,
     a: lesTall(s.a), b: lesTall(s.b), F: lesTall(s.F), F1: lesTall(s.F1), F2: lesTall(s.F2),
   };
 }
@@ -95,10 +115,18 @@ export function StatikkModell({ lg }: { lg: Lastgrunnlag }) {
           {MODELLER.map((m) => (
             <Valg key={m.id} valgt={t.modell === m.id} onClick={() => velgModell(m.id)}>
               <ModellPiktogram modell={m.id} />
-              <span className="text-[0.8125rem] font-semibold">{m.navn}</span>
+              <span className="flex flex-col min-w-0">
+                <span className="text-[0.8125rem] font-semibold leading-tight">{m.navn}</span>
+                {/* Forklaringen står i kortet på større skjermer, og under kortene for valgt modell på mobil */}
+                <span className="hidden sm:block text-[0.75rem] leading-snug text-steel-700">{m.opplager}</span>
+                <span className="hidden sm:block text-[0.6875rem] leading-snug text-steel">{lastSammendrag(m.id)} · 421.051 {m.kapittel}</span>
+              </span>
             </Valg>
           ))}
         </div>
+        <p className="sm:hidden -mt-1 text-[0.75rem] leading-snug text-steel-700">
+          {MODELLER.find((m) => m.id === t.modell)?.opplager} <span className="text-steel">({lastSammendrag(t.modell)}, 421.051 {MODELLER.find((m) => m.id === t.modell)?.kapittel})</span>
+        </p>
         <div role="radiogroup" aria-label="Lasttilfelle" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {TILFELLER.filter((x) => x.modell === t.modell).map((x) => (
             <Valg key={x.id} valgt={x.id === s.tilfelle} onClick={() => velgTilfelle(x.id)}>
@@ -128,11 +156,12 @@ export function StatikkMaal({ lg }: { lg: Lastgrunnlag }) {
       <div className="flex flex-col gap-4">
         <FieldGrid cols={3}>
           {t.felt.filter((f) => f !== "q").map((f) => {
-            const e = FELT_ETIKETT[f];
+            const e = etikett(t, f);
             return (
               <Tallfelt key={f} navn={e.navn} symbol={e.symbol} enhet={e.enhet} verdi={s[f]}
                 onChange={(v) => sett({ [f]: v } as Partial<typeof s>)}
-                tip={f === "l" ? (s.konstruksjon === "sperre" ? "Horisontal spennvidde. Lastene er per horisontalprojeksjon." : t.modell === "utkraget" ? "Lengde fra fri ende til innspenning." : "Avstand mellom opplagerne.") : FELT_TEKST[s.tilfelle][f]} />
+                tip={f === "l" && s.konstruksjon === "sperre" ? "Horisontal spennvidde. Lastene er per horisontalprojeksjon."
+                  : FELT_TEKST[s.tilfelle][f] ?? (f === "l" ? (t.modell === "utkraget" ? "Lengde fra fri ende til innspenning." : "Avstand mellom opplagerne.") : undefined)} />
             );
           })}
         </FieldGrid>
@@ -187,6 +216,14 @@ export function StatikkMaal({ lg }: { lg: Lastgrunnlag }) {
                 {lg.qStatikk === null && lg.qUtfall.meldinger.length > 0 && <Punktliste punkter={lg.qUtfall.meldinger} />}
               </div>
             )}
+            {s.kilde === "kombinasjon" && lg.kombValgt && (
+              // Hvilke laster fra steg 1–3 som inngår, og med hvilke faktorer
+              <div className="border-t border-line px-3 py-2 text-[0.75rem] text-steel-700 tabular-nums">
+                <p><span className="font-semibold text-navy">{lg.kombValgt.navn}:</span> <MedSymboler tekst={formel(lg.kombValgt)} /></p>
+                <p>= {tallformel(lg.kombValgt)} = <span className="font-semibold text-navy">{fmt(lg.kombValgt.sum, 2)} kN/m²</span></p>
+                <p className="text-steel">Inngår: {lg.kombValgt.ledd.map((l) => `${l.navn.toLowerCase()} ${fmt(l.karakteristisk, 2)} kN/m²`).join(", ")}. Lasten virker nedover.</p>
+              </div>
+            )}
             {s.kilde === "kombinasjon" && lg.komb.status === "forelopig" && (
               <p className="flex items-center gap-1.5 border-t border-line px-3 py-2 text-[0.75rem] text-warn"><Icon name="info" size={13} />Lastene fra steg 3 er foreløpige (vind er ikke vurdert).</p>
             )}
@@ -229,15 +266,22 @@ export function StatikkFigur({ lg, tekstSkala = 1 }: { lg: Lastgrunnlag; tekstSk
       {r ? (
         <>
           <Etikett>Skjærkraft V</Etikett>
-          <SnittDiagram punkter={r.punkter} l={r.l} type="V" maks={r.Vmaks} tekstSkala={tekstSkala} visVerdier={false} />
+          <SnittDiagram punkter={r.punkter} l={r.l} type="V" maks={r.Vmaks} tekstSkala={tekstSkala} visVerdier={false} stotter={r.geometri.opplagere.map((o) => o.x)} />
           <Etikett>Moment M (positivt nedover)</Etikett>
-          <SnittDiagram punkter={r.punkter} l={r.l} type="M" maks={r.Mmaks} tekstSkala={tekstSkala} visVerdier={false} />
+          <SnittDiagram punkter={r.punkter} l={r.l} type="M" maks={r.Mmaks} tekstSkala={tekstSkala} visVerdier={false} merker={momentMerker(r)} stotter={r.geometri.opplagere.map((o) => o.x)} />
         </>
       ) : (
         lg.statikkDel.length === 0 && <div className="px-1 pt-1"><Punktliste punkter={lg.statikkRes.meldinger} /></div>
       )}
     </div>
   );
+}
+
+/** Merker i momentdiagrammet: felt- og støttemoment når begge finnes, ellers bare maks. */
+export function momentMerker(r: Statikkresultat) {
+  return r.Mfelt && r.Mstotte
+    ? [{ ...r.Mfelt, navn: "M felt" }, { ...r.Mstotte, navn: "M støtte" }]
+    : undefined;
 }
 
 type Rad = { navn: ReactNode; verdi: string; ved?: string; uthev?: boolean };
@@ -248,12 +292,24 @@ type Rad = { navn: ReactNode; verdi: string; ved?: string; uthev?: boolean };
  */
 export function StatikkTabell({ r }: { r: Statikkresultat }) {
   const utkraget = r.tilfelle.modell === "utkraget";
+  const forklar = (t: string) => <span className="font-normal text-steel"> ({t})</span>;
+  const styrende = (m: { verdi: number } | null) => !!m && Math.abs(m.verdi - r.Mmaks.verdi) < 1e-9 * Math.max(1, Math.abs(r.Mmaks.verdi));
+  const momentRader: Rad[] = [];
+  if (r.Mfelt && r.Mstotte) {
+    // Moment med begge fortegn (utkragning, kontinuerlig bjelke): vis felt- og støttemoment hver for seg
+    momentRader.push(
+      { navn: <>Feltmoment <Symbol s="M_felt" />{forklar("strekk i underkant")}</>, verdi: momentTekst(r.Mfelt.verdi), ved: medEnhet(r.Mfelt.x, "mm"), uthev: styrende(r.Mfelt) },
+      { navn: <>Støttemoment <Symbol s="M_støtte" />{forklar("strekk i overkant")}</>, verdi: momentTekst(Math.abs(r.Mstotte.verdi)), ved: medEnhet(r.Mstotte.x, "mm"), uthev: styrende(r.Mstotte) },
+    );
+  } else if (r.Mstotte) {
+    momentRader.push({ navn: <>Maks moment <Symbol s="M_maks" />{forklar(utkraget ? "ved innspenningen, strekk i overkant" : "over opplager, strekk i overkant")}</>, verdi: momentTekst(Math.abs(r.Mstotte.verdi)), ved: utkraget ? undefined : medEnhet(r.Mstotte.x, "mm"), uthev: true });
+  } else {
+    momentRader.push({ navn: <>Maks moment <Symbol s="M_maks" /></>, verdi: momentTekst(r.Mfelt?.verdi ?? 0), ved: r.Mfelt ? medEnhet(r.Mfelt.x, "mm") : undefined, uthev: true });
+  }
   const rader: Rad[] = [
-    ...r.opplagere.map((o) => ({ navn: <>Opplagerreaksjon {o.navn}</>, verdi: medEnhet(o.R, "N") })),
+    ...r.opplagere.map((o) => ({ navn: <>Opplagerreaksjon {o.navn}{o.R < 0 && forklar("virker nedover")}</>, verdi: medEnhet(o.R, "N") })),
     { navn: <>Maks skjærkraft <Symbol s="V_maks" /></>, verdi: medEnhet(Math.abs(r.Vmaks.verdi), "N"), ved: medEnhet(r.Vmaks.x, "mm") },
-    utkraget
-      ? { navn: <>Maks moment <Symbol s="M_maks" /> <span className="font-normal text-steel">(ved innspenningen, strekk i overkant)</span></>, verdi: momentTekst(Math.abs(r.Mmaks.verdi)), uthev: true }
-      : { navn: <>Maks moment <Symbol s="M_maks" /></>, verdi: momentTekst(r.Mmaks.verdi), ved: medEnhet(r.Mmaks.x, "mm"), uthev: true },
+    ...momentRader,
   ];
   return <Rader rader={rader} />;
 }
@@ -370,8 +426,8 @@ export function StatikkBeregning({ lg }: { lg: Lastgrunnlag }) {
         <div>
           <p className="text-[0.75rem] font-semibold text-navy mb-1">Forutsetninger</p>
           <Punktliste punkter={[
-            ...statikkForutsetninger(lg.statikk.konstruksjon === "sperre"),
-            "x måles fra venstre ende (utkraget: fri ende). V positiv opp; positivt M gir strekk i underkant og er tegnet nedover.",
+            ...statikkForutsetninger(lg.statikk.konstruksjon === "sperre", r.tilfelle.modell),
+            "x måles fra venstre ende (utkraget: fri ende). V positiv opp; positivt M gir strekk i underkant og er tegnet nedover. Negativ reaksjon virker nedover.",
           ]} />
         </div>
         <p className="text-[0.75rem] text-steel">Kilde: {r.kilde}. Ikke kapasitetskontroll.</p>
