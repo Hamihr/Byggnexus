@@ -113,3 +113,33 @@
 - Med nøkler (produksjon) er oppførselen uendret.
 - Verifisert: `next build` uten nøkler → 24/24 sider; 18 ruter × PC/mobil uten feil; innloggingsmeldingen vises. tsc, eslint og 148/148 tester grønne.
 - Fortsatt anbefalt: huk av «Preview» for Firebase-variablene i Vercel (begge prosjekter), så innlogging også virker i forhåndsvisninger.
+
+# Snølast på tak og mark — versjon 1: grunnstruktur (2026-10-26)
+
+## Arkitektur
+- Beregning: `src/lib/beregninger/snolast.ts` (ingen DOM). Hver del returnerer `Utfall` med status `beregnet` / `avventer-grunnlag` / `mangler-inndata` / `ugyldig`. Tall vises bare ved `beregnet`.
+- Brukergrensesnitt: `src/components/SnolastKalkulator.tsx` (seksjon A–F + resultatpanel G), `src/components/snolast/TakSkisse.tsx` (SVG), `src/components/snolast/Lastfelt.tsx` (symbol, statusmerke, parameterfelt).
+- Rute `/snolast`, ny kategori «Konstruksjon og laster», flagget `underUtvikling` gir merket «Under utvikling» på kortet.
+- Tester: `tests/snolast.test.ts` (11 tester, fasit regnet for hånd).
+
+## Implementert og testet
+- Takgeometri: pulttak tan α = h/b, saltak tan α = h/(b/2), flatt tak α = 0. Takfall-lengde, projisert takflate og takflate langs takfall.
+- Egenlast per lag: direkte verdi, eller g = γ·t (brukeren oppgir γ — ingen innebygde materialverdier). Sum vises bare når alle lag er gyldige.
+- Variable laster registreres med egen enhet (kN/m², kN/m, kN) og summeres ikke.
+
+## Avventer faglig grunnlag (ingen tall vises)
+- Snølast på mark s_k fra tabell 3: regelen for høyde over havet, H_g, Δs_k og s_k,maks, og betydningen av H_u.
+- Formfaktor μ, eksponeringsfaktor C_e og termisk faktor C_t.
+- Lastkombinasjoner, lastfaktorer og kombinasjonsfaktorer.
+
+## Fagstoff som trengs videre
+1. Metodeteksten i Byggforsk-anvisningen som forklarer hvordan s_k beregnes fra tabell 3, og hva H_u betyr.
+2. Hele tabell 3 (alle fylker). Tabellen bruker kommunenavn før kommunereformene, så vi må avklare hvordan nye kommuner håndteres.
+3. Formfaktorer μ for flatt tak, pulttak og saltak (figur/tabell), og eventuelle regler for snøopphopning.
+4. Verdier og regler for C_e og C_t.
+5. Bekreftelse av standardgrunnlag: tabellen er merket «Fra NS 3491-3». Den må kontrolleres mot NS-EN 1991-1-3 med nasjonalt tillegg.
+6. For lastkombinasjoner: grunnlaget i NS-EN 1990 med nasjonalt tillegg (lastfaktorer og ψ-faktorer).
+
+## Ikke med i versjon 1
+- PDF-eksport og lagring av prosjekt (kommer når beregningen er på plass).
+- Automatisk oppslag av kommune eller koordinater.

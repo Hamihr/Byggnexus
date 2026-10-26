@@ -4,7 +4,7 @@
  * dashboard og «Sist brukt». Legg aldri inn kalkulatorer som ikke finnes.
  */
 
-export type KategoriId = "hms" | "prosjekt" | "energi" | "tilstand" | "vann";
+export type KategoriId = "hms" | "prosjekt" | "konstruksjon" | "energi" | "tilstand" | "vann";
 
 export interface Kategori {
   id: KategoriId;
@@ -22,11 +22,14 @@ export interface Kalkulator {
   standard?: string;
   /** Ekstra søkeord (synonymer, forkortelser) */
   sokeord?: string;
+  /** Verktøyet er under utvikling — ikke alle beregninger er implementert */
+  underUtvikling?: boolean;
 }
 
 export const KATEGORIER: Kategori[] = [
   { id: "hms",      navn: "HMS og risiko",            ikon: "health_and_safety", beskrivelse: "Risikoanalyser og HMS-dokumentasjon for byggeplassen." },
   { id: "prosjekt", navn: "Prosjektstyring",          ikon: "account_tree",      beskrivelse: "Struktur, estimater og usikkerhet i prosjekter." },
+  { id: "konstruksjon", navn: "Konstruksjon og laster", ikon: "foundation", beskrivelse: "Laster på tak og konstruksjoner." },
   { id: "energi",   navn: "Bygningsfysikk og energi", ikon: "thermostat",        beskrivelse: "U-verdier, varmetap, energibehov og livssykluskostnad." },
   { id: "tilstand", navn: "Tilstand",                 ikon: "assignment",        beskrivelse: "Tilstandsgrader og vurdering av bygningsdeler." },
   { id: "vann",     navn: "Vann og oppmåling",        ikon: "water_drop",        beskrivelse: "Overvannsmengde, rørdimensjonering og koordinatberegning." },
@@ -43,6 +46,8 @@ export const KALKULATORER: Kalkulator[] = [
   { href: "/wbs",           navn: "WBS-kalkulator", ikon: "device_hub",  kategori: "prosjekt",                                    beskrivelse: "Hierarkisk prosjektstruktur med WBS-koder, timer og budsjett.", sokeord: "work breakdown structure budsjett" },
   { href: "/pert-standard", navn: "Trippelanslag",          ikon: "bar_chart",     kategori: "prosjekt", standard: "PERT",                  beskrivelse: "Forventet verdi tₑ = (L + 4T + H) / 6 for hver aktivitet.", sokeord: "pert estimat varighet" },
   { href: "/pert-avansert", navn: "Trippelanslag avansert", ikon: "query_stats", kategori: "prosjekt", standard: "PERT",                  beskrivelse: "Standardavvik, P-verdier og usikkerhetsanalyse for hele prosjektet.", sokeord: "pert monte carlo standardavvik" },
+  // Konstruksjon og laster
+  { href: "/snolast",       navn: "Snølast på tak og mark", ikon: "ac_unit",       kategori: "konstruksjon", underUtvikling: true, beskrivelse: "Beregn snølast på mark og tak, og vurder relevante permanente og variable laster. Beregningene dokumenteres med tydelige forutsetninger og enheter.", sokeord: "snø snølast tak last egenlast nyttelast takvinkel saltak pulttak" },
   // Bygningsfysikk og energi
   { href: "/u-verdi",       navn: "U-verdi",                ikon: "layers",        kategori: "energi",   standard: "NS-EN ISO 6946",        beskrivelse: "Varmegjennomgang lag for lag, U = 1 / R_tot, sammenlignet med TEK17-grenseverdier.", sokeord: "varmegjennomgangskoeffisient isolasjon tek17" },
   { href: "/varmetap",      navn: "Varmetap og energibehov", ikon: "thermostat",   kategori: "energi",   standard: "NS 3031",               beskrivelse: "Transmisjon, kuldebroer, infiltrasjon og ventilasjon, effekt- og energibehov.", sokeord: "energi graddagstall tek17" },
