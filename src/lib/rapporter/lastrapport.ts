@@ -6,8 +6,8 @@
 import type { RapportConfig, RapportSeksjon } from "../pdfRapport.ts";
 import { fmt, type Status } from "../beregninger/snolast.ts";
 import {
-  LASTFAKTORER, SAMLESTATUS_TEKST, SAMLESTATUS_FORKLARING, KILDE_KONSTRUKSJONSBOKA, KILDE_NS_EN_1990,
-  type Kombinasjonsresultat, type Kombinasjon, type Vindvurdering,
+  LASTFAKTORER, SAMLESTATUS_TEKST, SAMLESTATUS_FORKLARING, KILDE_KONSTRUKSJONSBOKA, KILDE_NS_EN_1990, KFI_GYLDIGHET,
+  type Kombinasjonsresultat, type Kombinasjon, type Kombinasjonstype, type Vindvurdering, type Linjelaster,
 } from "../beregninger/lastkombinasjoner.ts";
 
 export const KILDE_471041 = "SINTEF Byggforsk, Byggdetaljer 471.041 Snølast på tak. Dimensjonerende laster (2003), tabell 3 fra NS 3491-3";
@@ -54,7 +54,9 @@ export interface LastRapportData {
     sug: number | null;
     begrunnelse: string;
   };
-  pk: { navn: string | null; kfi: number | null };
+  /** Husets bredde B, m, og egenvekt av bjelken, kN/m (null = ikke oppgitt) */
+  husbredde: number | null;
+  egenvektBjelke: number | null;
   /** Lastene i kombinasjonene kommer fra lastgrunnlaget eller er oppgitt direkte */
   lasterKilde: "grunnlag" | "egne";
   /** g og s som er brukt i kombinasjonene */
@@ -182,98 +184,94 @@ export function rapportLastgrunnlag(
 
 /* ─── Steg 3 og hurtigberegning: lastkombinasjoner ─────────── */
 
-const ROLLE: Record<string, string> = {
-  "permanent, ugunstig": "Permanent, ugunstig",
-  "permanent, gunstig": "Permanent, gunstig",
-  "ledende variabel": "Ledende variabel",
-  "medvirkende variabel": "Medvirkende variabel",
-};
+const storst = (liste: Kombinasjon[], type: Kombinasjonstype, retning: "nedover" | "oppløft") =>
+  liste.filter((k) => k.type === type && k.retning === retning)
+    .reduce<Kombinasjon | undefined>((m, k) => (!m || (retning === "nedover" ? k.sum > m.sum : k.sum < m.sum) ? k : m), undefined);
 
-function kombinasjonsrader(liste: Kombinasjon[], dim: (Kombinasjon | undefined)[]): { rader: string[][]; uthev: number[] } {
-  const rader = liste.map((k) => [k.navn, `${k.uttrykk}`, fmt(k.sum, 2), dim.includes(k) ? "Dimensjonerende" : ""]);
-  const uthev = liste.map((k, i) => (dim.includes(k) ? i : -1)).filter((i) => i >= 0);
-  return { rader, uthev };
-}
-
-export function rapportKombinasjoner(d: LastRapportData, r: Kombinasjonsresultat): RapportConfig {
-  const uls = r.kombinasjoner.filter((k) => k.type !== "SLS");
-  const sls = r.kombinasjoner.filter((k) => k.type === "SLS");
+export function rapportKombinasjoner(d: LastRapportData, r: Kombinasjonsresultat, linje: Linjelaster): RapportConfig {
+  const e = r.enhet;
+  const verdi = (k?: Kombinasjon) => (k ? `${fmt(k.sum, 2)} ${e}` : "Ikke beregnet");
+  const b1 = storst(r.kombinasjoner, "B1", "nedover");
+  const b2 = storst(r.kombinasjoner, "B2", "nedover");
+  const sikker = r.status === "fullstendig" || r.status === "begrenset";
   const seksjoner: RapportSeksjon[] = [];
+  const vindTekst = (v: number | null) => (d.vind.vurdering === "oppgitt" ? kN(v) : VIND_TEKST[d.vind.vurdering]);
 
   seksjoner.push({
-    type: "tabell", tittel: "Karakteristiske laster", kolonner: ["Last", "Type", "Verdi", "Grunnlag"], hoyrejuster: [2],
+    type: "tabell", tittel: "Laster og lastbredde", kolonner: ["Størrelse", "Verdi", "Grunnlag"], hoyrejuster: [1],
     rader: [
-      ["Egenlast gh", "Permanent", kN(d.gKomb), d.lasterKilde === "egne" ? "Oppgitt av bruker" : "Steg 1, D (471.031)"],
-      ["Snølast på tak s", "Variabel", kN(d.sKomb), d.lasterKilde === "egne" ? "Oppgitt av bruker" : "Steg 1, C (NS-EN 1991-1-3 / 471.041)"],
-      ["Vindtrykk wh (nedover)", "Variabel", d.vind.vurdering === "oppgitt" ? kN(d.vind.trykk) : "—", VIND_TEKST[d.vind.vurdering] + (d.vind.vurdering === "oppgitt" ? `, ${d.vind.flateTekst}` : "")],
-      ["Vindsug wh (oppover)", "Variabel", d.vind.vurdering === "oppgitt" ? kN(d.vind.sug) : "—", VIND_TEKST[d.vind.vurdering] + (d.vind.vurdering === "oppgitt" ? `, ${d.vind.flateTekst}` : "")],
+      ["Husets bredde B", d.husbredde !== null ? `${fmt(d.husbredde, 2)} m` : "—", "Oppgitt"],
+      ["Lastbredde b = B / 2", linje.lastbredde !== undefined ? `${fmt(linje.lastbredde, 2)} m` : "—", "Konstruksjonsboka s. 33–37"],
+      ["Egenlast gh", kN(d.gKomb), d.lasterKilde === "egne" ? "Oppgitt" : "Steg 1, D"],
+      ["Egenvekt av bjelken", d.egenvektBjelke !== null ? `${fmt(d.egenvektBjelke, 2)} kN/m` : "Ikke med", "Oppgitt"],
+      ["Snølast s", kN(d.sKomb), d.lasterKilde === "egne" ? "Oppgitt" : "Steg 1, C"],
+      ["Vindtrykk wh", vindTekst(d.vind.trykk), d.vind.vurdering === "oppgitt" ? d.vind.flateTekst : "—"],
+      ["Vindsug wh", vindTekst(d.vind.sug), d.vind.vurdering === "oppgitt" ? d.vind.flateTekst : "—"],
     ],
-    fotnote: d.vind.vurdering === "ikke-aktuell" ? `Begrunnelse for at vind ikke er aktuell: ${d.vind.begrunnelse || "—"}` : "«—» betyr ikke oppgitt. En last som ikke er oppgitt, er ikke satt til null.",
+    fotnote: d.vind.vurdering === "ikke-aktuell" ? `Vind ikke aktuell: ${d.vind.begrunnelse || "—"}` : "«—» = ikke oppgitt. Manglende last er ikke satt til null.",
   });
 
-  seksjoner.push({
-    type: "tabell", tittel: "Lastfaktorer", kolonner: ["Kombinasjon", "Permanent", "Ledende variabel", "Andre variable"], hoyrejuster: [1, 2, 3],
-    rader: (["B1", "B2", "SLS"] as const).map((id) => {
-      const f = LASTFAKTORER[id];
-      return [f.navn, `${fmt(f.gSup, 2)} / ${fmt(f.gInf, 1)}`, id === "SLS" ? fmt(f.ledende, 1) : `${fmt(f.ledende, 2)} · KFI`, fmt(f.andre, 2)];
-    }),
-    fotnote: `Pålitelighetsklasse: ${d.pk.navn ?? "ikke valgt"}${d.pk.kfi !== null ? `, KFI = ${fmt(d.pk.kfi, 1)}` : ""}. Permanent: ugunstig / gunstig. Kilde: Konstruksjonsboka s. 23–24 (NS-EN 1990 NA).`,
-  });
-
-  if (r.uls.status === "beregnet") {
-    const { rader, uthev } = kombinasjonsrader(uls, [r.uls.ned, r.uls.opp]);
-    seksjoner.push({ type: "tabell", tittel: "Bruddgrensetilstand (ULS)", kolonner: ["Kombinasjon", "Uttrykk", "Resultat, kN/m²", ""], hoyrejuster: [2], uthev, rader });
-  } else {
-    seksjoner.push({ type: "liste", tittel: "Bruddgrensetilstand (ULS) — ikke beregnet", punkter: r.uls.meldinger.map(ren) });
-  }
-  if (r.sls.status === "beregnet") {
-    const { rader, uthev } = kombinasjonsrader(sls, [r.sls.ned]);
-    seksjoner.push({ type: "tabell", tittel: "Bruksgrensetilstand (SLS), karakteristisk kombinasjon", kolonner: ["Kombinasjon", "Uttrykk", "Resultat, kN/m²", ""], hoyrejuster: [2], uthev, rader });
-  }
-
-  const dim = r.uls.ned ?? r.sls.ned;
-  if (dim) {
+  if (linje.status === "beregnet") {
     seksjoner.push({
-      type: "tabell", tittel: `Ledd i dimensjonerende kombinasjon: ${dim.navn}`, kolonner: ["Last", "Rolle", "Karakteristisk, kN/m²", "Faktor", "Bidrag, kN/m²"], hoyrejuster: [2, 3, 4],
-      rader: dim.ledd.map((l) => [l.navn, ROLLE[l.rolle], fmt(l.karakteristisk, 2), l.faktorTekst, fmt(l.bidrag, 2)]),
+      type: "tabell", tittel: "Linjelast på bjelken", kolonner: ["Størrelse", "Beregning", "Verdi"], hoyrejuster: [2],
+      rader: linje.trinn.map((t) => [t.navn, t.uttrykk, `${fmt(t.verdi, 2)} ${t.navn.startsWith("Lastbredde") ? "m" : "kN/m"}`]),
     });
   }
 
-  const merknadsliste = [...new Set(r.kombinasjoner.flatMap((k) => k.merknader))];
-  if (r.mangler.length) seksjoner.push({ type: "liste", tittel: "Mangler og ugyldige inndata", punkter: r.mangler.map(ren) });
-  seksjoner.push({ type: "liste", tittel: "Ikke med i beregningen", punkter: r.ikkeMed.map(ren) });
+  if (r.kombinasjoner.length) {
+    const rader = r.kombinasjoner.map((k) => [k.navn, k.uttrykk, fmt(k.sum, 2), k === r.uls.ned && sikker ? "Dimensjonerende" : ""]);
+    const uthev = r.kombinasjoner.map((k, i) => (k === r.uls.ned || k === r.uls.opp ? i : -1)).filter((i) => i >= 0);
+    seksjoner.push({ type: "tabell", tittel: "Lastkombinasjoner", kolonner: ["Kombinasjon", "Beregning", `Resultat, ${e}`, ""], hoyrejuster: [2], uthev, rader });
+  }
+
+  seksjoner.push({
+    type: "tabell", tittel: "Lastfaktorer", kolonner: ["", "G ugunstig / gunstig", "Ledende", "Medvirkende"], hoyrejuster: [1, 2, 3],
+    rader: (["B1", "B2", "SLS"] as const).map((id) => {
+      const f = LASTFAKTORER[id];
+      return [id === "SLS" ? "SLS karakteristisk" : id, `${fmt(f.gSup, 2)} / ${fmt(f.gInf, 1)}`, id === "SLS" ? fmt(f.ledende, 1) : `${fmt(f.ledende, 2)} · KFI`, fmt(f.andre, 2)];
+    }),
+    fotnote: ren(KFI_GYLDIGHET),
+  });
+
+  const merknader = [...new Set(r.kombinasjoner.flatMap((k) => k.merknader))];
+  const uavklart = [
+    ...r.mangler,
+    // Avviket for medvirkende vind står i full lengde blant merknadene
+    ...r.grunner.filter((g) => g !== SAMLESTATUS_FORKLARING[r.status] && !g.startsWith("Faktor for vind")),
+    ...merknader,
+  ];
+  if (uavklart.length) seksjoner.push({ type: "liste", tittel: "Mangler og uavklarte forhold", punkter: [...new Set(uavklart)].map(ren) });
 
   return {
-    tittel: "Dimensjonerende laster og lastkombinasjoner",
-    undertittel: "Steg 3: Bruddgrense (B1/B2) og bruksgrense (karakteristisk) for tak med egenlast, snølast og vindlast.",
+    tittel: "Lastkombinasjoner",
+    undertittel: "B1, B2, oppløft og bruksgrense for bjelke som bærer halve husbredden.",
     standard: "NS-EN 1990 NA",
     prosjekt: d.prosjekt,
-    meta: [{ label: "Status", verdi: SAMLESTATUS_TEKST[r.status] }],
-    hovedresultat: { label: "Dimensjonerende last, bruddgrense (nedover)", verdi: r.uls.ned ? fmt(r.uls.ned.sum, 2) : "Ikke beregnet", enhet: r.uls.ned ? "kN/m²" : undefined },
-    nokkeltall: [
-      { label: "Bruksgrense, karakteristisk", verdi: r.sls.ned ? fmt(r.sls.ned.sum, 2) : "—", enhet: r.sls.ned ? "kN/m²" : undefined },
-      { label: "Oppløft, bruddgrense", verdi: r.uls.opp ? fmt(r.uls.opp.sum, 2) : "Ikke kontrollert", enhet: r.uls.opp ? "kN/m²" : undefined },
+    meta: [
+      { label: "Husbredde B", verdi: d.husbredde !== null ? `${fmt(d.husbredde, 2)} m` : "—" },
+      { label: "Lastbredde b = B/2", verdi: linje.lastbredde !== undefined ? `${fmt(linje.lastbredde, 2)} m` : "—" },
       { label: "Status", verdi: SAMLESTATUS_TEKST[r.status] },
     ],
-    merknader: [
-      `${SAMLESTATUS_TEKST[r.status]}: ${SAMLESTATUS_FORKLARING[r.status]}`,
-      ...r.grunner.filter((g) => g !== SAMLESTATUS_FORKLARING[r.status]).map(ren),
-      ...merknadsliste.map(ren),
+    hovedresultat: { label: sikker ? "Dimensjonerende last (størst av B1/B2)" : "Størst av B1/B2 (foreløpig)", verdi: r.uls.ned ? fmt(r.uls.ned.sum, 2) : "Ikke beregnet", enhet: r.uls.ned ? e : undefined },
+    nokkeltall: [
+      { label: "B1", verdi: verdi(b1) },
+      { label: "B2", verdi: verdi(b2) },
+      { label: "Oppløft", verdi: r.uls.opp ? verdi(r.uls.opp) : "Ikke kontrollert" },
+      { label: "SLS karakteristisk", verdi: verdi(r.sls.ned) },
     ],
+    merknader: [`${SAMLESTATUS_TEKST[r.status]}: ${SAMLESTATUS_FORKLARING[r.status]}`],
     seksjoner,
     metode: [
-      "B1 (6.10a): 1,35 · G + 1,05 · KFI · Q ledende + 1,05 · Q andre.",
-      "B2 (6.10b): 1,2 · G + 1,5 · KFI · Q ledende + 1,05 · Q andre.",
-      "Oppløft: 1,0 · G − faktor · KFI · W (vindsug ledende). Snølast tas ikke med når den virker gunstig.",
-      "Bruksgrense, karakteristisk (kategori A–D): 1,0 · G + 1,0 · Q ledende + 0,7 · Q andre.",
-      "Hver variabel last prøves som ledende. Største last nedover og største oppløft er dimensjonerende.",
-      ...(d.vind.vurdering === "oppgitt" && d.vind.flateTekst.startsWith("normalt") ? ["Vind normalt på takflaten: wh = w / cos² α (Konstruksjonsboka s. 28)."] : []),
+      "b = B / 2; q = qflate · b; G = gh · b + gbjelke.",
+      "B1: 1,35 · G + 1,05 · KFI · Q1 + 1,05 · Qi.  B2: 1,2 · G + 1,5 · KFI · Q1 + 1,05 · Qi.",
+      "Oppløft: 1,0 · G − faktor · KFI · W.  SLS karakteristisk: G + Q1 + 0,7 · Qi.",
+      "Hver variabel last prøvd som ledende; største B1/B2 er dimensjonerende.",
     ],
     forutsetninger: r.forutsetninger.map(ren),
     begrensninger: [
-      "KFI er bare oppgitt for pålitelighetsklasse 1 (0,9) og brukt som 1,0 for klasse 2 i kildegrunnlaget. Klasse 3 og 4 er ikke lagt inn.",
-      "Faktorene er hentet fra Konstruksjonsboka, som gjengir NS-EN 1990 NA. Gjeldende utgave av standarden er ikke kontrollert direkte.",
-      "Ingen dimensjonering av konstruksjonsdeler. Resultatene må kontrolleres av ansvarlig prosjekterende.",
+      "Hyppig og tilnærmet permanent kombinasjon er ikke med (ψ1/ψ2 uavklart).",
+      "Faktorene er fra Konstruksjonsboka; gjeldende NS-EN 1990 NA er ikke lest direkte.",
+      "Ingen dimensjonering av konstruksjonsdeler. Kontrolleres av ansvarlig prosjekterende.",
     ],
     referanser: [KILDE_NS_EN_1990, KILDE_KONSTRUKSJONSBOKA],
     filnavn: "",

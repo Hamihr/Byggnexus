@@ -15,8 +15,8 @@ import {
 } from "@/lib/beregninger/snolast";
 import { TAKKONSTRUKSJONER, TILLEGG, type Lastflate } from "@/lib/beregninger/egenlastTabell";
 import {
-  beregnKombinasjoner, vindTilHorisontal,
-  type Palitelighetsklasse, type Vindvurdering, type Kombinasjonsresultat,
+  beregnKombinasjoner, vindTilHorisontal, tilLinjelaster, KALKULATOR_PK,
+  type Vindvurdering, type Kombinasjonsresultat, type Linjelaster,
 } from "@/lib/beregninger/lastkombinasjoner";
 
 /* Skjemaverdier holdes som tekst (komma som desimalskille) og tolkes med lesTall. */
@@ -77,9 +77,10 @@ export function useLastgrunnlag() {
   const [lag, setLag] = useState<LagSkjema[]>([tomtLag("lag-1")]);
   const [lagFlate, setLagFlate] = useState<"skrå" | "horisontal">("skrå");
 
-  /* Steg 2–3: vind og pålitelighetsklasse */
+  /* Steg 2–3: vind og bjelke (husbredde) */
   const [vind, setVind] = useState<VindSkjema>(TOM_VIND);
-  const [pk, setPk] = useState<Palitelighetsklasse | "">("");
+  const [husbreddeTekst, setHusbreddeTekst] = useState("");
+  const [bjelkeTekst, setBjelkeTekst] = useState("");
 
   /* Hurtigberegning av kombinasjoner med egne verdier */
   const [kombKilde, setKombKilde] = useState<"grunnlag" | "egne">("egne");
@@ -97,13 +98,13 @@ export function useLastgrunnlag() {
   const draftData = useMemo(() => ({
     modus, steg, hurtigType,
     prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct,
-    egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, pk, kombKilde, gEgen, sEgen,
-  }), [modus, steg, hurtigType, prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct, egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, pk, kombKilde, gEgen, sEgen]);
+    egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, husbreddeTekst, bjelkeTekst, kombKilde, gEgen, sEgen,
+  }), [modus, steg, hurtigType, prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct, egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, husbreddeTekst, bjelkeTekst, kombKilde, gEgen, sEgen]);
   const handleDraftLoad = useCallback((d: Partial<typeof draftData>) => {
     const tekst = (v: unknown, sett: (x: string) => void) => { if (typeof v === "string") sett(v); };
     tekst(d.prosjekt, setProsjekt); tekst(d.kommuneTekst, setKommuneTekst); tekst(d.variant, setVariant); tekst(d.hoh, setHoh);
     tekst(d.alfaTekst, setAlfaTekst); tekst(d.ce, setCe); tekst(d.ct, setCt); tekst(d.konstruksjonId, setKonstruksjonId);
-    tekst(d.gEgen, setGEgen); tekst(d.sEgen, setSEgen);
+    tekst(d.gEgen, setGEgen); tekst(d.sEgen, setSEgen); tekst(d.husbreddeTekst, setHusbreddeTekst); tekst(d.bjelkeTekst, setBjelkeTekst);
     if (d.modus === "trinnvis" || d.modus === "hurtig") setModus(d.modus);
     if (d.steg === 1 || d.steg === 2 || d.steg === 3) setSteg(d.steg);
     if (d.hurtigType === "mark" || d.hurtigType === "tak" || d.hurtigType === "egenlast" || d.hurtigType === "kombinasjoner") setHurtigType(d.hurtigType);
@@ -119,7 +120,6 @@ export function useLastgrunnlag() {
     }
     if (d.lagFlate === "skrå" || d.lagFlate === "horisontal") setLagFlate(d.lagFlate);
     if (d.vind && typeof d.vind === "object") setVind({ ...TOM_VIND, ...d.vind });
-    if (d.pk === "" || d.pk === "PK1" || d.pk === "PK2" || d.pk === "PK3" || d.pk === "PK4") setPk(d.pk);
     if (d.kombKilde === "grunnlag" || d.kombKilde === "egne") setKombKilde(d.kombKilde);
   }, []);
   const lagring = useFirestoreDraft("snolast", user?.uid ?? null, draftData, handleDraftLoad);
@@ -211,10 +211,29 @@ export function useLastgrunnlag() {
   const brukEgne = modus === "hurtig" && hurtigType === "kombinasjoner" && kombKilde === "egne";
   const gKomb = brukEgne ? lesTall(gEgen) : gH;
   const sKomb = brukEgne ? lesTall(sEgen) : s;
+  /* Linjelast på bjelke med lastbredde b = B/2 (Konstruksjonsboka s. 33–37) */
+  const husbredde = lesTall(husbreddeTekst);
+  const egenvektBjelke = lesTall(bjelkeTekst);
+  const linje: Linjelaster = tilLinjelaster({ g: gKomb, s: sKomb, wTrykk, wSug, husbredde, egenvektBjelke });
+  const linjeOk = linje.status === "beregnet";
   const komb: Kombinasjonsresultat = beregnKombinasjoner({
-    g: gKomb, s: sKomb, pk: pk || null,
-    vind: { vurdering: vind.vurdering, trykk: wTrykk, sug: wSug, begrunnelse: vind.begrunnelse },
+    g: linjeOk ? linje.g! : null,
+    s: linjeOk ? linje.s! : null,
+    pk: KALKULATOR_PK,
+    enhet: "kN/m",
+    vind: { vurdering: vind.vurdering, trykk: linje.wTrykk, sug: linje.wSug, begrunnelse: vind.begrunnelse },
   });
+  if (linjeOk) komb.ikkeMed.unshift(...linje.ikkeMed);
+  else {
+    // Riktige meldinger om hva som mangler: egenlast, snølast og/eller husbredde
+    komb.mangler = [
+      ...(gKomb === null ? ["Egenlast g_h mangler."] : []),
+      ...(sKomb === null ? ["Snølast på tak s mangler."] : []),
+      ...linje.meldinger,
+    ];
+    komb.uls.meldinger = komb.mangler;
+    komb.sls.meldinger = komb.mangler;
+  }
   if (vindFeil.length) komb.mangler.push(...vindFeil.map((m) => `Vindlast: ${m}`));
 
   /* ─── Eksempel ─── */
@@ -224,7 +243,9 @@ export function useLastgrunnlag() {
     setForm("saltak"); setAlfaTekst("29"); setSnofangere(false); setCe("1,0"); setCt("1,0");
     setEgenMetode("lag"); setLagFlate("skrå");
     setLag([{ ...tomtLag("lag-1"), beskrivelse: "Taket, samlet egenlast", flatelast: "1,0" }]);
-    setVind(TOM_VIND); setPk("PK1");
+    setVind(TOM_VIND);
+    /* Limtredrageren i samme hus (s. 33–34): innvendig bredde 7,2 m, drager 140 × 500 mm GL30c (4 kN/m³ → 0,28 kN/m) */
+    setHusbreddeTekst("7,2"); setBjelkeTekst("0,28");
     setKombKilde("grunnlag");
   }, []);
 
@@ -236,14 +257,14 @@ export function useLastgrunnlag() {
     form, setForm, alfaTekst, setAlfaTekst, snofangere, setSnofangere, ce, setCe, ct, setCt,
     egenMetode, setEgenMetode, konstruksjonId, velgKonstruksjon, tillegg, veksleTillegg,
     lag, oppdaterLag, leggTilLag, fjernLag, lagFlate, setLagFlate,
-    vind, oppdaterVind, pk, setPk, kombKilde, setKombKilde, gEgen, setGEgen, sEgen, setSEgen,
+    vind, oppdaterVind, husbreddeTekst, setHusbreddeTekst, bjelkeTekst, setBjelkeTekst, kombKilde, setKombKilde, gEgen, setGEgen, sEgen, setSEgen,
     lagring, lastEksempel,
     /* beregnet */
     kommune, H, erOslo, varianter, valgtRad, grunnlag, mark, sk,
     alfa, mu, tak, s, skjev,
     konstruksjon, aktuelleTillegg, valgteTillegg, egen, egenH, gH,
     vindTrykk, vindSug, wTrykk, wSug,
-    brukEgne, gKomb, sKomb, komb,
+    brukEgne, gKomb, sKomb, husbredde, egenvektBjelke, linje, komb,
   };
 }
 
