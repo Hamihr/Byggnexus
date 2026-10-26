@@ -3,7 +3,7 @@ import SnolastKalkulator from "@/components/SnolastKalkulator";
 
 export const metadata: Metadata = {
   title: "Snølast på tak og mark",
-  description: "Under utvikling: takgeometri, egenlast og struktur for snølast på mark og tak. Snølastberegningen legges til når det faglige grunnlaget er verifisert.",
+  description: "Snølast på mark per kommune (tabell 3), snølast på tak med formfaktor etter takvinkel, og egenlast på tak etter Byggforsk 471.041 og 471.031.",
   alternates: { canonical: "/snolast" },
 };
 

@@ -114,32 +114,28 @@
 - Verifisert: `next build` uten nøkler → 24/24 sider; 18 ruter × PC/mobil uten feil; innloggingsmeldingen vises. tsc, eslint og 148/148 tester grønne.
 - Fortsatt anbefalt: huk av «Preview» for Firebase-variablene i Vercel (begge prosjekter), så innlogging også virker i forhåndsvisninger.
 
-# Snølast på tak og mark — versjon 1: grunnstruktur (2026-10-26)
+# Snølast på tak og mark (2026-10-26)
 
-## Arkitektur
-- Beregning: `src/lib/beregninger/snolast.ts` (ingen DOM). Hver del returnerer `Utfall` med status `beregnet` / `avventer-grunnlag` / `mangler-inndata` / `ugyldig`. Tall vises bare ved `beregnet`.
-- Brukergrensesnitt: `src/components/SnolastKalkulator.tsx` (seksjon A–F + resultatpanel G), `src/components/snolast/TakSkisse.tsx` (SVG), `src/components/snolast/Lastfelt.tsx` (symbol, statusmerke, parameterfelt).
-- Rute `/snolast`, ny kategori «Konstruksjon og laster», flagget `underUtvikling` gir merket «Under utvikling» på kortet.
-- Tester: `tests/snolast.test.ts` (11 tester, fasit regnet for hånd).
+## Grunnlag
+- Byggforsk 471.041 «Snølast på tak. Dimensjonerende laster» (v. 2.2), pkt. 13, 22, 23 og 3 (tabell 3 fra NS 3491-3).
+- Byggforsk 471.031 «Egenlaster for bygningsmaterialer, byggevarer og bygningsdeler» (2013), pkt. 2–4.
+- 471.041 er merket med at standardene er utgått (Eurokoder gjelder). Dette vises i kalkulatoren.
 
-## Implementert og testet
-- Takgeometri: pulttak tan α = h/b, saltak tan α = h/(b/2), flatt tak α = 0. Takfall-lengde, projisert takflate og takflate langs takfall.
-- Egenlast per lag: direkte verdi, eller g = γ·t (brukeren oppgir γ — ingen innebygde materialverdier). Sum vises bare når alle lag er gyldige.
-- Variable laster registreres med egen enhet (kN/m², kN/m, kN) og summeres ikke.
+## Implementert og testet (`src/lib/beregninger/snolast.ts`, `tests/snolast.test.ts`)
+- Tabell 3: alle 480 rader (`snolastTabell.ts`), kontrollert rad for rad mot 471.041 — ingen avvik i tallverdier.
+- s_k = s_k,0 + n·Δs_k ≤ s_k,maks, n = ⌈(H − H_g)/100⌉. Varianter («nær Trøndelag» o.l.) velges i egen liste.
+- Oslo: høydeintervaller tolket som H ≤ 150, ≤ 250, ≤ 350 og > 350 m (tabellen skriver «> 351»).
+- Rader uten H_g/Δs_k (Luster–Veitastrond, Luster–Jostedal): grunnverdien brukes uten høydetillegg, med melding.
+- Luster «nær Jostedalsbreen» har ingen s_k,0 i tabellen → ikke beregnet («Avventer faglig grunnlag»).
+- μ₁ etter fig. 23 a: 0,8 (α ≤ 30° eller snøfangere), 0,8·(60 − α)/30, 0 (α ≥ 60°). Flatt tak 0,8.
+  Eksempelet i pkt. 23 leser μ₁ = 0,5 av figuren for 42°; formelen gir 0,48.
+- s = μ·C_e·C_t·s_k, s_γ = 1,5·k_L·s (eksempelet gir 1,75 og 2,10 — testet). C_e og C_t står som 1,0 (pkt. 22), kan endres.
+- k_L: klasse 1 = 0,8, klasse 2 = 0,9, klasse 3/4 = 1,0 (471.041 gir ingen reduksjon for 3 og 4).
+- Egenlast: takkonstruksjoner tabell 42–46 med tillegg, eller lag for lag med verdier fra tabell 21–37.
+  Tretak (tabell 42) gjelder skrå flate → g_h = g / cos α. Massivtretak (tabell 46) er ikke entydig → ikke omregnet.
 
-## Avventer faglig grunnlag (ingen tall vises)
-- Snølast på mark s_k fra tabell 3: regelen for høyde over havet, H_g, Δs_k og s_k,maks, og betydningen av H_u.
-- Formfaktor μ, eksponeringsfaktor C_e og termisk faktor C_t.
-- Lastkombinasjoner, lastfaktorer og kombinasjonsfaktorer.
-
-## Fagstoff som trengs videre
-1. Metodeteksten i Byggforsk-anvisningen som forklarer hvordan s_k beregnes fra tabell 3, og hva H_u betyr.
-2. Hele tabell 3 (alle fylker). Tabellen bruker kommunenavn før kommunereformene, så vi må avklare hvordan nye kommuner håndteres.
-3. Formfaktorer μ for flatt tak, pulttak og saltak (figur/tabell), og eventuelle regler for snøopphopning.
-4. Verdier og regler for C_e og C_t.
-5. Bekreftelse av standardgrunnlag: tabellen er merket «Fra NS 3491-3». Den må kontrolleres mot NS-EN 1991-1-3 med nasjonalt tillegg.
-6. For lastkombinasjoner: grunnlaget i NS-EN 1990 med nasjonalt tillegg (lastfaktorer og ψ-faktorer).
-
-## Ikke med i versjon 1
-- PDF-eksport og lagring av prosjekt (kommer når beregningen er på plass).
-- Automatisk oppslag av kommune eller koordinater.
+## Neste steg
+- Lastkombinasjoner (pkt. 132/133) krever vindlast (471.043).
+- Snø ved oppbygg (pkt. 24), nivåforskjell (pkt. 25), takutstikk (pkt. 27).
+- PDF-rapport og lagring.
+- Eventuelt kontroll mot NS-EN 1991-1-3 med nasjonalt tillegg.

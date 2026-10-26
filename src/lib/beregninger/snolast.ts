@@ -1,42 +1,23 @@
 /**
  * Snølast på tak og mark — beregningsmodul (uavhengig av brukergrensesnittet).
  *
- * Versjon 1 er en grunnstruktur. Bare rene geometriske sammenhenger og
- * summering av brukeroppgitte laster med samme enhet er implementert.
- * Alt som krever normative verdier (snølast på mark, formfaktorer,
- * eksponerings- og termisk faktor, lastkombinasjoner) har status
- * «avventer-grunnlag» til fagstoffet er gjennomgått og verifisert.
+ * Grunnlag: SINTEF Byggforsk, Byggdetaljer 471.041 «Snølast på tak. Dimensjonerende
+ * laster» (2003, versjon 2.2), som bygger på NS 3491-3 og NS 3490. 471.041 er merket
+ * med at standardene er utgått; for prosjektering gjelder NS-EN 1991-1-3 med
+ * nasjonalt tillegg. Egenlaster: Byggdetaljer 471.031.
  *
  * Regler:
  * - Ingen skjulte standardverdier: manglende inndata gir status, aldri et tall.
- * - Laster med ulik fysisk betydning (areallast, linjelast, kraft) summeres aldri.
+ * - Laster med ulik fysisk betydning summeres ikke.
  * - Karakteristiske og dimensjonerende verdier holdes adskilt.
  */
+import { TABELL3, type Tabell3Rad } from "./snolastTabell.ts";
 
-/* ─── Enheter og lastverdier ─────────────────────────────── */
-
-/** Enheter som brukes i kalkulatoren. */
-export type Enhet = "kN/m²" | "kN/m" | "kN" | "kN/m³" | "m" | "mm" | "°";
-
-/** Om en lastverdi er karakteristisk eller dimensjonerende (med lastfaktor). */
-export type Lastnivå = "karakteristisk" | "dimensjonerende";
-
-/** En fysisk størrelse med enhet. */
-export interface Storrelse<E extends Enhet = Enhet> {
-  verdi: number;
-  enhet: E;
-}
-
-/** Areallast (kN/m²) med angitt lastnivå. */
-export interface Areallast extends Storrelse<"kN/m²"> {
-  nivå: Lastnivå;
-}
-
-/* ─── Beregningsstatus ────────────────────────────────────── */
+/* ─── Status ──────────────────────────────────────────────── */
 
 /**
  * - beregnet: formel er implementert og inndata er gyldige
- * - avventer-grunnlag: beregningsregel/verdier er ikke verifisert ennå
+ * - avventer-grunnlag: beregningsregel/verdier er ikke dokumentert for tilfellet
  * - mangler-inndata: nødvendige verdier er ikke fylt ut
  * - ugyldig: inndata er utenfor gyldig område
  */
@@ -52,6 +33,13 @@ export interface Utfall<T> {
 const beregnet = <T>(verdi: T, meldinger: string[] = []): Utfall<T> => ({ status: "beregnet", verdi, meldinger });
 const uten = <T>(status: Exclude<Status, "beregnet">, meldinger: string[]): Utfall<T> => ({ status, meldinger });
 
+export const STATUS_TEKST: Record<Status, string> = {
+  "beregnet": "Beregnet",
+  "avventer-grunnlag": "Avventer faglig grunnlag",
+  "mangler-inndata": "Mangler inndata",
+  "ugyldig": "Ugyldig inndata",
+};
+
 /** Tolker et skjemafelt. Tom streng eller ugyldig tall gir null (aldri 0). Godtar komma som desimalskille. */
 export function lesTall(tekst: string | number | null | undefined): number | null {
   if (typeof tekst === "number") return Number.isFinite(tekst) ? tekst : null;
@@ -62,173 +50,193 @@ export function lesTall(tekst: string | number | null | undefined): number | nul
   return Number.isFinite(n) ? n : null;
 }
 
-/* ─── Parametre (metadata til skjema og rapport) ──────────── */
-
-export type Parameterstatus = "dokumentert" | "avventer";
-
-export interface Parameter {
-  id: string;
-  symbol: string;
-  navn: string;
-  enhet: Enhet | "–";
-  hjelp: string;
-  kilde?: string;
-  status: Parameterstatus;
+/** Norsk tallformat med fast antall desimaler. */
+export function fmt(v: number, desimaler = 2): string {
+  return v.toLocaleString("nb-NO", { minimumFractionDigits: desimaler, maximumFractionDigits: desimaler });
 }
 
-const KILDE_TABELL3 =
-  "Byggforsk-anvisning «Snølast på tak. Dimensjonerende laster», tabell 3 (oppgitt «Fra NS 3491-3»). Gyldigheten mot gjeldende NS-EN 1991-1-3 med nasjonalt tillegg er ikke kontrollert.";
+export const KILDE_471041 = "SINTEF Byggforsk, Byggdetaljer 471.041 Snølast på tak. Dimensjonerende laster (2003), tabell 3 fra NS 3491-3";
 
-/**
- * Kolonnene i tabell 3 (kommunevise grunnlagsverdier). Bare symbol og enhet er
- * hentet fra tabellhodet; definisjoner og bruk venter på metodebeskrivelsen.
- */
-export const MARK_PARAMETRE: Parameter[] = [
-  { id: "sk0",    symbol: "s_k,0",   navn: "Grunnverdi for snølast på mark", enhet: "kN/m²", status: "avventer", kilde: KILDE_TABELL3,
-    hjelp: "Kolonne s_k,0 i tabell 3 for kommunen. Definisjon og bruk avventer metodebeskrivelsen." },
-  { id: "Hu",     symbol: "H_u",     navn: "Høyde",                          enhet: "m",     status: "avventer", kilde: KILDE_TABELL3,
-    hjelp: "Kolonne H_u i tabell 3. Betydningen av H_u er ikke avklart ennå." },
-  { id: "Hg",     symbol: "H_g",     navn: "Høyde",                          enhet: "m",     status: "avventer", kilde: KILDE_TABELL3,
-    hjelp: "Kolonne H_g i tabell 3. Definisjon og bruk avventer metodebeskrivelsen." },
-  { id: "dsk",    symbol: "Δs_k",    navn: "Tillegg",                        enhet: "kN/m²", status: "avventer", kilde: KILDE_TABELL3,
-    hjelp: "Kolonne Δs_k i tabell 3. Hvordan tillegget brukes avventer metodebeskrivelsen." },
-  { id: "skmaks", symbol: "s_k,maks", navn: "Øvre grense",                   enhet: "kN/m²", status: "avventer", kilde: KILDE_TABELL3,
-    hjelp: "Kolonne s_k,maks i tabell 3 («–» i tabellen betyr ingen verdi oppgitt). Bruk avventer metodebeskrivelsen." },
-];
+/* ─── Tabell 3: kommuner ──────────────────────────────────── */
 
-/** Faktorer fra snølast på mark til snølast på tak. Ingen verdier før fagstoffet er gjennomgått. */
-export const TAK_PARAMETRE: Parameter[] = [
-  { id: "mu", symbol: "μ",   navn: "Formfaktor for snølast",  enhet: "–", status: "avventer", hjelp: "Avhenger av takform og takvinkel. Verdier og regler avventer faglig grunnlag." },
-  { id: "Ce", symbol: "C_e", navn: "Eksponeringsfaktor",      enhet: "–", status: "avventer", hjelp: "Avhenger av vindeksponering. Verdier avventer faglig grunnlag." },
-  { id: "Ct", symbol: "C_t", navn: "Termisk faktor",          enhet: "–", status: "avventer", hjelp: "Avhenger av varmetap gjennom taket. Verdier avventer faglig grunnlag." },
-];
-
-/* ─── A/B: Sted og snølast på mark ───────────────────────── */
-
-export interface MarkInndata {
-  /** Byggestedets høyde over havet, m */
-  hoh: number | null;
+export interface Grunnlag {
   sk0: number | null;
   Hu: number | null;
   Hg: number | null;
   dsk: number | null;
-  /** null = ikke oppgitt i tabellen («–») */
   skmaks: number | null;
 }
 
-/** Kontrollerer at oppgitte tabellverdier er fysisk mulige. Endrer ingen verdier. */
-export function validerMark(inn: MarkInndata): string[] {
-  const feil: string[] = [];
-  if (inn.hoh !== null && inn.hoh < 0) feil.push("Høyde over havet kan ikke være negativ.");
-  for (const [k, navn] of [["sk0", "s_k,0"], ["dsk", "Δs_k"], ["skmaks", "s_k,maks"]] as const) {
-    const v = inn[k];
-    if (v !== null && v < 0) feil.push(`${navn} kan ikke være negativ.`);
+export interface KommuneRad extends Grunnlag {
+  fylke: string;
+  kommune: string;
+  /** Delområde i kommunen, eller null for kommunens hovedrad */
+  variant: string | null;
+}
+
+const tilRad = ([fylke, kommune, variant, sk0, Hu, Hg, dsk, skmaks]: Tabell3Rad): KommuneRad =>
+  ({ fylke, kommune, variant, sk0, Hu, Hg, dsk, skmaks });
+
+export const KOMMUNERADER: KommuneRad[] = TABELL3.map(tilRad);
+
+export interface Kommune {
+  /** Unik nøkkel: «fylke|kommune» (noen kommunenavn finnes i flere fylker) */
+  id: string;
+  kommune: string;
+  fylke: string;
+  /** Visningsnavn, med fylke når navnet ikke er unikt */
+  etikett: string;
+  rader: KommuneRad[];
+}
+
+export const KOMMUNER: Kommune[] = (() => {
+  const kart = new Map<string, Kommune>();
+  for (const r of KOMMUNERADER) {
+    const id = `${r.fylke}|${r.kommune}`;
+    const k = kart.get(id) ?? { id, kommune: r.kommune, fylke: r.fylke, etikett: r.kommune, rader: [] };
+    k.rader.push(r);
+    kart.set(id, k);
   }
-  for (const [k, navn] of [["Hu", "H_u"], ["Hg", "H_g"]] as const) {
-    const v = inn[k];
-    if (v !== null && v < 0) feil.push(`${navn} kan ikke være negativ.`);
-  }
-  return feil;
+  const liste = [...kart.values()];
+  const antall = new Map<string, number>();
+  for (const k of liste) antall.set(k.kommune, (antall.get(k.kommune) ?? 0) + 1);
+  for (const k of liste) if ((antall.get(k.kommune) ?? 0) > 1) k.etikett = `${k.kommune} (${k.fylke})`;
+  return liste.sort((a, b) => a.etikett.localeCompare(b.etikett, "nb"));
+})();
+
+/** Finner kommune på visningsnavn eller kommunenavn (uten hensyn til store/små bokstaver). */
+export function finnKommune(tekst: string): Kommune | undefined {
+  const t = tekst.trim().toLocaleLowerCase("nb");
+  if (!t) return undefined;
+  const eksakt = KOMMUNER.find((k) => k.etikett.toLocaleLowerCase("nb") === t);
+  if (eksakt) return eksakt;
+  const navn = KOMMUNER.filter((k) => k.kommune.toLocaleLowerCase("nb") === t);
+  return navn.length === 1 ? navn[0] : undefined;
+}
+
+/* ─── Snølast på mark (471.041 pkt. 3) ────────────────────── */
+
+export interface MarkResultat {
+  sk: number;
+  /** Antall påbegynte 100 m over H_g */
+  n: number;
+  /** s_k,0 + n·Δs_k før begrensning */
+  ubegrenset: number;
+  /** true når s_k,maks begrenser verdien */
+  begrenset: boolean;
 }
 
 /**
- * Karakteristisk snølast på mark s_k.
- * Metoden for å gå fra tabellverdiene til s_k er ikke dokumentert i materialet
- * som er gjennomgått, så funksjonen returnerer aldri et tall i denne versjonen.
+ * Karakteristisk snølast på mark:
+ *   s_k = s_k,0 + n · Δs_k ≤ s_k,maks,   n = (H − H_g)/100 rundet opp til nærmeste heltall.
+ * For H ≤ H_g gjelder grunnverdien (n = 0).
  */
-export function snolastPaMark(inn: MarkInndata): Utfall<Areallast> {
-  const feil = validerMark(inn);
-  if (feil.length) return uten("ugyldig", feil);
-  return uten("avventer-grunnlag", [
-    "Beregningsregelen for s_k ut fra tabell 3 (bruk av høyde over havet, H_g, Δs_k og s_k,maks) er ikke gjennomgått ennå.",
-  ]);
+export function snolastPaMark(g: Grunnlag, H: number | null): Utfall<MarkResultat> {
+  if (g.sk0 === null) {
+    return uten("avventer-grunnlag", ["Tabell 3 oppgir ingen grunnverdi s_k,0 for dette området. Snølasten må vurderes særskilt."]);
+  }
+  if (H !== null && H < 0) return uten("ugyldig", ["Høyde over havet kan ikke være negativ."]);
+  for (const [v, navn] of [[g.sk0, "s_k,0"], [g.dsk, "Δs_k"], [g.skmaks, "s_k,maks"], [g.Hg, "H_g"]] as const) {
+    if (v !== null && v < 0) return uten("ugyldig", [`${navn} kan ikke være negativ.`]);
+  }
+
+  // Ingen høydegrense eller tillegg i tabellen: grunnverdien gjelder uten høydetillegg
+  if (g.Hg === null || g.dsk === null) {
+    return beregnet(
+      { sk: g.sk0, n: 0, ubegrenset: g.sk0, begrenset: false },
+      ["Tabellen oppgir ingen høydegrense H_g eller tillegg Δs_k. Grunnverdien er brukt uten høydetillegg. For spesielt høye strøk bør snølasten vurderes særskilt."],
+    );
+  }
+  if (H === null) return uten("mangler-inndata", ["Byggestedets høyde over havet H mangler."]);
+
+  // Liten toleranse så f.eks. (350 − 250)/100 ikke rundes opp av flyttallsfeil
+  const n = H > g.Hg ? Math.ceil((H - g.Hg) / 100 - 1e-9) : 0;
+  const ubegrenset = g.sk0 + n * g.dsk;
+  const begrenset = g.skmaks !== null && ubegrenset > g.skmaks;
+  return beregnet({ sk: begrenset ? (g.skmaks as number) : ubegrenset, n, ubegrenset, begrenset });
 }
 
-/* ─── C: Takgeometri (ren geometri) ──────────────────────── */
+/**
+ * Oslo har bare høydeintervaller i tabell 3 (0–150, 151–250, 251–350, > 351 m.o.h.).
+ * Intervallene tolkes som H ≤ 150, ≤ 250, ≤ 350 og > 350 m.
+ */
+export function osloIntervall(rader: KommuneRad[], H: number | null): Utfall<KommuneRad> {
+  if (H === null) return uten("mangler-inndata", ["Byggestedets høyde over havet H mangler."]);
+  if (H < 0) return uten("ugyldig", ["Høyde over havet kan ikke være negativ."]);
+  const indeks = H <= 150 ? 0 : H <= 250 ? 1 : H <= 350 ? 2 : 3;
+  const rad = rader[indeks];
+  return rad ? beregnet(rad) : uten("avventer-grunnlag", ["Fant ikke høydeintervallet i tabellen."]);
+}
+
+/* ─── Formfaktor (471.041 pkt. 23) ────────────────────────── */
 
 export type Takform = "flatt" | "pulttak" | "saltak";
 
 export const TAKFORMER: { id: Takform; navn: string; beskrivelse: string }[] = [
-  { id: "flatt",   navn: "Flatt tak", beskrivelse: "Takflate uten fall i beregningen." },
-  { id: "pulttak", navn: "Pulttak",   beskrivelse: "Ett takfall over hele bredden b." },
-  { id: "saltak",  navn: "Saltak",    beskrivelse: "To like takfall som møtes i mønet midt på bredden." },
+  { id: "flatt",   navn: "Flatt tak", beskrivelse: "Formfaktoren er alltid μ = 0,8." },
+  { id: "pulttak", navn: "Pulttak",   beskrivelse: "Ett takfall. μ₁ avhenger av takvinkelen." },
+  { id: "saltak",  navn: "Saltak",    beskrivelse: "To takfall. μ₁ avhenger av takvinkelen; skjev last kontrolleres i tillegg." },
 ];
 
-export interface GeometriInndata {
-  form: Takform;
-  /** Bredde på tvers av mønet (horisontalt), m */
-  bredde: number | null;
-  /** Lengde langs mønet, m */
-  lengde: number | null;
-  /** Høydeforskjell fra takfot til møne/høyeste punkt, m (ikke brukt for flatt tak) */
-  hoyde: number | null;
+export interface Formfaktor {
+  mu: number;
+  /** Hvilken regel i pkt. 23 som er brukt */
+  regel: string;
 }
-
-export interface Geometri {
-  /** Takvinkel α, grader */
-  vinkel: number;
-  /** Horisontal lengde for ett takfall, m */
-  horisontalPerFall: number;
-  /** Lengde langs takfallet (fra takfot til møne) for ett takfall, m */
-  skraLengdePerFall: number;
-  antallFall: 1 | 2;
-  /** Takflate projisert på horisontalplanet, m² */
-  projisertAreal: number;
-  /** Takflate målt langs takfallene, m² */
-  takflateAreal: number;
-}
-
-const tilGrader = (rad: number) => (rad * 180) / Math.PI;
 
 /**
- * Takvinkel og flater ut fra bredde, lengde og høyde.
- * Pulttak: tan α = h / b.  Saltak: tan α = h / (b/2).  Flatt tak: α = 0.
+ * Formfaktor μ₁ for saltak og pulttak (fig. 23 a), og μ for flatt tak:
+ *   α ≤ 30° eller snøfangere: 0,8 · 30° < α < 60°: 0,8 · (60 − α)/30 · α ≥ 60°: 0 · flatt tak: 0,8
  */
-export function beregnGeometri(inn: GeometriInndata): Utfall<Geometri> {
+export function formfaktor(form: Takform, alfa: number | null, snofangere: boolean): Utfall<Formfaktor> {
+  if (form === "flatt") return beregnet({ mu: 0.8, regel: "Flatt tak: μ = 0,8." });
+  if (alfa === null) return uten("mangler-inndata", ["Takvinkel α mangler."]);
+  if (alfa < 0 || alfa >= 90) return uten("ugyldig", ["Takvinkelen må være mellom 0° og 90°."]);
+  if (snofangere) return beregnet({ mu: 0.8, regel: "Tak med snøfangere: μ₁ = 0,8." });
+  if (alfa <= 30) return beregnet({ mu: 0.8, regel: "α ≤ 30°: μ₁ = 0,8." });
+  if (alfa >= 60) return beregnet({ mu: 0, regel: "α ≥ 60°: all snø regnes å rase av, μ₁ = 0." });
+  return beregnet({ mu: (0.8 * (60 - alfa)) / 30, regel: "30° < α < 60°: μ₁ = 0,8 · (60 − α) / 30 (lineært etter fig. 23 a)." });
+}
+
+/* ─── Snølast på tak (471.041 pkt. 22 og 132) ─────────────── */
+
+export const PALITELIGHETSKLASSER: { id: string; navn: string; kL: number; merknad: string }[] = [
+  { id: "1", navn: "Pålitelighetsklasse 1", kL: 0.8, merknad: "Småhus, mindre lagerbygg, taktekning m.m." },
+  { id: "2", navn: "Pålitelighetsklasse 2", kL: 0.9, merknad: "De fleste kontorer, skoler, boligbygg." },
+  { id: "3", navn: "Pålitelighetsklasse 3 eller 4", kL: 1.0, merknad: "471.041 gir ingen reduksjonsfaktor for klasse 3 og 4." },
+];
+
+export interface TakInndata {
+  mu: number;
+  Ce: number | null;
+  Ct: number | null;
+  sk: number;
+  kL: number | null;
+}
+
+export interface TakResultat {
+  /** Karakteristisk snølast på tak, kN/m² horisontalprojeksjon (bruksgrense, lastfaktor 1,0) */
+  s: number;
+  /** Dimensjonerende snølast i bruddgrensetilstanden, s_γ = 1,5 · k_L · s */
+  sGamma: number;
+}
+
+/** s = μ · C_e · C_t · s_k  og  s_γ = 1,5 · k_L · s (snø som største variable last). */
+export function snolastPaTak(inn: TakInndata): Utfall<TakResultat> {
   const mangler: string[] = [];
-  if (inn.bredde === null) mangler.push("Bredde b mangler.");
-  if (inn.lengde === null) mangler.push("Lengde L mangler.");
-  if (inn.form !== "flatt" && inn.hoyde === null) mangler.push("Høyde h mangler.");
+  if (inn.Ce === null) mangler.push("Eksponeringsfaktor C_e mangler.");
+  if (inn.Ct === null) mangler.push("Termisk faktor C_t mangler.");
+  if (inn.kL === null) mangler.push("Velg pålitelighetsklasse (k_L).");
   if (mangler.length) return uten("mangler-inndata", mangler);
-
-  const b = inn.bredde as number;
-  const L = inn.lengde as number;
-  const h = inn.form === "flatt" ? 0 : (inn.hoyde as number);
-
   const feil: string[] = [];
-  if (b <= 0) feil.push("Bredde b må være større enn 0.");
-  if (L <= 0) feil.push("Lengde L må være større enn 0.");
-  if (h < 0) feil.push("Høyde h kan ikke være negativ.");
+  if ((inn.Ce as number) <= 0) feil.push("C_e må være større enn 0.");
+  if ((inn.Ct as number) <= 0) feil.push("C_t må være større enn 0.");
   if (feil.length) return uten("ugyldig", feil);
-
-  const antallFall: 1 | 2 = inn.form === "saltak" ? 2 : 1;
-  const horisontalPerFall = b / antallFall;
-  const skraLengdePerFall = Math.hypot(horisontalPerFall, h);
-  return beregnet({
-    vinkel: tilGrader(Math.atan2(h, horisontalPerFall)),
-    horisontalPerFall,
-    skraLengdePerFall,
-    antallFall,
-    projisertAreal: b * L,
-    takflateAreal: antallFall * skraLengdePerFall * L,
-  });
+  const s = inn.mu * (inn.Ce as number) * (inn.Ct as number) * inn.sk;
+  return beregnet({ s, sGamma: 1.5 * (inn.kL as number) * s });
 }
 
-/* ─── D: Snølast på tak ──────────────────────────────────── */
-
-/**
- * Snølast på tak. Krever s_k og faktorene i TAK_PARAMETRE, som ikke er
- * verifisert ennå. Returnerer aldri et tall i denne versjonen.
- */
-export function snolastPaTak(mark: Utfall<Areallast>, geometri: Utfall<Geometri>): Utfall<Areallast> {
-  const meldinger: string[] = [];
-  if (geometri.status !== "beregnet") meldinger.push("Takgeometrien er ikke fullstendig.");
-  if (mark.status !== "beregnet") meldinger.push("Snølast på mark s_k er ikke beregnet.");
-  meldinger.push("Regler for formfaktor μ, eksponeringsfaktor C_e og termisk faktor C_t avventer faglig grunnlag.");
-  return uten("avventer-grunnlag", meldinger);
-}
-
-/* ─── E: Egenlast ─────────────────────────────────────────── */
+/* ─── Egenlast (471.031) ──────────────────────────────────── */
 
 export type EgenlastMetode = "direkte" | "tetthet";
 
@@ -240,18 +248,15 @@ export interface EgenlastLag {
   flatelast: number | null;
   /** Tykkelse, mm */
   tykkelse: number | null;
-  /** Tyngdetetthet, kN/m³ (oppgis av brukeren — ingen innebygde materialverdier) */
+  /** Tyngdetetthet, kN/m³ */
   tyngdetetthet: number | null;
 }
 
-/**
- * Karakteristisk flatelast for ett lag, kN/m².
- * Direkte: brukerens verdi.  Fra tetthet: g = γ · t, med t i meter (t[mm] / 1000).
- */
+/** Flatelast for ett lag, kN/m². Fra tetthet: g = γ · t, med t i meter (471.031 pkt. 31). */
 export function flatelastForLag(lag: EgenlastLag): Utfall<number> {
   if (lag.metode === "direkte") {
-    if (lag.flatelast === null) return uten("mangler-inndata", ["Flatelast mangler."]);
-    if (lag.flatelast < 0) return uten("ugyldig", ["Flatelast kan ikke være negativ."]);
+    if (lag.flatelast === null) return uten("mangler-inndata", ["Egenlast mangler."]);
+    if (lag.flatelast < 0) return uten("ugyldig", ["Egenlast kan ikke være negativ."]);
     return beregnet(lag.flatelast);
   }
   const mangler: string[] = [];
@@ -265,70 +270,24 @@ export function flatelastForLag(lag: EgenlastLag): Utfall<number> {
   return beregnet(((lag.tyngdetetthet as number) * (lag.tykkelse as number)) / 1000);
 }
 
-export interface EgenlastSum {
-  /** Sum karakteristisk egenlast, kN/m² takflate */
-  gk: Areallast;
-  perLag: { id: string; beskrivelse: string; gk: number }[];
+/** Summerer lagene. Summen vises bare når alle lag er gyldige, så et ufullstendig lag ikke gir for lav sum. */
+export function summerEgenlast(lag: EgenlastLag[]): Utfall<number> {
+  if (lag.length === 0) return uten("mangler-inndata", ["Ingen lag er lagt inn."]);
+  const r = lag.map((l) => ({ l, u: flatelastForLag(l) }));
+  const navn = (l: EgenlastLag, i: number) => l.beskrivelse || `Lag ${i + 1}`;
+  const ugyldige = r.filter((x) => x.u.status === "ugyldig");
+  if (ugyldige.length) return uten("ugyldig", ugyldige.map((x) => `${navn(x.l, r.indexOf(x))}: ${x.u.meldinger.join(" ")}`));
+  const mangler = r.filter((x) => x.u.status !== "beregnet");
+  if (mangler.length) return uten("mangler-inndata", mangler.map((x) => `${navn(x.l, r.indexOf(x))}: ${x.u.meldinger.join(" ")}`));
+  return beregnet(r.reduce((s, x) => s + (x.u.verdi as number), 0));
 }
 
 /**
- * Summerer karakteristisk egenlast (kN/m² takflate). Summen vises bare når
- * alle lag er gyldige, slik at et ufullstendig lag ikke gir en for lav sum.
+ * Egenlast angitt for skrå takflate regnet om til horisontalprojeksjon:
+ *   g_h = g / cos α   (471.031 pkt. 41)
  */
-export function summerEgenlast(lag: EgenlastLag[]): Utfall<EgenlastSum> {
-  if (lag.length === 0) return uten("mangler-inndata", ["Ingen lag er lagt inn."]);
-  const resultater = lag.map((l) => ({ l, r: flatelastForLag(l) }));
-  const ugyldige = resultater.filter((x) => x.r.status === "ugyldig");
-  if (ugyldige.length) return uten("ugyldig", ugyldige.map((x) => `${x.l.beskrivelse || "Lag uten navn"}: ${x.r.meldinger.join(" ")}`));
-  const mangler = resultater.filter((x) => x.r.status !== "beregnet");
-  if (mangler.length) return uten("mangler-inndata", mangler.map((x) => `${x.l.beskrivelse || "Lag uten navn"}: ${x.r.meldinger.join(" ")}`));
-  const perLag = resultater.map((x) => ({ id: x.l.id, beskrivelse: x.l.beskrivelse, gk: x.r.verdi as number }));
-  const sum = perLag.reduce((s, x) => s + x.gk, 0);
-  return beregnet({ gk: { verdi: sum, enhet: "kN/m²", nivå: "karakteristisk" }, perLag });
+export function tilHorisontal(g: number, alfa: number | null): Utfall<number> {
+  if (alfa === null) return uten("mangler-inndata", ["Takvinkel α mangler for omregning til horisontalprojeksjon."]);
+  if (alfa < 0 || alfa >= 90) return uten("ugyldig", ["Takvinkelen må være mellom 0° og 90°."]);
+  return beregnet(g / Math.cos((alfa * Math.PI) / 180));
 }
-
-/* ─── F: Variable laster ──────────────────────────────────── */
-
-export type VariabelLasttype = "nyttelast" | "vindlast" | "annen";
-
-export const VARIABLE_LASTTYPER: { id: VariabelLasttype; navn: string }[] = [
-  { id: "nyttelast", navn: "Nyttelast" },
-  { id: "vindlast",  navn: "Vindlast" },
-  { id: "annen",     navn: "Annen variabel last" },
-];
-
-export interface VariabelLast {
-  id: string;
-  beskrivelse: string;
-  type: VariabelLasttype;
-  /** Karakteristisk verdi */
-  verdi: number | null;
-  enhet: "kN/m²" | "kN/m" | "kN";
-}
-
-/** Kontrollerer en variabel last. Variable laster summeres ikke — kombinasjon avventer faglig grunnlag. */
-export function validerVariabelLast(last: VariabelLast): Utfall<Storrelse> {
-  if (last.verdi === null) return uten("mangler-inndata", ["Verdi mangler."]);
-  return beregnet({ verdi: last.verdi, enhet: last.enhet });
-}
-
-/** Lastkombinasjoner (bruddgrense/bruksgrense). Ikke implementert før metoden er fastlagt. */
-export function lastkombinasjoner(): Utfall<never> {
-  return uten("avventer-grunnlag", [
-    "Lastkombinasjoner, lastfaktorer og kombinasjonsfaktorer avventer faglig grunnlag. Variable laster summeres ikke.",
-  ]);
-}
-
-/* ─── Formatering ─────────────────────────────────────────── */
-
-/** Norsk tallformat med fast antall desimaler (komma som desimalskille). */
-export function fmt(v: number, desimaler = 2): string {
-  return v.toLocaleString("nb-NO", { minimumFractionDigits: desimaler, maximumFractionDigits: desimaler });
-}
-
-export const STATUS_TEKST: Record<Status, string> = {
-  "beregnet": "Beregnet",
-  "avventer-grunnlag": "Avventer faglig grunnlag",
-  "mangler-inndata": "Mangler inndata",
-  "ugyldig": "Ugyldig inndata",
-};

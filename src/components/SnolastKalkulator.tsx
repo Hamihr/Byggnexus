@@ -2,32 +2,38 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  CalculatorLayout, Panel, Field, FieldGrid, Input, Segmented, Button, Alert,
-  ResultPanel, ResultRow, SectionLabel, TABLE_CONTROL,
+  CalculatorLayout, Panel, Field, FieldGrid, Input, Select, Segmented, Button, Alert,
+  ResultPanel, ResultValue, ResultRow, SectionLabel, TABLE_CONTROL,
 } from "@/components/ui";
 import TakSkisse from "@/components/snolast/TakSkisse";
-import { MedSymboler, ParameterFelt, ParameterRad, StatusMerke, Symbol, tallfeil } from "@/components/snolast/Lastfelt";
+import { Faktor, MedSymboler, StatusMerke, Symbol, Tallfelt, tallfeil } from "@/components/snolast/Lastfelt";
 import {
-  MARK_PARAMETRE, TAK_PARAMETRE, TAKFORMER, VARIABLE_LASTTYPER,
-  lesTall, beregnGeometri, snolastPaMark, snolastPaTak, summerEgenlast, flatelastForLag,
-  validerVariabelLast, lastkombinasjoner, fmt,
-  type Takform, type EgenlastLag, type EgenlastMetode, type VariabelLast, type VariabelLasttype, type Status,
+  KOMMUNER, PALITELIGHETSKLASSER, TAKFORMER, KILDE_471041,
+  lesTall, finnKommune, snolastPaMark, osloIntervall, formfaktor, snolastPaTak,
+  flatelastForLag, summerEgenlast, tilHorisontal, fmt,
+  type Grunnlag, type Takform, type EgenlastLag, type EgenlastMetode, type Status, type Utfall,
 } from "@/lib/beregninger/snolast";
+import {
+  TAKKONSTRUKSJONER, TILLEGG, BYGGEVARER, MATERIALER, KILDE_471031, type Lastflate,
+} from "@/lib/beregninger/egenlastTabell";
 
 /* Skjemaverdier holdes som tekst (komma som desimalskille) og tolkes med lesTall. */
-type Tekst<T> = { [K in keyof T]: T[K] extends number | null ? string : T[K] };
-type LagSkjema = Tekst<EgenlastLag>;
-type VarSkjema = Tekst<VariabelLast>;
-
-const tomtLag = (id: string): LagSkjema => ({ id, beskrivelse: "", metode: "direkte", flatelast: "", tykkelse: "", tyngdetetthet: "" });
+type LagSkjema = { id: string; beskrivelse: string; metode: EgenlastMetode; flatelast: string; tykkelse: string; tyngdetetthet: string; kilde: string };
+const tomtLag = (id: string): LagSkjema => ({ id, beskrivelse: "", metode: "direkte", flatelast: "", tykkelse: "", tyngdetetthet: "", kilde: "" });
 const tilLag = (l: LagSkjema): EgenlastLag => ({
-  ...l, flatelast: lesTall(l.flatelast), tykkelse: lesTall(l.tykkelse), tyngdetetthet: lesTall(l.tyngdetetthet),
+  id: l.id, beskrivelse: l.beskrivelse, metode: l.metode,
+  flatelast: lesTall(l.flatelast), tykkelse: lesTall(l.tykkelse), tyngdetetthet: lesTall(l.tyngdetetthet),
 });
-const tilVar = (v: VarSkjema): VariabelLast => ({ ...v, verdi: lesTall(v.verdi) });
+const tallTekst = (v: number) => v.toLocaleString("nb-NO", { maximumFractionDigits: 3 });
+const intervall = (min: number, maks: number) => (min === maks ? tallTekst(min) : `${tallTekst(min)}–${tallTekst(maks)}`);
 
-/* Kolonner for lastradene på PC (på mobil vises hver rad som et kort med etiketter) */
-const LAG_RUTER = "sm:grid-cols-[minmax(0,1fr)_9.5rem_6.5rem_6.5rem_6.5rem_2.25rem]";
-const VAR_RUTER = "sm:grid-cols-[minmax(0,1fr)_11rem_6.5rem_6.5rem_2.25rem]";
+const LAG_RUTER = "sm:grid-cols-[minmax(0,1fr)_10rem_6.5rem_6.5rem_6.5rem_2.25rem]";
+const GRUPPER = [...new Set(TAKKONSTRUKSJONER.map((k) => k.gruppe))];
+const FLATE_TEKST: Record<Lastflate, string> = {
+  "skrå": "skrå takflate",
+  "horisontal": "horisontal takflate",
+  "uavklart": "ikke entydig angitt",
+};
 
 /** Celle i en lastrad. Etiketten vises bare på mobil (på PC står den i kolonnetittelen). */
 function Celle({ etikett, bred, children }: { etikett: string; bred?: boolean; children: ReactNode }) {
@@ -39,7 +45,7 @@ function Celle({ etikett, bred, children }: { etikett: string; bred?: boolean; c
   );
 }
 
-/** Seksjonstittel med bokstav (A–F), slik at rapport og skjema kan henvise til hverandre. */
+/** Seksjonstittel med bokstav, slik at resultat og skjema kan henvise til hverandre. */
 function Steg({ bokstav, children }: { bokstav: string; children: ReactNode }) {
   return (
     <span className="flex items-center gap-2.5">
@@ -49,363 +55,446 @@ function Steg({ bokstav, children }: { bokstav: string; children: ReactNode }) {
   );
 }
 
-export default function SnolastKalkulator() {
-  /* A: Prosjekt og sted */
-  const [prosjekt, setProsjekt] = useState("");
-  const [sted, setSted] = useState("");
-  const [kommune, setKommune] = useState("");
-  const [koordinater, setKoordinater] = useState("");
-  const [hoh, setHoh] = useState("");
-
-  /* B: Snølast på mark (tabellverdier lest manuelt) */
-  const [mark, setMark] = useState<Record<string, string>>({ sk0: "", Hu: "", Hg: "", dsk: "", skmaks: "" });
-
-  /* C: Takgeometri */
-  const [form, setForm] = useState<Takform>("saltak");
-  const [bredde, setBredde] = useState("");
-  const [lengde, setLengde] = useState("");
-  const [hoyde, setHoyde] = useState("");
-
-  /* E: Egenlast og F: variable laster */
-  const teller = useRef(1);
-  const nyId = (p: string) => `${p}-${++teller.current}`;
-  const [lag, setLag] = useState<LagSkjema[]>([tomtLag("lag-1")]);
-  const [variable, setVariable] = useState<VarSkjema[]>([]);
-
-  const oppdaterLag = (id: string, endring: Partial<LagSkjema>) => setLag((l) => l.map((x) => (x.id === id ? { ...x, ...endring } : x)));
-  const oppdaterVar = (id: string, endring: Partial<VarSkjema>) => setVariable((l) => l.map((x) => (x.id === id ? { ...x, ...endring } : x)));
-
-  /* Beregninger — all logikk ligger i lib/beregninger/snolast.ts */
-  const markInn = useMemo(() => ({
-    hoh: lesTall(hoh), sk0: lesTall(mark.sk0), Hu: lesTall(mark.Hu), Hg: lesTall(mark.Hg), dsk: lesTall(mark.dsk), skmaks: lesTall(mark.skmaks),
-  }), [hoh, mark]);
-  const markUtfall = useMemo(() => snolastPaMark(markInn), [markInn]);
-  const geometri = useMemo(
-    () => beregnGeometri({ form, bredde: lesTall(bredde), lengde: lesTall(lengde), hoyde: lesTall(hoyde) }),
-    [form, bredde, lengde, hoyde],
+function Meldinger({ utfall }: { utfall: Utfall<unknown> }) {
+  if (utfall.meldinger.length === 0) return null;
+  return (
+    <ul className="list-disc pl-4 text-[0.8125rem] text-steel-700 space-y-0.5">
+      {utfall.meldinger.map((m) => <li key={m}><MedSymboler tekst={m} /></li>)}
+    </ul>
   );
-  const takUtfall = useMemo(() => snolastPaTak(markUtfall, geometri), [markUtfall, geometri]);
-  const egenlast = useMemo(() => summerEgenlast(lag.map(tilLag)), [lag]);
-  const kombinasjon = lastkombinasjoner();
-  const variableGyldige = variable.map(tilVar).filter((v) => validerVariabelLast(v).status === "beregnet");
+}
 
-  const g = geometri.status === "beregnet" ? geometri.verdi! : null;
-  const markFeil = markUtfall.status === "ugyldig" ? markUtfall.meldinger : [];
+export default function SnolastKalkulator() {
+  /* A: Prosjekt og byggested */
+  const [prosjekt, setProsjekt] = useState("");
+  const [kommuneTekst, setKommuneTekst] = useState("");
+  const [variant, setVariant] = useState("");
+  const [hoh, setHoh] = useState("");
+  const [kildeMark, setKildeMark] = useState<"tabell" | "manuell">("tabell");
+  const [manuell, setManuell] = useState({ sk0: "", Hg: "", dsk: "", skmaks: "" });
 
-  const deler: { navn: ReactNode; status: Status; verdi?: ReactNode }[] = [
-    { navn: <>Snølast på mark <Symbol s="s_k" /></>, status: markUtfall.status },
-    { navn: <>Takvinkel <Symbol s="α" /></>, status: geometri.status, verdi: g ? `${fmt(g.vinkel, 1)}°` : undefined },
-    { navn: <>Snølast på tak <Symbol s="s" /></>, status: takUtfall.status },
-    { navn: <>Egenlast <Symbol s="g_k" /></>, status: egenlast.status, verdi: egenlast.verdi ? `${fmt(egenlast.verdi.gk.verdi)} kN/m²` : undefined },
-    { navn: "Lastkombinasjoner", status: kombinasjon.status },
+  /* C: Tak */
+  const [form, setForm] = useState<Takform>("saltak");
+  const [alfaTekst, setAlfaTekst] = useState("");
+  const [snofangere, setSnofangere] = useState(false);
+  const [ce, setCe] = useState("1,0");
+  const [ct, setCt] = useState("1,0");
+  const [klasse, setKlasse] = useState("");
+
+  /* D: Egenlast */
+  const [egenMetode, setEgenMetode] = useState<"konstruksjon" | "lag">("konstruksjon");
+  const [konstruksjonId, setKonstruksjonId] = useState("");
+  const [tillegg, setTillegg] = useState<string[]>([]);
+  const teller = useRef(1);
+  const [lag, setLag] = useState<LagSkjema[]>([tomtLag("lag-1")]);
+  const [lagFlate, setLagFlate] = useState<"skrå" | "horisontal">("skrå");
+  const oppdaterLag = (id: string, endring: Partial<LagSkjema>) => setLag((l) => l.map((x) => (x.id === id ? { ...x, ...endring } : x)));
+
+  /* ─── Snølast på mark ─── */
+  const kommune = finnKommune(kommuneTekst);
+  const H = lesTall(hoh);
+  const erOslo = kommune?.kommune === "Oslo";
+  const varianter = kommune && !erOslo ? kommune.rader.filter((r) => r.variant) : [];
+  const osloRad = erOslo ? osloIntervall(kommune.rader, H) : null;
+  const valgtRad = kommune
+    ? erOslo ? osloRad?.verdi ?? null : kommune.rader.find((r) => (r.variant ?? "") === variant) ?? kommune.rader[0]
+    : null;
+
+  const grunnlag: Grunnlag | null = kildeMark === "manuell"
+    ? { sk0: lesTall(manuell.sk0), Hu: null, Hg: lesTall(manuell.Hg), dsk: lesTall(manuell.dsk), skmaks: lesTall(manuell.skmaks) }
+    : valgtRad;
+
+  // Billig beregning — regnes direkte ved hver endring
+  const mark: Utfall<{ sk: number; n: number; ubegrenset: number; begrenset: boolean }> = (() => {
+    if (kildeMark === "tabell") {
+      if (!kommuneTekst.trim()) return { status: "mangler-inndata", meldinger: ["Skriv inn kommunen."] };
+      if (!kommune) return { status: "mangler-inndata", meldinger: ["Fant ikke kommunen i tabell 3. Bruk kommunenavn fra før 2020, eller oppgi verdiene manuelt."] };
+      if (osloRad && osloRad.status !== "beregnet") return { status: osloRad.status, meldinger: osloRad.meldinger };
+    } else if (grunnlag?.sk0 === null) {
+      return { status: "mangler-inndata", meldinger: ["Grunnverdi s_k,0 mangler."] };
+    }
+    if (!grunnlag) return { status: "mangler-inndata", meldinger: ["Velg kommune."] };
+    return snolastPaMark(erOslo ? { ...grunnlag, Hg: null, dsk: null } : grunnlag, H);
+  })();
+  const sk = mark.status === "beregnet" ? mark.verdi!.sk : null;
+
+  /* ─── Snølast på tak ─── */
+  const alfa = form === "flatt" ? 0 : lesTall(alfaTekst);
+  const mu = formfaktor(form, form === "flatt" ? null : alfa, snofangere);
+  const kL = PALITELIGHETSKLASSER.find((k) => k.id === klasse)?.kL ?? null;
+  const tak: Utfall<{ s: number; sGamma: number }> =
+    sk === null ? { status: mark.status === "ugyldig" ? "ugyldig" : mark.status === "avventer-grunnlag" ? "avventer-grunnlag" : "mangler-inndata", meldinger: ["Snølast på mark s_k er ikke beregnet."] }
+    : mu.status !== "beregnet" ? { status: mu.status, meldinger: mu.meldinger }
+    : snolastPaTak({ mu: mu.verdi!.mu, Ce: lesTall(ce), Ct: lesTall(ct), sk, kL });
+  const s = tak.status === "beregnet" ? tak.verdi!.s : null;
+
+  /* ─── Egenlast på tak ─── */
+  const konstruksjon = TAKKONSTRUKSJONER.find((k) => k.id === konstruksjonId);
+  const aktuelleTillegg = konstruksjon ? TILLEGG.filter((t) => t.gjelder.includes(konstruksjon.id)) : [];
+  const valgteTillegg = aktuelleTillegg.filter((t) => tillegg.includes(t.id));
+  const lagSum = useMemo(() => summerEgenlast(lag.map(tilLag)), [lag]);
+
+  const egen: Utfall<{ g: number; flate: Lastflate }> = egenMetode === "konstruksjon"
+    ? konstruksjon
+      ? { status: "beregnet", meldinger: [], verdi: { g: konstruksjon.g + valgteTillegg.reduce((a, t) => a + t.g, 0), flate: konstruksjon.flate } }
+      : { status: "mangler-inndata", meldinger: ["Velg takkonstruksjon."] }
+    : lagSum.status === "beregnet"
+      ? { status: "beregnet", meldinger: [], verdi: { g: lagSum.verdi!, flate: lagFlate } }
+      : { status: lagSum.status, meldinger: lagSum.meldinger };
+
+  const egenH: Utfall<number> = egen.status !== "beregnet"
+    ? { status: egen.status, meldinger: egen.meldinger }
+    : egen.verdi!.flate === "horisontal" ? { status: "beregnet", meldinger: [], verdi: egen.verdi!.g }
+    : egen.verdi!.flate === "uavklart"
+      ? { status: "avventer-grunnlag", meldinger: ["471.031 angir ikke entydig om massivtretak (tabell 46) gjelder skrå eller horisontal flate. Omregning er ikke gjort."] }
+      : tilHorisontal(egen.verdi!.g, alfa);
+  const gH = egenH.status === "beregnet" ? egenH.verdi! : null;
+
+  const velgKonstruksjon = (id: string) => { setKonstruksjonId(id); setTillegg([]); };
+  const veksleTillegg = (id: string, gruppe?: string) => setTillegg((liste) => {
+    if (liste.includes(id)) return liste.filter((x) => x !== id);
+    const utenGruppe = gruppe ? liste.filter((x) => TILLEGG.find((t) => t.id === x)?.gruppe !== gruppe) : liste;
+    return [...utenGruppe, id];
+  });
+
+  const deler: { navn: ReactNode; status: Status; verdi?: string }[] = [
+    { navn: <>Snølast på mark <Symbol s="s_k" /></>, status: mark.status, verdi: sk !== null ? `${fmt(sk)} kN/m²` : undefined },
+    { navn: <>Formfaktor <Symbol s={form === "flatt" ? "μ" : "μ_1"} /></>, status: mu.status, verdi: mu.verdi ? fmt(mu.verdi.mu) : undefined },
+    { navn: <>Snølast på tak <Symbol s="s" /></>, status: tak.status, verdi: s !== null ? `${fmt(s)} kN/m²` : undefined },
+    { navn: <>Egenlast på tak <Symbol s="g" /></>, status: egenH.status, verdi: gH !== null ? `${fmt(gH)} kN/m²` : undefined },
   ];
 
   const resultat = (
-    <ResultPanel title="Resultat og status">
+    <ResultPanel title="Resultat">
       <div className="flex flex-col gap-5">
-        <div>
-          <p className="text-[0.75rem] font-medium text-steel-700 mb-1.5">Karakteristisk snølast på tak, <Symbol s="s" /></p>
-          <div className="border-l-[3px] border-line-strong pl-3">
-            <p className="text-[1.125rem] font-semibold text-navy">Ikke beregnet</p>
-            <p className="mt-1 text-[0.75rem] text-steel leading-snug">
-              Beregningsregelen avventer faglig grunnlag. Det vises ikke noe tall før metoden er gjennomgått og verifisert.
-            </p>
+        {s !== null ? (
+          <ResultValue label={<>Karakteristisk snølast på tak, <Symbol s="s" /></>} value={fmt(s)} unit="kN/m²"
+            sub={<>Horisontalprojeksjon. Dimensjonerende <Symbol s="s_γ" /> = {fmt(tak.verdi!.sGamma)} kN/m².</>} />
+        ) : (
+          <div>
+            <p className="text-[0.75rem] font-medium text-steel-700 mb-1.5">Karakteristisk snølast på tak, <Symbol s="s" /></p>
+            <div className="border-l-[3px] border-line-strong pl-3">
+              <p className="text-[1.125rem] font-semibold text-navy">Ikke beregnet ennå</p>
+              <div className="mt-1"><Meldinger utfall={tak} /></div>
+            </div>
           </div>
-        </div>
+        )}
 
         <div>
-          <SectionLabel className="mb-1">Status per del</SectionLabel>
+          <SectionLabel className="mb-1">Oversikt</SectionLabel>
           <ul className="divide-y divide-line">
             {deler.map((d, i) => (
               <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                 <span className="text-[0.8125rem] text-navy">{d.navn}</span>
                 <span className="flex items-center gap-2">
-                  {d.verdi && <span className="num text-[0.875rem] font-semibold text-navy">{d.verdi}</span>}
-                  <StatusMerke status={d.status} />
+                  {d.verdi ? <span className="num text-[0.875rem] font-semibold text-navy">{d.verdi}</span> : <StatusMerke status={d.status} />}
                 </span>
               </li>
             ))}
           </ul>
         </div>
 
-        {g && (
-          <div>
-            <SectionLabel className="mb-1">Mellomresultater — geometri</SectionLabel>
-            <dl>
-              <ResultRow label="Takfall-lengde (langs taket)" value={fmt(g.skraLengdePerFall)} unit="m" />
-              <ResultRow label="Takflate, projisert horisontalt" value={fmt(g.projisertAreal, 1)} unit="m²" />
-              <ResultRow label="Takflate, langs takfallene" value={fmt(g.takflateAreal, 1)} unit="m²" />
-            </dl>
-          </div>
+        {s !== null && gH !== null && (
+          <p className="text-[0.75rem] text-steel leading-snug">
+            Snølast og egenlast er begge oppgitt per m² horisontalprojeksjon. Lastkombinasjoner med vindlast er ikke med ennå.
+          </p>
         )}
-
-        {variableGyldige.length > 0 && (
-          <div>
-            <SectionLabel className="mb-1">Variable laster (karakteristiske, ikke kombinert)</SectionLabel>
-            <dl>
-              {variableGyldige.map((v) => (
-                <ResultRow key={v.id} label={v.beskrivelse || VARIABLE_LASTTYPER.find((t) => t.id === v.type)?.navn} value={fmt(v.verdi as number)} unit={v.enhet} />
-              ))}
-            </dl>
-          </div>
-        )}
-
-        <Alert tone="info" title="Under utvikling">
-          Kalkulatoren bygges trinnvis. Bare geometri og summering av egne lastverdier er beregnet. Snølast, formfaktorer og lastkombinasjoner kommer når fagstoffet er gjennomgått.
-        </Alert>
       </div>
     </ResultPanel>
   );
 
   const veiledning = (
     <div className="flex flex-col gap-3">
-      <p><strong className="text-navy">Beregnet:</strong> formelen er implementert og testet, og inndata er gyldige.</p>
-      <p><strong className="text-navy">Avventer faglig grunnlag:</strong> regler eller verdier er ikke gjennomgått ennå. Det vises aldri et tall.</p>
-      <p><strong className="text-navy">Mangler inndata:</strong> fyll inn feltene som er nevnt i delen.</p>
-      <SectionLabel className="mt-2">Implementerte formler</SectionLabel>
+      <SectionLabel>Formler</SectionLabel>
       <ul className="list-disc pl-4 space-y-1">
-        <li>Takvinkel: pulttak tan α = h / b, saltak tan α = h / (b/2).</li>
-        <li>Takfall-lengde: √(horisontal lengde² + h²).</li>
-        <li>Egenlast fra tetthet: g = γ · t (t i meter).</li>
+        <li><MedSymboler tekst="s_k = s_k,0 + n · Δs_k ≤ s_k,maks, der n = (H − H_g)/100 rundes opp til nærmeste heltall." /></li>
+        <li><MedSymboler tekst="μ_1 = 0,8 for α ≤ 30° og tak med snøfangere, 0,8 · (60 − α)/30 for 30° < α < 60°, 0 for α ≥ 60°. Flatt tak: μ = 0,8." /></li>
+        <li><MedSymboler tekst="s = μ_1 · C_e · C_t · s_k og s_γ = 1,5 · k_L · s." /></li>
+        <li><MedSymboler tekst="Egenlast gitt for skrå takflate: g_h = g / cos α." /></li>
       </ul>
-      <SectionLabel className="mt-2">Forutsetninger</SectionLabel>
+      <SectionLabel className="mt-2">Kilder</SectionLabel>
       <ul className="list-disc pl-4 space-y-1">
-        <li>Egenlast oppgis per m² takflate (langs takfallet). Den regnes ikke om til horisontal projeksjon.</li>
-        <li>Alle laster er karakteristiske. Ingen lastfaktorer er brukt.</li>
-        <li>Laster med ulike enheter (kN/m², kN/m, kN) summeres ikke.</li>
-        <li>Resultatene erstatter ikke kontroll av ansvarlig prosjekterende.</li>
+        <li>{KILDE_471041}.</li>
+        <li>{KILDE_471031}.</li>
       </ul>
+      <Alert tone="warn" title="Utgått standardgrunnlag">
+        471.041 bygger på NS 3491-3 og NS 3490, som er trukket tilbake. For prosjektering gjelder NS-EN 1990 og NS-EN 1991-1-3 med nasjonale tillegg.
+        Resultatene må kontrolleres av ansvarlig prosjekterende.
+      </Alert>
     </div>
   );
 
   return (
-    <CalculatorLayout result={resultat} guide={veiledning} guideTitle="Status og forutsetninger">
-      {/* A: Prosjekt og sted */}
-      <Panel title={<Steg bokstav="A">Prosjekt og sted</Steg>} description="Opplysninger om prosjektet og byggestedet.">
-        <FieldGrid>
-          <Field label="Prosjektnavn" optional><Input value={prosjekt} onChange={(e) => setProsjekt(e.target.value)} autoComplete="off" /></Field>
-          <Field label="Adresse eller sted" optional><Input value={sted} onChange={(e) => setSted(e.target.value)} autoComplete="off" /></Field>
-          <Field label="Kommune" hint="Brukes for å finne riktig rad i tabellen. Ingen automatisk oppslag ennå.">
-            <Input value={kommune} onChange={(e) => setKommune(e.target.value)} autoComplete="off" />
-          </Field>
-          <Field label="Byggestedets høyde over havet" tip="Høyden for takflaten eller byggestedet. Hvordan høyden brukes i snølastberegningen avventer metodebeskrivelsen." error={tallfeil(hoh)}>
-            <Input inputMode="decimal" value={hoh} onChange={(e) => setHoh(e.target.value)} unit="m" placeholder="—" autoComplete="off" />
-          </Field>
-          <Field label="Koordinater" optional hint="For eksempel UTM-sone, nord og øst. Brukes ikke i beregningen ennå." className="sm:col-span-2">
-            <Input value={koordinater} onChange={(e) => setKoordinater(e.target.value)} autoComplete="off" />
-          </Field>
-        </FieldGrid>
+    <CalculatorLayout
+      result={resultat}
+      guide={veiledning}
+      guideTitle="Formler og kilder"
+      mobilSammendrag={s !== null ? <><Symbol s="s" /> = <span className="num font-semibold">{fmt(s)} kN/m²</span></> : undefined}
+    >
+      {/* A: Byggested */}
+      <Panel title={<Steg bokstav="A">Byggested</Steg>} description="Kommune og høyde over havet gir snølasten på mark.">
+        <div className="flex flex-col gap-4">
+          <Segmented<"tabell" | "manuell"> label="Grunnlag for snølast på mark" value={kildeMark} onChange={setKildeMark} size="sm"
+            options={[{ value: "tabell", label: "Kommune fra tabell 3" }, { value: "manuell", label: "Egne verdier" }]} />
+          <FieldGrid>
+            <Field label="Prosjektnavn" optional><Input value={prosjekt} onChange={(e) => setProsjekt(e.target.value)} autoComplete="off" /></Field>
+            {kildeMark === "tabell" ? (
+              <Field label="Kommune" hint="Kommunenavn slik de var før 2020. For nye kommuner: velg den tidligere kommunen byggestedet ligger i.">
+                <Input list="snolast-kommuner" value={kommuneTekst} autoComplete="off" placeholder="Begynn å skrive …"
+                  onChange={(e) => { setKommuneTekst(e.target.value); setVariant(""); }} />
+              </Field>
+            ) : <div className="hidden sm:block" />}
+            {kildeMark === "tabell" && varianter.length > 0 && (
+              <Field label="Område i kommunen" hint="Tabell 3 har egne verdier for deler av kommunen.">
+                <Select value={variant} onChange={(e) => setVariant(e.target.value)}>
+                  <option value="">Kommunen for øvrig</option>
+                  {varianter.map((r) => <option key={r.variant} value={r.variant!}>{r.variant}</option>)}
+                </Select>
+              </Field>
+            )}
+            <Field label={<>Byggestedets høyde over havet <span className="text-steel font-normal">(<Symbol s="H" />)</span></>} error={tallfeil(hoh)}>
+              <Input inputMode="decimal" value={hoh} onChange={(e) => setHoh(e.target.value)} unit="m" placeholder="—" autoComplete="off" />
+            </Field>
+          </FieldGrid>
+          <datalist id="snolast-kommuner">
+            {KOMMUNER.map((k) => <option key={k.id} value={k.etikett}>{k.fylke}</option>)}
+          </datalist>
+        </div>
       </Panel>
 
       {/* B: Snølast på mark */}
-      <Panel
-        title={<Steg bokstav="B">Snølast på mark</Steg>}
-        description="Grunnlagsverdier for kommunen, lest manuelt fra tabell 3."
-        actions={<StatusMerke status={markUtfall.status} />}
-      >
+      <Panel title={<Steg bokstav="B">Snølast på mark</Steg>} description="Grunnlag fra tabell 3 og beregnet karakteristisk snølast på mark."
+        actions={<StatusMerke status={mark.status} />}>
         <div className="flex flex-col gap-4">
-          <Alert tone="warn" title="Avventer faglig grunnlag">
-            Regelen for å beregne snølast på mark <Symbol s="s_k" /> fra tabellverdiene er ikke gjennomgått ennå.
-            Tabellen er merket «Fra NS 3491-3», og gyldigheten mot gjeldende NS-EN 1991-1-3 med nasjonalt tillegg må kontrolleres.
-          </Alert>
-          <FieldGrid cols={3}>
-            {MARK_PARAMETRE.map((p) => (
-              <ParameterFelt key={p.id} p={p} verdi={mark[p.id]} onChange={(v) => setMark((m) => ({ ...m, [p.id]: v }))}
-                hint={p.id === "skmaks" ? "La stå tomt når tabellen viser «–»." : undefined} />
-            ))}
-          </FieldGrid>
-          {markFeil.length > 0 && <Alert tone="danger" title="Ugyldige verdier"><ul className="list-disc pl-4">{markFeil.map((f) => <li key={f}><MedSymboler tekst={f} /></li>)}</ul></Alert>}
+          {kildeMark === "tabell" ? (
+            grunnlag ? (
+              <>
+                <p className="text-[0.8125rem] text-steel-700">
+                  {kommune!.kommune}, {kommune!.fylke}{valgtRad?.variant ? ` — ${valgtRad.variant}` : ""}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <Faktor symbol="s_k,0" navn="Grunnverdi" verdi={grunnlag.sk0} enhet="kN/m²" />
+                  <Faktor symbol="H_u" navn="Sentralt område" verdi={grunnlag.Hu} enhet="m" />
+                  <Faktor symbol="H_g" navn="Høydegrense" verdi={grunnlag.Hg} enhet="m" />
+                  <Faktor symbol="Δs_k" navn="Tillegg per 100 m" verdi={grunnlag.dsk} enhet="kN/m²" />
+                  <Faktor symbol="s_k,maks" navn="Øvre grense" verdi={grunnlag.skmaks} enhet="kN/m²" />
+                </div>
+                {erOslo && <p className="text-[0.75rem] text-steel">Oslo har egne verdier per høydeintervall. Intervallet velges ut fra høyden over havet.</p>}
+              </>
+            ) : (
+              <p className="text-[0.8125rem] text-steel">Velg kommune i A for å se verdiene fra tabell 3.</p>
+            )
+          ) : (
+            <FieldGrid cols={4}>
+              <Tallfelt navn="Grunnverdi" symbol="s_k,0" enhet="kN/m²" verdi={manuell.sk0} onChange={(v) => setManuell((m) => ({ ...m, sk0: v }))} />
+              <Tallfelt navn="Høydegrense" symbol="H_g" enhet="m" verdi={manuell.Hg} onChange={(v) => setManuell((m) => ({ ...m, Hg: v }))} hint="Tom = ingen høydetillegg." />
+              <Tallfelt navn="Tillegg per 100 m" symbol="Δs_k" enhet="kN/m²" verdi={manuell.dsk} onChange={(v) => setManuell((m) => ({ ...m, dsk: v }))} />
+              <Tallfelt navn="Øvre grense" symbol="s_k,maks" enhet="kN/m²" verdi={manuell.skmaks} onChange={(v) => setManuell((m) => ({ ...m, skmaks: v }))} hint="Tom = ingen øvre grense." />
+            </FieldGrid>
+          )}
+
+          {mark.status === "beregnet" ? (
+            <dl className="rounded-md border border-line px-3">
+              {grunnlag?.Hg != null && grunnlag.dsk != null && !erOslo && (
+                <>
+                  <ResultRow label={<><Symbol s="n" /> = ⌈(<Symbol s="H" /> − <Symbol s="H_g" />)/100⌉</>} value={String(mark.verdi!.n)} />
+                  <ResultRow label={<><Symbol s="s_k,0" /> + <Symbol s="n" /> · <Symbol s="Δs_k" /></>} value={fmt(mark.verdi!.ubegrenset)} unit="kN/m²" />
+                </>
+              )}
+              {mark.verdi!.begrenset && <ResultRow label={<>Begrenset til <Symbol s="s_k,maks" /></>} value={fmt(grunnlag!.skmaks!)} unit="kN/m²" />}
+              <ResultRow label={<>Karakteristisk snølast på mark <Symbol s="s_k" /></>} value={fmt(mark.verdi!.sk)} unit="kN/m²" strong />
+            </dl>
+          ) : null}
+          <Meldinger utfall={mark} />
         </div>
       </Panel>
 
-      {/* C: Takgeometri */}
-      <Panel title={<Steg bokstav="C">Takgeometri</Steg>} description="Takform og mål. Takvinkel og takflater beregnes." actions={<StatusMerke status={geometri.status} />}>
+      {/* C: Snølast på tak */}
+      <Panel title={<Steg bokstav="C">Snølast på tak</Steg>} description="Takform og takvinkel gir formfaktoren. Snølasten gjelder takets horisontalprojeksjon."
+        actions={<StatusMerke status={tak.status} />}>
         <div className="flex flex-col gap-4">
           <Segmented<Takform> label="Takform" value={form} onChange={setForm} options={TAKFORMER.map((t) => ({ value: t.id, label: t.navn }))} />
-          <p className="text-[0.8125rem] text-steel -mt-1">{TAKFORMER.find((t) => t.id === form)?.beskrivelse}</p>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-start">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start">
             <div className="flex flex-col gap-4">
-              <Field label={<>Bredde <Symbol s="b" /></>} hint="Horisontalt, på tvers av mønet." error={tallfeil(bredde)}>
-                <Input inputMode="decimal" value={bredde} onChange={(e) => setBredde(e.target.value)} unit="m" placeholder="—" autoComplete="off" />
-              </Field>
-              <Field label={<>Lengde <Symbol s="L" /></>} hint="Langs mønet." error={tallfeil(lengde)}>
-                <Input inputMode="decimal" value={lengde} onChange={(e) => setLengde(e.target.value)} unit="m" placeholder="—" autoComplete="off" />
-              </Field>
               {form !== "flatt" && (
-                <Field label={<>Høyde <Symbol s="h" /></>} hint={form === "saltak" ? "Fra takfot til møne." : "Høydeforskjell mellom lav og høy takfot."} error={tallfeil(hoyde)}>
-                  <Input inputMode="decimal" value={hoyde} onChange={(e) => setHoyde(e.target.value)} unit="m" placeholder="—" autoComplete="off" />
-                </Field>
+                <>
+                  <Tallfelt navn="Takvinkel" symbol="α" enhet="°" verdi={alfaTekst} onChange={setAlfaTekst} />
+                  <label className="flex items-start gap-2 text-[0.8125rem] text-navy cursor-pointer">
+                    <input type="checkbox" className="mt-0.5 accent-[var(--color-navy)]" checked={snofangere} onChange={(e) => setSnofangere(e.target.checked)} />
+                    <span>Taket har snøfangere <span className="text-steel">(da gjelder μ₁ = 0,8 for alle takvinkler)</span></span>
+                  </label>
+                </>
               )}
+              <div className="grid grid-cols-2 gap-4">
+                <Tallfelt navn="Eksponering" symbol="C_e" verdi={ce} onChange={setCe}
+                  tip="Settes lik 1,0 med mindre annen verdi kan dokumenteres (471.041 pkt. 22, NS 3491-3 tillegg E)." />
+                <Tallfelt navn="Termisk" symbol="C_t" verdi={ct} onChange={setCt}
+                  tip="Redusert verdi er i praksis bare aktuelt for glasstak, se Byggdetaljer 471.051." />
+              </div>
+              <Field label={<>Pålitelighetsklasse <span className="text-steel font-normal">(<Symbol s="k_L" />)</span></>}
+                hint={PALITELIGHETSKLASSER.find((k) => k.id === klasse)?.merknad ?? "Brukes for dimensjonerende snølast i bruddgrensetilstanden."}>
+                <Select value={klasse} onChange={(e) => setKlasse(e.target.value)}>
+                  <option value="">Velg …</option>
+                  {PALITELIGHETSKLASSER.map((k) => <option key={k.id} value={k.id}>{k.navn} — kL = {fmt(k.kL, 1)}</option>)}
+                </Select>
+              </Field>
             </div>
             <div className="rounded-md border border-line bg-mist/60 p-3">
-              <TakSkisse form={form} geometri={g} />
+              <TakSkisse form={form} alfa={form === "flatt" ? null : alfa} s={s} />
             </div>
           </div>
-          {geometri.status !== "beregnet" && geometri.meldinger.length > 0 && (
-            <p className="text-[0.8125rem] text-steel"><MedSymboler tekst={geometri.meldinger.join(" ")} /></p>
-          )}
-          {g && (
-            <dl className="grid sm:grid-cols-2 gap-x-6">
-              <ResultRow label={<>Takvinkel <Symbol s="α" /></>} value={fmt(g.vinkel, 1)} unit="°" strong />
-              <ResultRow label="Takfall-lengde" value={fmt(g.skraLengdePerFall)} unit="m" />
-              <ResultRow label="Projisert takflate" value={fmt(g.projisertAreal, 1)} unit="m²" />
-              <ResultRow label="Takflate langs takfall" value={fmt(g.takflateAreal, 1)} unit="m²" />
-            </dl>
+
+          <dl className="rounded-md border border-line px-3">
+            <ResultRow label={<>Formfaktor <Symbol s={form === "flatt" ? "μ" : "μ_1"} /></>} value={mu.verdi ? fmt(mu.verdi.mu) : "—"} />
+            {s !== null && (
+              <>
+                <ResultRow label={<><Symbol s="s" /> = <Symbol s="μ" /> · <Symbol s="C_e" /> · <Symbol s="C_t" /> · <Symbol s="s_k" /></>} value={fmt(s)} unit="kN/m²" strong />
+                <ResultRow label={<><Symbol s="s_γ" /> = 1,5 · <Symbol s="k_L" /> · <Symbol s="s" /> (bruddgrense)</>} value={fmt(tak.verdi!.sGamma)} unit="kN/m²" />
+                {form === "saltak" && <ResultRow label={<>Skjev last: 0,5 · <Symbol s="μ_1" /> på den ene siden</>} value={fmt(0.5 * s)} unit="kN/m²" />}
+              </>
+            )}
+          </dl>
+          {mu.verdi && <p className="text-[0.75rem] text-steel">{mu.verdi.regel}</p>}
+          {tak.status !== "beregnet" && <Meldinger utfall={tak} />}
+          {form === "saltak" && s !== null && (
+            <p className="text-[0.75rem] text-steel">Saltak skal også kontrolleres for skjev last fra måking og vind: 0,5 · μ₁ på den ene siden og full formfaktor på den andre (471.041 pkt. 23).</p>
           )}
         </div>
       </Panel>
 
-      {/* D: Snølast på tak */}
-      <Panel title={<Steg bokstav="D">Snølast på tak</Steg>} description="Fra snølast på mark til snølast på tak." actions={<StatusMerke status={takUtfall.status} />}>
+      {/* D: Egenlast på tak */}
+      <Panel title={<Steg bokstav="D">Egenlast på tak</Steg>} description="Karakteristisk egenlast fra 471.031, regnet om til horisontalprojeksjon."
+        actions={<StatusMerke status={egenH.status} />}>
         <div className="flex flex-col gap-4">
-          <div>
-            <SectionLabel className="mb-1">Faktorer</SectionLabel>
-            {TAK_PARAMETRE.map((p) => <ParameterRad key={p.id} p={p} status="avventer-grunnlag" />)}
-          </div>
-          <div>
-            <SectionLabel className="mb-1">Inngangsverdier</SectionLabel>
-            <dl>
-              <ResultRow label={<>Snølast på mark <Symbol s="s_k" /></>} value={<StatusMerke status={markUtfall.status} />} />
-              <ResultRow label={<>Takvinkel <Symbol s="α" /></>} value={g ? fmt(g.vinkel, 1) : <StatusMerke status={geometri.status} />} unit={g ? "°" : undefined} />
-            </dl>
-          </div>
-          <ul className="list-disc pl-4 text-[0.8125rem] text-steel space-y-0.5">
-            {takUtfall.meldinger.map((m) => <li key={m}><MedSymboler tekst={m} /></li>)}
-          </ul>
-        </div>
-      </Panel>
+          <Segmented<"konstruksjon" | "lag"> label="Metode for egenlast" value={egenMetode} onChange={setEgenMetode} size="sm"
+            options={[{ value: "konstruksjon", label: "Takkonstruksjon (tabell 42–46)" }, { value: "lag", label: "Lag for lag" }]} />
 
-      {/* E: Egenlast */}
-      <Panel
-        title={<Steg bokstav="E">Egenlast</Steg>}
-        description="Permanente laster lag for lag, i kN/m² takflate. Verdiene oppgis av deg — det finnes ingen innebygde materialverdier."
-        actions={<StatusMerke status={egenlast.status} />}
-      >
-        <div className="flex flex-col gap-3">
-          <div role="table" aria-label="Egenlast per lag" className="flex flex-col gap-3 sm:gap-0">
-            <div role="row" className={`hidden sm:grid ${LAG_RUTER} gap-2 pb-2 border-b border-line text-[0.75rem] font-medium text-steel-700`}>
-              <span role="columnheader">Lag / komponent</span>
-              <span role="columnheader">Metode</span>
-              <span role="columnheader">Tykkelse <Symbol s="t" />, mm</span>
-              <span role="columnheader"><Symbol s="γ" />, kN/m³</span>
-              <span role="columnheader" className="text-right"><Symbol s="g_k" />, kN/m²</span>
-              <span role="columnheader"><span className="sr-only">Fjern</span></span>
+          {egenMetode === "konstruksjon" ? (
+            <div className="flex flex-col gap-3">
+              <Field label="Takkonstruksjon">
+                <Select value={konstruksjonId} onChange={(e) => velgKonstruksjon(e.target.value)}>
+                  <option value="">Velg …</option>
+                  {GRUPPER.map((g) => (
+                    <optgroup key={g} label={`${g} (tabell ${TAKKONSTRUKSJONER.find((k) => k.gruppe === g)!.tabell})`}>
+                      {TAKKONSTRUKSJONER.filter((k) => k.gruppe === g).map((k) => (
+                        <option key={k.id} value={k.id}>{fmt(k.g, 1)} kN/m² — {k.beskrivelse}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </Select>
+              </Field>
+              {konstruksjon && (
+                <p className="text-[0.8125rem] text-steel-700">
+                  {konstruksjon.beskrivelse}. <strong className="text-navy num">{fmt(konstruksjon.g, 2)} kN/m²</strong>, gjelder {FLATE_TEKST[konstruksjon.flate]} (tabell {konstruksjon.tabell}).
+                </p>
+              )}
+              {aktuelleTillegg.length > 0 && (
+                <fieldset className="flex flex-col gap-1.5">
+                  <legend className="text-[0.8125rem] font-medium text-navy mb-1">Tillegg og reduksjoner</legend>
+                  {aktuelleTillegg.map((t) => (
+                    <label key={t.id} className="flex items-start gap-2 text-[0.8125rem] text-navy cursor-pointer">
+                      <input type="checkbox" className="mt-0.5 accent-[var(--color-navy)]" checked={tillegg.includes(t.id)} onChange={() => veksleTillegg(t.id, t.gruppe)} />
+                      <span>{t.beskrivelse} <span className="num text-steel">({t.g > 0 ? "+" : "−"}{fmt(Math.abs(t.g), 2)} kN/m², tabell {t.tabell})</span></span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
             </div>
-            {lag.map((l, i) => {
-              const r = flatelastForLag(tilLag(l));
-              const tetthet = l.metode === "tetthet";
-              return (
-                <div key={l.id} role="row" className={`grid grid-cols-2 ${LAG_RUTER} gap-2 items-start rounded-md border border-line p-3 sm:rounded-none sm:border-0 sm:border-b sm:px-0 sm:py-2`}>
-                  <Celle etikett="Lag / komponent" bred>
-                    <input className={TABLE_CONTROL} aria-label={`Beskrivelse, lag ${i + 1}`} value={l.beskrivelse} placeholder="For eksempel taktekking"
-                      onChange={(e) => oppdaterLag(l.id, { beskrivelse: e.target.value })} />
-                  </Celle>
-                  <Celle etikett="Metode" bred>
-                    <select className={TABLE_CONTROL} aria-label={`Metode, lag ${i + 1}`} value={l.metode}
-                      onChange={(e) => oppdaterLag(l.id, { metode: e.target.value as EgenlastMetode })}>
-                      <option value="direkte">Direkte verdi</option>
-                      <option value="tetthet">Tykkelse × γ</option>
-                    </select>
-                  </Celle>
-                  {tetthet ? (
-                    <>
-                      <Celle etikett="Tykkelse, mm">
-                        <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Tykkelse, lag ${i + 1}`}
-                          value={l.tykkelse} aria-invalid={!!tallfeil(l.tykkelse)} onChange={(e) => oppdaterLag(l.id, { tykkelse: e.target.value })} />
-                      </Celle>
-                      <Celle etikett="γ, kN/m³">
-                        <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Tyngdetetthet, lag ${i + 1}`}
-                          value={l.tyngdetetthet} aria-invalid={!!tallfeil(l.tyngdetetthet)} onChange={(e) => oppdaterLag(l.id, { tyngdetetthet: e.target.value })} />
-                      </Celle>
-                      <Celle etikett="g_k, kN/m²">
-                        <p className="num h-8 flex items-center sm:justify-end font-semibold text-navy">{r.status === "beregnet" ? fmt(r.verdi as number, 3) : "—"}</p>
-                      </Celle>
-                    </>
-                  ) : (
-                    <>
-                      <span role="cell" className="hidden sm:block" />
-                      <span role="cell" className="hidden sm:block" />
-                      <Celle etikett="g_k, kN/m²">
-                        <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Flatelast, lag ${i + 1}`}
-                          value={l.flatelast} aria-invalid={!!tallfeil(l.flatelast)} onChange={(e) => oppdaterLag(l.id, { flatelast: e.target.value })} />
-                      </Celle>
-                    </>
-                  )}
-                  <span role="cell" className="flex items-end justify-end self-end sm:self-start">
-                    <Button variant="ghost" size="sm" icon="delete" aria-label={`Fjern lag ${i + 1}`} disabled={lag.length === 1}
-                      onClick={() => setLag((x) => x.filter((y) => y.id !== l.id))} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button size="sm" icon="add" onClick={() => setLag((x) => [...x, tomtLag(nyId("lag"))])}>Legg til lag</Button>
-            <p className="text-[0.875rem] text-navy">
-              Sum karakteristisk egenlast <Symbol s="g_k" />:{" "}
-              {egenlast.verdi ? <strong className="num">{fmt(egenlast.verdi.gk.verdi)} kN/m²</strong> : <span className="text-steel">vises når alle lag er fylt ut</span>}
-            </p>
-          </div>
-          {egenlast.status === "ugyldig" && <Alert tone="danger" title="Ugyldige verdier"><ul className="list-disc pl-4">{egenlast.meldinger.map((m) => <li key={m}><MedSymboler tekst={m} /></li>)}</ul></Alert>}
-        </div>
-      </Panel>
-
-      {/* F: Variable laster */}
-      <Panel
-        title={<Steg bokstav="F">Variable laster</Steg>}
-        description="Karakteristiske verdier med egen enhet. Lastene summeres ikke."
-        actions={<StatusMerke status={kombinasjon.status} />}
-      >
-        <div className="flex flex-col gap-3">
-          {variable.length === 0 ? (
-            <p className="text-[0.8125rem] text-steel">Ingen variable laster er lagt inn.</p>
           ) : (
-            <div role="table" aria-label="Variable laster" className="flex flex-col gap-3 sm:gap-0">
-              <div role="row" className={`hidden sm:grid ${VAR_RUTER} gap-2 pb-2 border-b border-line text-[0.75rem] font-medium text-steel-700`}>
-                <span role="columnheader">Beskrivelse</span>
-                <span role="columnheader">Type</span>
-                <span role="columnheader">Verdi</span>
-                <span role="columnheader">Enhet</span>
-                <span role="columnheader"><span className="sr-only">Fjern</span></span>
-              </div>
-              {variable.map((v, i) => (
-                <div key={v.id} role="row" className={`grid grid-cols-2 ${VAR_RUTER} gap-2 items-start rounded-md border border-line p-3 sm:rounded-none sm:border-0 sm:border-b sm:px-0 sm:py-2`}>
-                  <Celle etikett="Beskrivelse" bred>
-                    <input className={TABLE_CONTROL} aria-label={`Beskrivelse, variabel last ${i + 1}`} value={v.beskrivelse}
-                      onChange={(e) => oppdaterVar(v.id, { beskrivelse: e.target.value })} />
-                  </Celle>
-                  <Celle etikett="Type" bred>
-                    <select className={TABLE_CONTROL} aria-label={`Type, variabel last ${i + 1}`} value={v.type}
-                      onChange={(e) => oppdaterVar(v.id, { type: e.target.value as VariabelLasttype })}>
-                      {VARIABLE_LASTTYPER.map((t) => <option key={t.id} value={t.id}>{t.navn}</option>)}
-                    </select>
-                  </Celle>
-                  <Celle etikett="Verdi">
-                    <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Verdi, variabel last ${i + 1}`} value={v.verdi}
-                      aria-invalid={!!tallfeil(v.verdi)} onChange={(e) => oppdaterVar(v.id, { verdi: e.target.value })} />
-                  </Celle>
-                  <Celle etikett="Enhet">
-                    <select className={TABLE_CONTROL} aria-label={`Enhet, variabel last ${i + 1}`} value={v.enhet}
-                      onChange={(e) => oppdaterVar(v.id, { enhet: e.target.value as VariabelLast["enhet"] })}>
-                      <option value="kN/m²">kN/m²</option>
-                      <option value="kN/m">kN/m</option>
-                      <option value="kN">kN</option>
-                    </select>
-                  </Celle>
-                  <span role="cell" className="col-span-2 sm:col-span-1 flex justify-end">
-                    <Button variant="ghost" size="sm" icon="delete" aria-label={`Fjern variabel last ${i + 1}`}
-                      onClick={() => setVariable((x) => x.filter((y) => y.id !== v.id))} />
-                  </span>
+            <div className="flex flex-col gap-3">
+              <div role="table" aria-label="Egenlast per lag" className="flex flex-col gap-3 sm:gap-0">
+                <div role="row" className={`hidden sm:grid ${LAG_RUTER} gap-2 pb-2 border-b border-line text-[0.75rem] font-medium text-steel-700`}>
+                  <span role="columnheader">Lag / komponent fra 471.031</span>
+                  <span role="columnheader">Metode</span>
+                  <span role="columnheader">Tykkelse, mm</span>
+                  <span role="columnheader"><Symbol s="γ" />, kN/m³</span>
+                  <span role="columnheader" className="text-right"><Symbol s="g" />, kN/m²</span>
+                  <span role="columnheader"><span className="sr-only">Fjern</span></span>
                 </div>
-              ))}
+                {lag.map((l, i) => {
+                  const r = flatelastForLag(tilLag(l));
+                  const tetthet = l.metode === "tetthet";
+                  const liste = tetthet ? MATERIALER : BYGGEVARER;
+                  const kilde = liste.find((x) => x.id === l.kilde);
+                  const velgKilde = (id: string) => {
+                    const valgt = liste.find((x) => x.id === id);
+                    oppdaterLag(l.id, valgt
+                      ? { kilde: id, beskrivelse: valgt.navn, ...(tetthet ? { tyngdetetthet: tallTekst(valgt.maks) } : { flatelast: tallTekst(valgt.maks) }) }
+                      : { kilde: "" });
+                  };
+                  return (
+                    <div key={l.id} role="row" className={`grid grid-cols-2 ${LAG_RUTER} gap-2 items-start rounded-md border border-line p-3 sm:rounded-none sm:border-0 sm:border-b sm:px-0 sm:py-2`}>
+                      <Celle etikett="Lag / komponent fra 471.031" bred>
+                        <select className={TABLE_CONTROL} aria-label={`Velg fra 471.031, lag ${i + 1}`} value={l.kilde} onChange={(e) => velgKilde(e.target.value)}>
+                          <option value="">Egen verdi …</option>
+                          {[...new Set(liste.map((x) => x.tabell))].map((tab) => (
+                            <optgroup key={tab} label={`Tabell ${tab}`}>
+                              {liste.filter((x) => x.tabell === tab).map((x) => <option key={x.id} value={x.id}>{x.navn} ({intervall(x.min, x.maks)})</option>)}
+                            </optgroup>
+                          ))}
+                        </select>
+                        <input className={`${TABLE_CONTROL} mt-1.5`} aria-label={`Beskrivelse, lag ${i + 1}`} value={l.beskrivelse} placeholder="Beskrivelse"
+                          onChange={(e) => oppdaterLag(l.id, { beskrivelse: e.target.value })} />
+                        {kilde && kilde.min !== kilde.maks && (
+                          <p className="mt-1 text-[0.6875rem] text-steel">Tabellen gir {intervall(kilde.min, kilde.maks)} {tetthet ? "kN/m³" : "kN/m²"}. Øvre verdi er satt inn — juster ved behov.</p>
+                        )}
+                      </Celle>
+                      <Celle etikett="Metode" bred>
+                        <select className={TABLE_CONTROL} aria-label={`Metode, lag ${i + 1}`} value={l.metode}
+                          onChange={(e) => oppdaterLag(l.id, { metode: e.target.value as EgenlastMetode, kilde: "" })}>
+                          <option value="direkte">Egenlast kN/m²</option>
+                          <option value="tetthet">Tykkelse × γ</option>
+                        </select>
+                      </Celle>
+                      {tetthet ? (
+                        <>
+                          <Celle etikett="Tykkelse, mm">
+                            <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Tykkelse, lag ${i + 1}`}
+                              value={l.tykkelse} aria-invalid={!!tallfeil(l.tykkelse)} onChange={(e) => oppdaterLag(l.id, { tykkelse: e.target.value })} />
+                          </Celle>
+                          <Celle etikett="γ, kN/m³">
+                            <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Tyngdetetthet, lag ${i + 1}`}
+                              value={l.tyngdetetthet} aria-invalid={!!tallfeil(l.tyngdetetthet)} onChange={(e) => oppdaterLag(l.id, { tyngdetetthet: e.target.value })} />
+                          </Celle>
+                          <Celle etikett="g, kN/m²">
+                            <p className="num h-8 flex items-center sm:justify-end font-semibold text-navy">{r.status === "beregnet" ? fmt(r.verdi as number, 3) : "—"}</p>
+                          </Celle>
+                        </>
+                      ) : (
+                        <>
+                          <span role="cell" className="hidden sm:block" />
+                          <span role="cell" className="hidden sm:block" />
+                          <Celle etikett="g, kN/m²">
+                            <input className={`${TABLE_CONTROL} num`} inputMode="decimal" aria-label={`Egenlast, lag ${i + 1}`}
+                              value={l.flatelast} aria-invalid={!!tallfeil(l.flatelast)} onChange={(e) => oppdaterLag(l.id, { flatelast: e.target.value })} />
+                          </Celle>
+                        </>
+                      )}
+                      <span role="cell" className="flex items-end justify-end self-end sm:self-start">
+                        <Button variant="ghost" size="sm" icon="delete" aria-label={`Fjern lag ${i + 1}`} disabled={lag.length === 1}
+                          onClick={() => setLag((x) => x.filter((y) => y.id !== l.id))} />
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button size="sm" icon="add" onClick={() => setLag((x) => [...x, tomtLag(`lag-${++teller.current}`)])}>Legg til lag</Button>
+                <Segmented<"skrå" | "horisontal"> label="Verdiene gjelder for" value={lagFlate} onChange={setLagFlate} size="sm"
+                  options={[{ value: "skrå", label: "Skrå takflate" }, { value: "horisontal", label: "Horisontal flate" }]} />
+              </div>
             </div>
           )}
-          <div>
-            <Button size="sm" icon="add" onClick={() => setVariable((x) => [...x, { id: nyId("var"), beskrivelse: "", type: "nyttelast", verdi: "", enhet: "kN/m²" }])}>
-              Legg til variabel last
-            </Button>
-          </div>
-          <p className="text-[0.8125rem] text-steel">{kombinasjon.meldinger[0]}</p>
+
+          <dl className="rounded-md border border-line px-3">
+            <ResultRow label={<>Egenlast <Symbol s="g" />, {egen.verdi ? FLATE_TEKST[egen.verdi.flate] : "oppgitt flate"}</>} value={egen.verdi ? fmt(egen.verdi.g) : "—"} unit={egen.verdi ? "kN/m²" : undefined} />
+            {egen.verdi?.flate === "skrå" && (
+              <ResultRow label={<><Symbol s="g_h" /> = <Symbol s="g" /> / cos <Symbol s="α" /></>} value={gH !== null ? fmt(gH) : "—"} unit={gH !== null ? "kN/m²" : undefined} />
+            )}
+            <ResultRow label={<>Egenlast på horisontalprojeksjon <Symbol s="g_h" /></>} value={gH !== null ? fmt(gH) : "—"} unit={gH !== null ? "kN/m²" : undefined} strong />
+          </dl>
+          {egenH.status !== "beregnet" && <Meldinger utfall={egenH} />}
+          <p className="text-[0.75rem] text-steel">Verdiene gjelder ved vanlig fuktinnhold (RF inntil 80 %). For et bestemt fabrikat bør produsentens verdier brukes (471.031 pkt. 12).</p>
         </div>
       </Panel>
     </CalculatorLayout>
