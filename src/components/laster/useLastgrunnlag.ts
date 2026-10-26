@@ -221,6 +221,18 @@ export function useLastgrunnlag() {
 
   /* ─── Eksempel ─── */
   /** Konstruksjonsboka s. 30, lasttilfelle 1: Røa i Oslo, 105 m o.h., saltak 29°, egenlast 1,0 kN/m², PK1. */
+  /** Tømmer alle felt og går tilbake til steg 1 (arbeidsmåte og valgt hurtigberegning beholdes). */
+  const nullstill = useCallback(() => {
+    setSteg(1);
+    setProsjekt(""); setKommuneTekst(""); setVariant(""); setHoh("");
+    setKildeMark("tabell"); setManuell({ sk0: "", Hg: "", dsk: "", skmaks: "" });
+    setForm("saltak"); setAlfaTekst(""); setSnofangere(false); setCe("1,0"); setCt("1,0");
+    setEgenMetode("konstruksjon"); setKonstruksjonId(""); setTillegg([]);
+    teller.current = 1; setLag([tomtLag("lag-1")]); setLagFlate("skrå");
+    setVind(TOM_VIND); setHusbreddeTekst(""); setBrukKfi(false);
+    setKombKilde("egne"); setGEgen(""); setSEgen("");
+  }, []);
+
   const lastEksempel = useCallback(() => {
     setKildeMark("tabell"); setKommuneTekst("Oslo"); setVariant(""); setHoh("105");
     setForm("saltak"); setAlfaTekst("29"); setSnofangere(false); setCe("1,0"); setCt("1,0");
@@ -241,7 +253,7 @@ export function useLastgrunnlag() {
     egenMetode, setEgenMetode, konstruksjonId, velgKonstruksjon, tillegg, veksleTillegg,
     lag, oppdaterLag, leggTilLag, fjernLag, lagFlate, setLagFlate,
     vind, oppdaterVind, husbreddeTekst, setHusbreddeTekst, brukKfi, setBrukKfi, kombKilde, setKombKilde, gEgen, setGEgen, sEgen, setSEgen,
-    lagring, lastEksempel,
+    lagring, lastEksempel, nullstill,
     /* beregnet */
     kommune, H, erOslo, varianter, valgtRad, grunnlag, mark, sk,
     alfa, mu, tak, s, skjev,
