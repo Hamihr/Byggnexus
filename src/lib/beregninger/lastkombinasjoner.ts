@@ -385,3 +385,10 @@ export function formel(k: Kombinasjon): string {
 export function tallformel(k: Kombinasjon, enhet: Enhet = "kN/m²"): string {
   return k.ledd.map((l) => (l.faktorTekst === "1,0" ? `${fmt(l.karakteristisk, 2)} ${enhet}` : `(${fmt(l.karakteristisk, 2)} ${enhet} × ${ganger(l.faktorTekst)})`)).join(" + ");
 }
+
+/** Største kombinasjon nedover av en type (hver variabel last er prøvd som ledende). */
+export function storstAvType(liste: Kombinasjon[], type: Kombinasjonstype): Kombinasjon | undefined {
+  return liste
+    .filter((k) => k.type === type && k.retning === "nedover")
+    .reduce<Kombinasjon | undefined>((m, k) => (!m || k.sum > m.sum ? k : m), undefined);
+}

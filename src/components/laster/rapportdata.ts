@@ -1,5 +1,7 @@
 import { TAKFORMER, flatelastForLag, lesTall } from "@/lib/beregninger/snolast";
 import type { LastRapportData } from "@/lib/rapporter/lastrapport";
+import type { StatikkRapportData } from "@/lib/rapporter/statikkrapport";
+import { MODELLER, FELT_TEKST } from "@/lib/beregninger/statikk";
 import { tilLag, type Lastgrunnlag } from "./useLastgrunnlag";
 import { FLATE_TEKST } from "./Paneler";
 
@@ -57,5 +59,32 @@ export function lagRapportdata(lg: Lastgrunnlag): LastRapportData {
     lasterKilde: lg.brukEgne ? "egne" : "grunnlag",
     gKomb: lg.gKomb,
     sKomb: lg.sKomb,
+  };
+}
+
+/** Data for PDF-rapporten i steg 4 (statikk). */
+export function lagStatikkdata(lg: Lastgrunnlag): StatikkRapportData {
+  const s = lg.statikk;
+  const t = lg.stTilfelle;
+  return {
+    prosjekt: lg.prosjekt,
+    konstruksjon: s.konstruksjon === "sperre" ? "Sperre" : "Bjelke",
+    modell: MODELLER.find((m) => m.id === t.modell)?.navn ?? "",
+    lasttype: lg.statikkLast.type,
+    lastTekst: lg.statikkLast.tekst,
+    jevnLast: t.felt.includes("q"),
+    qFlate: lg.qFlate,
+    lastbredde: lg.lastbredde,
+    q: lg.qStatikk,
+    forelopig: s.kilde === "kombinasjon" && t.felt.includes("q") && lg.komb.status === "forelopig",
+    sperre: s.konstruksjon === "sperre",
+    /* Mål og punktlaster slik de er oppgitt */
+    inndata: t.felt.filter((f) => f !== "q").map((f) => {
+      const v = lesTall(s[f]);
+      const navn: Record<string, string> = { l: "Spennvidde ℓ", a: "Avstand a", b: "Avstand b", F: "Punktlast F", F1: "Punktlast F1", F2: "Punktlast F2" };
+      const enhet = f.startsWith("F") ? "kN" : "m";
+      const tekst = FELT_TEKST[t.id][f];
+      return [navn[f] + (tekst ? ` (${tekst.toLowerCase()})` : ""), v !== null ? `${v.toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${enhet}` : "—"];
+    }),
   };
 }

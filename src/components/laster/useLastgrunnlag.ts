@@ -14,8 +14,9 @@ import {
   type Grunnlag, type Takform, type EgenlastLag, type EgenlastMetode, type Utfall, type MarkResultat, type Formfaktor,
 } from "@/lib/beregninger/snolast";
 import { TAKKONSTRUKSJONER, TILLEGG, type Lastflate } from "@/lib/beregninger/egenlastTabell";
+import { beregnStatikk, finnTilfelle, tilLinjelast, TILFELLER, type TilfelleId, type Statikkresultat } from "@/lib/beregninger/statikk";
 import {
-  beregnKombinasjoner, vindTilHorisontal, linjelastHalvBredde, KALKULATOR_PK,
+  beregnKombinasjoner, vindTilHorisontal, linjelastHalvBredde, storstAvType, KALKULATOR_PK,
   type Vindvurdering, type Kombinasjonsresultat,
 } from "@/lib/beregninger/lastkombinasjoner";
 
@@ -28,8 +29,42 @@ export const tilLag = (l: LagSkjema): EgenlastLag => ({
 });
 
 export type Modus = "trinnvis" | "hurtig";
-export type Steg = 1 | 2 | 3;
-export type HurtigType = "mark" | "tak" | "egenlast" | "kombinasjoner";
+export type Steg = 1 | 2 | 3 | 4;
+export type HurtigType = "mark" | "tak" | "egenlast" | "kombinasjoner" | "statikk";
+
+/** Lastkombinasjon som brukes i statikkberegningen (steg 4) */
+export type StatikkKombinasjon = "qd" | "B1" | "B2" | "SLS";
+
+export interface StatikkSkjema {
+  konstruksjon: "bjelke" | "sperre";
+  tilfelle: TilfelleId;
+  l: string;
+  /** Jevnt fordelt last: fra lastkombinasjon i steg 3, eller oppgitt */
+  kilde: "kombinasjon" | "manuell";
+  kombinasjon: StatikkKombinasjon;
+  /** Manuell jevn last og enheten den er oppgitt i */
+  q: string;
+  qEnhet: "kN/m" | "kN/m²";
+  /** Lastbredde (tributær bredde) for omregning kN/m² → kN/m */
+  lastbredde: string;
+  a: string;
+  b: string;
+  F: string;
+  F1: string;
+  F2: string;
+}
+
+export const STATIKK_KOMBINASJON: Record<StatikkKombinasjon, { navn: string; type: "Dimensjonerende" | "Karakteristisk" }> = {
+  qd: { navn: "q_d (største av B1 og B2)", type: "Dimensjonerende" },
+  B1: { navn: "B1", type: "Dimensjonerende" },
+  B2: { navn: "B2", type: "Dimensjonerende" },
+  SLS: { navn: "Bruksgrense (karakteristisk)", type: "Karakteristisk" },
+};
+
+export const TOM_STATIKK: StatikkSkjema = {
+  konstruksjon: "bjelke", tilfelle: "21", l: "", kilde: "kombinasjon", kombinasjon: "qd",
+  q: "", qEnhet: "kN/m", lastbredde: "", a: "", b: "", F: "", F1: "", F2: "",
+};
 export type VindFlate = "normal" | "horisontal";
 
 export interface VindSkjema {
@@ -87,6 +122,10 @@ export function useLastgrunnlag() {
   const [gEgen, setGEgen] = useState("");
   const [sEgen, setSEgen] = useState("");
 
+  /* Steg 4: statikk for bjelke */
+  const [statikk, setStatikk] = useState<StatikkSkjema>(TOM_STATIKK);
+  const oppdaterStatikk = useCallback((endring: Partial<StatikkSkjema>) => setStatikk((s) => ({ ...s, ...endring })), []);
+
   const oppdaterLag = useCallback((id: string, endring: Partial<LagSkjema>) => setLag((l) => l.map((x) => (x.id === id ? { ...x, ...endring } : x))), []);
   const leggTilLag = useCallback(() => setLag((x) => [...x, tomtLag(`lag-${++teller.current}`)]), []);
   const fjernLag = useCallback((id: string) => setLag((x) => (x.length > 1 ? x.filter((y) => y.id !== id) : x)), []);
@@ -98,8 +137,8 @@ export function useLastgrunnlag() {
   const draftData = useMemo(() => ({
     modus, steg, hurtigType,
     prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct,
-    egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, husbreddeTekst, brukKfi, kombKilde, gEgen, sEgen,
-  }), [modus, steg, hurtigType, prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct, egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, husbreddeTekst, brukKfi, kombKilde, gEgen, sEgen]);
+    egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, husbreddeTekst, brukKfi, kombKilde, gEgen, sEgen, statikk,
+  }), [statikk, modus, steg, hurtigType, prosjekt, kommuneTekst, variant, hoh, kildeMark, manuell, form, alfaTekst, snofangere, ce, ct, egenMetode, konstruksjonId, tillegg, lag, lagFlate, vind, husbreddeTekst, brukKfi, kombKilde, gEgen, sEgen]);
   const handleDraftLoad = useCallback((d: Partial<typeof draftData>) => {
     const tekst = (v: unknown, sett: (x: string) => void) => { if (typeof v === "string") sett(v); };
     tekst(d.prosjekt, setProsjekt); tekst(d.kommuneTekst, setKommuneTekst); tekst(d.variant, setVariant); tekst(d.hoh, setHoh);
@@ -107,8 +146,13 @@ export function useLastgrunnlag() {
     tekst(d.gEgen, setGEgen); tekst(d.sEgen, setSEgen); tekst(d.husbreddeTekst, setHusbreddeTekst);
     if (typeof d.brukKfi === "boolean") setBrukKfi(d.brukKfi);
     if (d.modus === "trinnvis" || d.modus === "hurtig") setModus(d.modus);
-    if (d.steg === 1 || d.steg === 2 || d.steg === 3) setSteg(d.steg);
-    if (d.hurtigType === "mark" || d.hurtigType === "tak" || d.hurtigType === "egenlast" || d.hurtigType === "kombinasjoner") setHurtigType(d.hurtigType);
+    if (d.steg === 1 || d.steg === 2 || d.steg === 3 || d.steg === 4) setSteg(d.steg);
+    if (d.hurtigType === "mark" || d.hurtigType === "tak" || d.hurtigType === "egenlast" || d.hurtigType === "kombinasjoner" || d.hurtigType === "statikk") setHurtigType(d.hurtigType);
+    if (d.statikk && typeof d.statikk === "object") {
+      const st = { ...TOM_STATIKK, ...d.statikk };
+      if (!TILFELLER.some((t) => t.id === st.tilfelle)) st.tilfelle = "21";
+      setStatikk(st);
+    }
     if (d.kildeMark === "tabell" || d.kildeMark === "manuell") setKildeMark(d.kildeMark);
     if (d.manuell) setManuell((m) => ({ ...m, ...d.manuell }));
     if (d.form === "flatt" || d.form === "pulttak" || d.form === "saltak") setForm(d.form);
@@ -219,6 +263,45 @@ export function useLastgrunnlag() {
   const qdLinje = komb.uls.ned ? linjelastHalvBredde(komb.uls.ned.sum, husbredde) : null;
   if (vindFeil.length) komb.mangler.push(...vindFeil.map((m) => `Vindlast: ${m}`));
 
+  /* ─── Steg 4: statikk for bjelke (Byggforsk 421.051) ─── */
+  const stTilfelle = finnTilfelle(statikk.tilfelle);
+  const kombValgt = statikk.kombinasjon === "qd" ? komb.uls.ned
+    : statikk.kombinasjon === "SLS" ? komb.sls.ned
+    : storstAvType(komb.kombinasjoner, statikk.kombinasjon);
+  const lastbredde = lesTall(statikk.lastbredde);
+  const qManuell = lesTall(statikk.q);
+  /** Areallast (kN/m²) før omregning, når lasten er oppgitt per m² */
+  let qFlate: number | null = null;
+  let qUtfall: Utfall<number>;
+  if (statikk.kilde === "kombinasjon") {
+    qFlate = kombValgt?.sum ?? null;
+    qUtfall = qFlate === null
+      ? { status: "mangler-inndata", meldinger: [`${STATIKK_KOMBINASJON[statikk.kombinasjon].navn} er ikke beregnet. Fullfør steg 1–3.`] }
+      : tilLinjelast(qFlate, lastbredde);
+  } else if (statikk.qEnhet === "kN/m²") {
+    qFlate = qManuell;
+    qUtfall = tilLinjelast(qManuell, lastbredde);
+  } else {
+    qUtfall = qManuell === null ? { status: "mangler-inndata", meldinger: ["Last q mangler."] }
+      : qManuell < 0 ? { status: "ugyldig", meldinger: ["Last q kan ikke være negativ."] }
+      : { status: "beregnet", verdi: qManuell, meldinger: [] };
+  }
+  const qStatikk = qUtfall.status === "beregnet" ? qUtfall.verdi! : null;
+  const statikkRes: Utfall<Statikkresultat> = beregnStatikk({
+    tilfelle: statikk.tilfelle, l: lesTall(statikk.l), q: qStatikk,
+    a: lesTall(statikk.a), b: lesTall(statikk.b), F: lesTall(statikk.F), F1: lesTall(statikk.F1), F2: lesTall(statikk.F2),
+  });
+  if (statikkRes.status !== "beregnet" && stTilfelle.felt.includes("q") && qUtfall.status !== "beregnet") {
+    statikkRes.meldinger = [...qUtfall.meldinger, ...statikkRes.meldinger.filter((m) => !m.startsWith("Last q"))];
+  }
+  /** Hva lastene i statikkberegningen representerer */
+  const statikkLast = stTilfelle.last === "punkt" || statikk.kilde === "manuell"
+    ? { type: "Oppgitt last" as const, tekst: "Lasten er oppgitt av brukeren. Angi selv om den er karakteristisk eller dimensjonerende." }
+    : {
+      type: STATIKK_KOMBINASJON[statikk.kombinasjon].type,
+      tekst: `${STATIKK_KOMBINASJON[statikk.kombinasjon].navn}${statikk.kombinasjon !== "SLS" ? (brukKfi ? ", med K_FI = 0,9" : ", uten K_FI") : ""} fra steg 3`,
+    };
+
   /* ─── Eksempel ─── */
   /** Konstruksjonsboka s. 30, lasttilfelle 1: Røa i Oslo, 105 m o.h., saltak 29°, egenlast 1,0 kN/m², PK1. */
   /** Tømmer alle felt og går tilbake til steg 1 (arbeidsmåte og valgt hurtigberegning beholdes). */
@@ -231,6 +314,7 @@ export function useLastgrunnlag() {
     teller.current = 1; setLag([tomtLag("lag-1")]); setLagFlate("skrå");
     setVind(TOM_VIND); setHusbreddeTekst(""); setBrukKfi(false);
     setKombKilde("egne"); setGEgen(""); setSEgen("");
+    setStatikk(TOM_STATIKK);
   }, []);
 
   const lastEksempel = useCallback(() => {
@@ -241,6 +325,8 @@ export function useLastgrunnlag() {
     setVind(TOM_VIND);
     /* Samme hus: pålitelighetsklasse 1 (K_FI = 0,9), innvendig bredde 7,2 m (s. 30 og 33) */
     setHusbreddeTekst("7,2"); setBrukKfi(true);
+    /* Steg 4: limtredrageren i samme hus (s. 33–35): fritt opplagt, ℓ = 6,0 m, lastbredde B/2 = 3,6 m */
+    setStatikk({ ...TOM_STATIKK, tilfelle: "21", l: "6", kilde: "kombinasjon", kombinasjon: "qd", lastbredde: "3,6" });
     setKombKilde("grunnlag");
   }, []);
 
@@ -260,6 +346,7 @@ export function useLastgrunnlag() {
     konstruksjon, aktuelleTillegg, valgteTillegg, egen, egenH, gH,
     vindTrykk, wTrykk,
     brukEgne, gKomb, sKomb, husbredde, qdLinje, komb,
+    statikk, oppdaterStatikk, stTilfelle, kombValgt, lastbredde, qFlate, qUtfall, qStatikk, statikkRes, statikkLast,
   };
 }
 
