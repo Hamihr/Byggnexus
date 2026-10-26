@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { fmt } from "@/lib/beregninger/snolast";
-import type { TilfelleId, Opplager } from "@/lib/beregninger/statikk";
+import { finnTilfelle, geometri, MODELLER, type TilfelleId, type Opplager, type Geometri } from "@/lib/beregninger/statikk";
 
 export const FARGE = {
   navy: "#071B33",
@@ -20,6 +20,7 @@ export const FARGE = {
 export interface SkisseInndata {
   tilfelle: TilfelleId;
   l: number | null;
+  l2: number | null;
   q: number | null;
   a: number | null;
   b: number | null;
@@ -120,6 +121,13 @@ function Punktlast({ x, tekst, hoyde = 0, k }: { x: number; tekst: string; hoyde
   );
 }
 
+/** Skjematisk geometri når lengdene ikke er fylt inn ennå (relative lengder). */
+function skjematisk(tilfelle: TilfelleId): Geometri {
+  const t = finnTilfelle(tilfelle);
+  const g = geometri({ tilfelle, l: t.modell === "utkragning" ? 0.75 : t.modell === "kontinuerlig" ? 0.5 : 1, l2: 0.5, a: 0.25 })!;
+  return { ...g, maal: g.maal.map((m) => ({ ...m })) };
+}
+
 /** tekstSkala > 1 gir større tekst når skissen vises smalt (mobil). */
 export default function BjelkeSkisse({
   inn, opplagere, tekstSkala = 1, visVerdier = true,
@@ -132,111 +140,142 @@ export default function BjelkeSkisse({
 }) {
   const k = tekstSkala;
   const { tilfelle } = inn;
-  const utkraget = tilfelle === "31" || tilfelle === "32" || tilfelle === "33";
-  // Ukjent spennvidde: tegn skjematisk med ℓ = 1 og relative plasseringer
-  const l = inn.l !== null && inn.l > 0 ? inn.l : null;
-  const L = l ?? 1;
+  const t = finnTilfelle(tilfelle);
+  const utkraget = t.modell === "utkraget";
+  // Geometrien (lengde, opplagere, mål) kommer fra beregningsmodulen; mangler lengder tegnes skjematisk
+  const ekte = geometri({ tilfelle, l: inn.l, l2: inn.l2, a: inn.a });
+  const G = ekte ?? skjematisk(tilfelle);
+  const L = G.L;
   const klem = (v: number) => Math.min(Math.max(v, 0), L);
   const sx = (x: number) => X0 + ((X1 - X0) * klem(x)) / L;
-  const vis = (v: number | null, std: number) => (v !== null && l !== null ? v : std * L);
+  /** Spennet ℓ (første felt) i modellens lengdeenhet, også skjematisk */
+  const lFelt = G.opplagere.length > 1 ? G.opplagere[1].x - G.opplagere[0].x : L;
+  /** Bruk oppgitt verdi når geometrien er kjent, ellers en relativ plassering */
+  const vis = (v: number | null, std: number) => (v !== null && ekte ? v : std * lFelt);
 
   const qTekst = inn.q !== null ? `q = ${fmt(inn.q, 2)} N/mm` : "q";
+  const Ftekst = (v: number | null, n = "F") => (v !== null ? `${n} = ${fmt(v, 0)} N` : n);
   const harReaksjoner = !!opplagere && opplagere.length > 0;
   const hoyde = (harReaksjoner ? 262 : 214) + (k - 1) * 40;
   const maalY = (harReaksjoner ? 236 : 196) + (k - 1) * 30;
   const delMaalY = maalY - 16 - 10 * k;
+  const mm = (v: number | null) => (ekte ? m(v) : null);
 
   let last: ReactNode = null;
   let delmaal: ReactNode = null;
-  if (tilfelle === "21" || tilfelle === "31") {
-    last = <JevnLast x1={X0} x2={X1} tekst={qTekst} k={k} />;
-  } else if (tilfelle === "22") {
-    const a = vis(inn.a, 0.2), b = vis(inn.b, 0.45);
-    last = <JevnLast x1={sx(a)} x2={sx(a + b)} tekst={qTekst} k={k} />;
-    delmaal = (
-      <>
-        <Maal x1={X0} x2={sx(a)} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
-        <Maal x1={sx(a)} x2={sx(a + b)} y={delMaalY} tekst={`b = ${m(inn.b) ?? "?"}`} k={k} />
-        <Maal x1={sx(a + b)} x2={X1} y={delMaalY} tekst={`c = ${l !== null && inn.a !== null && inn.b !== null ? m(l - inn.a - inn.b) : "?"}`} k={k} />
-      </>
-    );
-  } else if (tilfelle === "25" || tilfelle === "33") {
-    const a = vis(inn.a, utkraget ? 0.3 : 0.5);
-    last = <Punktlast x={sx(a)} tekst={inn.F !== null ? `F = ${fmt(inn.F, 0)} N` : "F"} k={k} />;
-    delmaal = (
-      <>
-        <Maal x1={X0} x2={sx(a)} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
-        <Maal x1={sx(a)} x2={X1} y={delMaalY} tekst={`b = ${l !== null && inn.a !== null ? m(l - inn.a) : "?"}`} k={k} />
-      </>
-    );
-  } else if (tilfelle === "24" || tilfelle === "32") {
-    // Fig. 24: midt på (ℓ/2 + ℓ/2). Fig. 32: ytterst på fri ende.
-    const Ftekst = inn.F !== null ? `F = ${fmt(inn.F, 0)} N` : "F";
-    if (tilfelle === "24") {
-      last = <Punktlast x={sx(L / 2)} tekst={Ftekst} k={k} />;
-      const halv = l !== null ? m(l / 2) : "ℓ/2";
+  const toPiler = (xa: number, xb: number, ta: string, tb: string) => (
+    <><Punktlast x={sx(xa)} tekst={ta} k={k} /><Punktlast x={sx(xb)} tekst={tb} hoyde={sx(xb) - sx(xa) < 90 ? 22 : 0} k={k} /></>
+  );
+  switch (tilfelle) {
+    case "21": case "31": case "51": case "71": case "81":
+      last = <JevnLast x1={sx(0)} x2={sx(L)} tekst={qTekst} k={k} />;
+      break;
+    case "52": // last bare på utkragningen
+      last = <JevnLast x1={sx(lFelt)} x2={sx(L)} tekst={qTekst} k={k} />;
+      break;
+    case "72": // last bare i venstre felt
+      last = <JevnLast x1={sx(0)} x2={sx(lFelt)} tekst={qTekst} k={k} />;
+      break;
+    case "22": {
+      const a = vis(inn.a, 0.2), b = vis(inn.b, 0.45);
+      last = <JevnLast x1={sx(a)} x2={sx(a + b)} tekst={qTekst} k={k} />;
       delmaal = (
         <>
-          <Maal x1={X0} x2={sx(L / 2)} y={delMaalY} tekst={halv ?? "ℓ/2"} k={k} />
-          <Maal x1={sx(L / 2)} x2={X1} y={delMaalY} tekst={halv ?? "ℓ/2"} k={k} />
+          <Maal x1={sx(0)} x2={sx(a)} y={delMaalY} tekst={`a = ${mm(inn.a) ?? "?"}`} k={k} />
+          <Maal x1={sx(a)} x2={sx(a + b)} y={delMaalY} tekst={`b = ${mm(inn.b) ?? "?"}`} k={k} />
+          <Maal x1={sx(a + b)} x2={sx(L)} y={delMaalY} tekst={`c = ${ekte && inn.a !== null && inn.b !== null ? m(L - inn.a - inn.b) : "?"}`} k={k} />
         </>
       );
-    } else {
-      last = <Punktlast x={X0 + 2} tekst={Ftekst} k={k} />;
+      break;
     }
-  } else if (tilfelle === "26") {
-    // Fig. 26: to like laster F, avstand a fra hvert opplager
-    const a = vis(inn.a, 0.25);
-    const xa = sx(a), xb = sx(L - a);
-    const Ftekst = inn.F !== null ? `F = ${fmt(inn.F, 0)} N` : "F";
-    last = <><Punktlast x={xa} tekst={Ftekst} k={k} /><Punktlast x={xb} tekst={Ftekst} hoyde={xb - xa < 90 ? 22 : 0} k={k} /></>;
-    delmaal = (
-      <>
-        <Maal x1={X0} x2={xa} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
-        <Maal x1={xb} x2={X1} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
-      </>
-    );
-  } else if (tilfelle === "27") {
-    const a = vis(inn.a, 0.25), b = vis(inn.b, 0.25);
-    const xa = sx(a), xb = sx(L - b);
-    const naer = xb - xa < 90;
-    last = (
-      <>
-        <Punktlast x={xa} tekst={inn.F1 !== null ? `F₁ = ${fmt(inn.F1, 0)} N` : "F₁"} k={k} />
-        <Punktlast x={xb} tekst={inn.F2 !== null ? `F₂ = ${fmt(inn.F2, 0)} N` : "F₂"} hoyde={naer ? 22 : 0} k={k} />
-      </>
-    );
-    delmaal = (
-      <>
-        <Maal x1={X0} x2={xa} y={delMaalY} tekst={`a = ${m(inn.a) ?? "?"}`} k={k} />
-        <Maal x1={xb} x2={X1} y={delMaalY} tekst={`b = ${m(inn.b) ?? "?"}`} k={k} />
-      </>
-    );
+    case "24":
+      last = <Punktlast x={sx(L / 2)} tekst={Ftekst(inn.F)} k={k} />;
+      delmaal = (
+        <>
+          <Maal x1={sx(0)} x2={sx(L / 2)} y={delMaalY} tekst={ekte ? m(L / 2)! : "ℓ/2"} k={k} />
+          <Maal x1={sx(L / 2)} x2={sx(L)} y={delMaalY} tekst={ekte ? m(L / 2)! : "ℓ/2"} k={k} />
+        </>
+      );
+      break;
+    case "25": case "33": case "73": {
+      // a fra venstre opplager (25, 73) eller fra fri ende (33); b er resten av feltet
+      const a = vis(inn.a, utkraget ? 0.3 : 0.5);
+      last = <Punktlast x={sx(a)} tekst={Ftekst(inn.F)} k={k} />;
+      delmaal = (
+        <>
+          <Maal x1={sx(0)} x2={sx(a)} y={delMaalY} tekst={`a = ${mm(inn.a) ?? "?"}`} k={k} />
+          <Maal x1={sx(a)} x2={sx(lFelt)} y={delMaalY} tekst={`b = ${ekte && inn.a !== null ? m(lFelt - inn.a) : "?"}`} k={k} />
+        </>
+      );
+      break;
+    }
+    case "32":
+      last = <Punktlast x={sx(0) + 2} tekst={Ftekst(inn.F)} k={k} />;
+      break;
+    case "26": {
+      const a = vis(inn.a, 0.25);
+      last = toPiler(a, L - a, Ftekst(inn.F), Ftekst(inn.F));
+      delmaal = (
+        <>
+          <Maal x1={sx(0)} x2={sx(a)} y={delMaalY} tekst={`a = ${mm(inn.a) ?? "?"}`} k={k} />
+          <Maal x1={sx(L - a)} x2={sx(L)} y={delMaalY} tekst={`a = ${mm(inn.a) ?? "?"}`} k={k} />
+        </>
+      );
+      break;
+    }
+    case "27": {
+      const a = vis(inn.a, 0.25), b = vis(inn.b, 0.25);
+      last = toPiler(a, L - b, Ftekst(inn.F1, "F₁"), Ftekst(inn.F2, "F₂"));
+      delmaal = (
+        <>
+          <Maal x1={sx(0)} x2={sx(a)} y={delMaalY} tekst={`a = ${mm(inn.a) ?? "?"}`} k={k} />
+          <Maal x1={sx(L - b)} x2={sx(L)} y={delMaalY} tekst={`b = ${mm(inn.b) ?? "?"}`} k={k} />
+        </>
+      );
+      break;
+    }
+    case "74": // F midt i hvert felt
+      last = toPiler(lFelt / 2, lFelt * 1.5, Ftekst(inn.F), Ftekst(inn.F));
+      break;
+    case "82": { // F₁ midt i ℓ₁, F₂ midt i ℓ₂
+      const l2 = L - lFelt;
+      last = toPiler(lFelt / 2, lFelt + l2 / 2, Ftekst(inn.F1, "F₁"), Ftekst(inn.F2, "F₂"));
+      break;
+    }
   }
 
-  const beskrivelse = `${utkraget ? "Utkraget" : "Fritt opplagt"} bjelke${l !== null ? ` med spennvidde ${fmt(l, 0)} millimeter` : ""}.`;
+  const modellNavn = MODELLER.find((x) => x.id === t.modell)?.navn ?? "";
+  const beskrivelse = `${modellNavn} bjelke, ${t.navn.toLowerCase()}${ekte ? `, total lengde ${fmt(L, 0)} millimeter` : ""}.`;
 
   return (
     <svg viewBox={`0 0 ${W} ${hoyde}`} className="w-full h-auto" role="img" aria-label={beskrivelse}>
       {last}
       {/* Bjelke */}
       <rect x={X0} y={YB} width={X1 - X0} height={BH} fill={FARGE.navy} rx={1} />
-      {/* Opplager */}
-      {utkraget ? <Innspenning x={X1} /> : (<><Leddopplager x={X0} /><Rulleopplager x={X1} /></>)}
+      {/* Opplager fra geometrien */}
+      {G.opplagere.map((o) => {
+        const x = sx(o.x);
+        return o.type === "innspent" ? <Innspenning key={o.navn} x={x} /> : o.type === "ledd" ? <Leddopplager key={o.navn} x={x} /> : <Rulleopplager key={o.navn} x={x} />;
+      })}
       {utkraget && <text x={X0} y={YB + BH + 4 + 11 * k} textAnchor="start" fontSize={11 * k} fill={FARGE.staal}>fri ende</text>}
+      {t.modell === "utkragning" && <text x={X1} y={YB + BH + 4 + 11 * k} textAnchor="end" fontSize={11 * k} fill={FARGE.staal}>fri ende</text>}
 
-      {/* Reaksjoner etter beregning */}
+      {/* Reaksjoner etter beregning: pil opp ved positiv reaksjon, ned ved negativ (bjelken holdes ned) */}
       {harReaksjoner && opplagere!.map((o) => {
-        const x = o.x <= 0 ? X0 : X1;
-        const xr = utkraget ? X1 - 30 : x;
-        const venstre = !utkraget && x <= X0;
-        const yTopp = YB + BH + (utkraget ? 12 : 34);
+        const x = sx(o.x);
+        const innspent = o.type === "innspent";
+        const xr = innspent ? x - 30 : x;
+        const hoyreEnde = x >= X1 - 1;
+        const yTopp = YB + BH + (innspent ? 12 : 34);
+        const opp = o.R >= 0;
         return (
           <g key={o.navn}>
-            <Pil x={xr} y1={yTopp + 34} y2={yTopp} farge={FARGE.ok} bredde={2.2} hode={6} />
+            {opp
+              ? <Pil x={xr} y1={yTopp + 34} y2={yTopp} farge={FARGE.ok} bredde={2.2} hode={6} />
+              : <Pil x={xr} y1={yTopp} y2={yTopp + 34} farge={FARGE.oransjeTekst} bredde={2.2} hode={6} />}
             {/* Etiketten står innenfor bjelkens ender, så den ikke klippes */}
-            <text x={xr + (venstre ? 10 : -10)} y={yTopp + 30} textAnchor={venstre ? "start" : "end"} fontSize={12.5 * k} fontWeight={600} fill={FARGE.ok} fontFamily="Inter, Arial, sans-serif" style={{ fontVariantNumeric: "tabular-nums" }}>
-              {visVerdier ? `${o.navn} = ${fmt(o.R, 0)} N` : o.navn}
+            <text x={xr + (hoyreEnde || innspent ? -10 : 10)} y={yTopp + 30} textAnchor={hoyreEnde || innspent ? "end" : "start"} fontSize={12.5 * k} fontWeight={600} fill={opp ? FARGE.ok : FARGE.oransjeTekst} fontFamily="Inter, Arial, sans-serif" style={{ fontVariantNumeric: "tabular-nums" }}>
+              {visVerdier ? `${o.navn} = ${fmt(o.R, 0)} N` : o.navn}{!opp && !visVerdier ? " (ned)" : ""}
             </text>
             {o.M !== undefined && (
               <text x={xr - 10} y={yTopp + 30 + 16 * k} textAnchor="end" fontSize={12.5 * k} fontWeight={600} fill={FARGE.ok} fontFamily="Inter, Arial, sans-serif" style={{ fontVariantNumeric: "tabular-nums" }}>{visVerdier ? `M = ${fmt(o.M, 0)} Nmm` : "M"}</text>
@@ -246,7 +285,9 @@ export default function BjelkeSkisse({
       })}
 
       {delmaal}
-      <Maal x1={X0} x2={X1} y={maalY} tekst={`ℓ = ${l !== null ? `${fmt(l, 0)} mm` : "?"}`} k={k} />
+      {G.maal.map((d, i) => (
+        <Maal key={i} x1={sx(d.x0)} x2={sx(d.x1)} y={maalY} tekst={`${d.navn} = ${ekte ? `${fmt(d.x1 - d.x0, 0)} mm` : "?"}`} k={k} />
+      ))}
     </svg>
   );
 }

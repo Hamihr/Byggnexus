@@ -1,7 +1,8 @@
 import { TAKFORMER, flatelastForLag, lesTall } from "@/lib/beregninger/snolast";
 import type { LastRapportData } from "@/lib/rapporter/lastrapport";
 import type { StatikkRapportData } from "@/lib/rapporter/statikkrapport";
-import { MODELLER, FELT_TEKST, medEnhet } from "@/lib/beregninger/statikk";
+import { MODELLER, FELT_TEKST, feltnavn, medEnhet } from "@/lib/beregninger/statikk";
+import { formel, tallformel } from "@/lib/beregninger/lastkombinasjoner";
 import { tilLag, type Lastgrunnlag } from "./useLastgrunnlag";
 import { FLATE_TEKST } from "./Paneler";
 
@@ -78,13 +79,15 @@ export function lagStatikkdata(lg: Lastgrunnlag): StatikkRapportData {
     q: lg.qStatikk,
     forelopig: s.kilde === "kombinasjon" && t.felt.includes("q") && lg.komb.status === "forelopig",
     sperre: s.konstruksjon === "sperre",
+    kombinasjon: s.kilde === "kombinasjon" && t.felt.includes("q") && lg.kombValgt
+      ? { navn: lg.kombValgt.navn, formel: formel(lg.kombValgt), tall: tallformel(lg.kombValgt), sum: lg.kombValgt.sum }
+      : undefined,
     /* Mål og punktlaster slik de er oppgitt */
     inndata: t.felt.filter((f) => f !== "q").map((f) => {
       const v = lesTall(s[f]);
-      const navn: Record<string, string> = { l: "Spennvidde ℓ", a: "Avstand a", b: "Avstand b", F: "Punktlast F", F1: "Punktlast F1", F2: "Punktlast F2" };
       const enhet = f.startsWith("F") ? "N" : "mm";
       const tekst = FELT_TEKST[t.id][f];
-      return [navn[f] + (tekst ? ` (${tekst.toLowerCase()})` : ""), v !== null ? medEnhet(v, enhet) : "—"];
+      return [feltnavn(t, f) + (tekst ? ` (${tekst.charAt(0).toLowerCase()}${tekst.slice(1)})` : ""), v !== null ? medEnhet(v, enhet) : "—"];
     }),
   };
 }

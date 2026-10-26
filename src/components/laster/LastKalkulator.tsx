@@ -25,7 +25,7 @@ import { KombinasjonsResultat, SamlestatusMerke, Detaljer, storst } from "./Komb
 import Stegviser, { type Stegdef } from "./Stegviser";
 import { lagRapportdata, lagStatikkdata } from "./rapportdata";
 import {
-  StatikkModell, StatikkMaal, StatikkFigurKort, StatikkTabellKort, StatikkResultatKort, StatikkBeregning, skisseInndata,
+  StatikkModell, StatikkMaal, StatikkFigurKort, StatikkTabellKort, StatikkResultatKort, StatikkBeregning, skisseInndata, momentMerker,
 } from "./Statikk";
 import BjelkeSkisse from "./BjelkeSkisse";
 import SnittDiagram from "./SnittDiagram";
@@ -135,8 +135,8 @@ export default function LastKalkulator() {
         const bilde = async (el: ReactElement) => { try { return await svgTilPng(renderToStaticMarkup(el)); } catch { return null; } };
         const [skisse, vDiagram, mDiagram] = await Promise.all([
           bilde(<BjelkeSkisse inn={skisseInndata(lg)} opplagere={r.opplagere} />),
-          bilde(<SnittDiagram punkter={r.punkter} l={r.l} type="V" maks={r.Vmaks} />),
-          bilde(<SnittDiagram punkter={r.punkter} l={r.l} type="M" maks={r.Mmaks} />),
+          bilde(<SnittDiagram punkter={r.punkter} l={r.l} type="V" maks={r.Vmaks} stotter={r.geometri.opplagere.map((o) => o.x)} />),
+          bilde(<SnittDiagram punkter={r.punkter} l={r.l} type="M" maks={r.Mmaks} merker={momentMerker(r)} stotter={r.geometri.opplagere.map((o) => o.x)} />),
         ]);
         await lagRapport({ ...rapportStatikk(lagStatikkdata(lg), r, { skisse, vDiagram, mDiagram }), filnavn: rapportFilnavn(lg.prosjekt, "statikk-bjelke") });
         return;

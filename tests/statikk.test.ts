@@ -177,6 +177,8 @@ test("svar uten spennvidde: R = F/2 (fig. 24), R = F og M = Fa (fig. 26), R = F 
   nær(f26[0].verdi, 8000); nær(f26[1].verdi, 12e6); assert.equal(f26[1].enhet, "Nmm");
   nær(utenSpennvidde({ tilfelle: "32", l: null, F: 5000, enheter: "N-mm" })[0].verdi, 5000);
   nær(utenSpennvidde({ tilfelle: "33", l: null, F: 5000, a: 300, enheter: "N-mm" })[0].verdi, 5000);
+  const f74 = utenSpennvidde({ tilfelle: "74", l: null, F: 16000, enheter: "N-mm" });
+  nær(f74[0].verdi, 5000); nær(f74[1].verdi, 22000);
   // Tilfeller der R avhenger av ℓ gir ingenting, og manglende F gir ingenting
   assert.equal(utenSpennvidde({ tilfelle: "25", l: null, F: 10000, a: 2000 }).length, 0);
   assert.equal(utenSpennvidde({ tilfelle: "21", l: null, q: 5 }).length, 0);
@@ -255,4 +257,223 @@ test("areallast kN/m² og lastbredde i mm → linjelast i N/mm", () => {
   nær(tilLinjelastNmm(4.937, 2000).verdi!, 9.874, 1e-9);
   nær(tilLinjelastNmm(2.8, 3600).verdi!, 10.08, 1e-9);
   assert.equal(tilLinjelastNmm(2.8, 0).status, "ugyldig");
+});
+
+/* ─── Kap. 5 og 7–8: utkragning og kontinuerlig bjelke ───────────────────────────────
+ * Tallene er regnet for hånd med formlene i 421.051. For de statisk ubestemte tilfellene kontrolleres
+ * i tillegg uavhengig av boka: M₂ med Clapeyrons tremomentligning, og at nedbøyningen ved midtopplageret
+ * er null (virtuelt arbeid: ∫ M · m dx = 0, m = moment av enhetslast ved R₂ på bjelken R₁–R₃). */
+const Mved = (r: Statikkresultat, x: number) => r.snitt(x).M;
+/** ∫ M · m dx / ∫ |M · m| dx, der m er momentet fra en enhetslast ved x = c på fritt opplagt bjelke 0–L */
+const forskyvningVedStotte = (r: Statikkresultat, c: number) => {
+  const L = r.l;
+  const m = (x: number) => (x <= c ? (x * (L - c)) / L : (c * (L - x)) / L);
+  let sum = 0, abs = 0;
+  for (let i = 1; i < r.punkter.length; i++) {
+    const p0 = r.punkter[i - 1], p1 = r.punkter[i];
+    const dx = p1.x - p0.x;
+    if (dx <= 0) continue;
+    // Simpson på hvert delintervall (M er høyst kvadratisk og m lineær innenfor intervallet)
+    const xm = (p0.x + p1.x) / 2;
+    const Mm = r.snitt(xm).M;
+    const f0 = p0.M * m(p0.x), f1 = p1.M * m(p1.x), fm = Mm * m(xm);
+    sum += (dx / 6) * (f0 + 4 * fm + f1);
+    abs += (dx / 6) * (Math.abs(f0) + 4 * Math.abs(fm) + Math.abs(f1));
+  }
+  return abs === 0 ? 0 : sum / abs; // last rett over opplager: M = 0 overalt
+};
+
+test("fig. 51: utkragning, q = 4, ℓ = 6, a = 2 → R₁ 10,667, R₂ 21,333, Mfelt 14,222 ved 2,667, M₂ −8", () => {
+  // R₁ = 4(36 − 4)/12; R₂ = 4 · 8²/12; Mfelt = 4 · 8² · 4²/(8 · 36); x = 3(1 − 4/36); M₂ = 4 · 2²/2
+  const r = ber({ tilfelle: "51", l: 6, a: 2, q: 4 });
+  nær(R(r, 0), 32 / 3); nær(R(r, 1), 64 / 3);
+  assert.equal(r.l, 8); // bjelkelengde ℓ + a
+  nær(r.Mfelt!.verdi, 4096 / 288, 1e-9); nær(r.Mfelt!.x, 8 / 3, 1e-9);
+  nær(r.Mstotte!.verdi, -8); nær(r.Mstotte!.x, 6);
+  nær(Mved(r, 8), 0); nær(verdiVed(r, 8, "V"), 0); // fri ende
+  nær(Mved(r, 7), -(4 / 2) * (2 - 1) ** 2); // My = q/2 (a − y)², y = 1 (strekk i overkant)
+  nær(Mved(r, 2), (4 * 2 / 12) * (36 - 4 - 2 * 6)); // Mx = qx/(2ℓ)(ℓ² − a² − xℓ)
+  likevekt(r); dMdxErV(r);
+  assert.equal(beregnStatikk({ tilfelle: "51", l: 6, a: 0, q: 4 }).status, "ugyldig");
+  assert.equal(beregnStatikk({ tilfelle: "51", l: 6, a: null, q: 4 }).status, "mangler-inndata");
+});
+
+test("fig. 52: last bare på utkragningen → R₁ virker nedover (−qa²/2ℓ), M₂ = −qa²/2", () => {
+  const r = ber({ tilfelle: "52", l: 6, a: 2, q: 4 });
+  nær(R(r, 0), -16 / 12); nær(R(r, 1), (4 * 2 * 14) / 12);
+  nær(r.Mstotte!.verdi, -8); assert.equal(r.Mfelt, null);
+  nær(Mved(r, 3), -(16 * 3) / 12); // Mx = qa²x/(2ℓ), strekk i overkant
+  assert.ok(r.merknader.some((m) => m.startsWith("R₁ virker nedover")));
+  likevekt(r); dMdxErV(r);
+});
+
+test("fig. 71: to like spenn, q = 5, ℓ = 4 → R 7,5 / 25 / 7,5, M₂ −10, Mfelt 5,625 ved 1,5", () => {
+  const r = ber({ tilfelle: "71", l: 4, q: 5 });
+  nær(R(r, 0), 7.5); nær(R(r, 1), 25); nær(R(r, 2), 7.5);
+  nær(Mved(r, 4), -10); nær(r.Mstotte!.verdi, -10);
+  nær(r.Mfelt!.verdi, 5.625, 1e-9); nær(r.Mfelt!.x, 1.5, 1e-9);
+  nær(Math.abs(r.Vmaks.verdi), 12.5); // V₂ = 5qℓ/8
+  likevekt(r); dMdxErV(r);
+  assert.ok(Math.abs(forskyvningVedStotte(r, 4)) < 1e-6);
+});
+
+test("fig. 72: last i ett felt → R₃ = −qℓ/16 (nedover), Mfelt 49qℓ²/512 ved 7ℓ/16, M₂ −qℓ²/16", () => {
+  const r = ber({ tilfelle: "72", l: 4, q: 8 });
+  nær(R(r, 0), 14); nær(R(r, 1), 20); nær(R(r, 2), -2);
+  nær(r.Mfelt!.verdi, 12.25, 1e-9); nær(r.Mfelt!.x, 1.75, 1e-9);
+  nær(Mved(r, 4), -8);
+  nær(Mved(r, 1), (8 * 1 / 16) * (28 - 8)); // Mx = qx/16 (7ℓ − 8x)
+  likevekt(r); dMdxErV(r);
+  assert.ok(Math.abs(forskyvningVedStotte(r, 4)) < 1e-6);
+});
+
+test("fig. 73: punktlast F = 16, a = 1, ℓ = 4 → R 11,0625 / 5,875 / −0,9375, Mfelt 11,0625, M₂ −3,75", () => {
+  const r = ber({ tilfelle: "73", l: 4, F: 16, a: 1 });
+  nær(R(r, 0), 11.0625); nær(R(r, 1), 5.875); nær(R(r, 2), -0.9375);
+  nær(r.Mfelt!.verdi, 11.0625); nær(r.Mfelt!.x, 1);
+  nær(Mved(r, 4), -3.75);
+  // Clapeyron: 2M₂(ℓ + ℓ) = −Fa(ℓ² − a²)/ℓ  →  M₂ = −16 · 1 · 15 / (4 · 16)
+  nær(Mved(r, 4), -(16 * 1 * (16 - 1)) / 4 / (4 * 4));
+  likevekt(r); dMdxErV(r);
+  assert.ok(Math.abs(forskyvningVedStotte(r, 4)) < 1e-6);
+  for (const a of [0.2, 2, 3.5, 4]) {
+    const ri = ber({ tilfelle: "73", l: 4, F: 16, a });
+    likevekt(ri);
+    assert.ok(Math.abs(forskyvningVedStotte(ri, 4)) < 1e-6, `a = ${a}`);
+  }
+  assert.equal(beregnStatikk({ tilfelle: "73", l: 4, F: 16, a: 5 }).status, "ugyldig");
+});
+
+test("fig. 74: F midt i hvert spenn, F = 16, ℓ = 4 → R 5 / 22 / 5, M₂ −12, Mfelt 10", () => {
+  const r = ber({ tilfelle: "74", l: 4, F: 16 });
+  nær(R(r, 0), 5); nær(R(r, 1), 22); nær(R(r, 2), 5);
+  nær(Mved(r, 4), -12); nær(r.Mfelt!.verdi, 10); nær(Mved(r, 2), 10);
+  nær(Math.abs(r.Vmaks.verdi), 11); // V₂ = 11F/16
+  likevekt(r); dMdxErV(r);
+  assert.ok(Math.abs(forskyvningVedStotte(r, 4)) < 1e-6);
+});
+
+test("fig. 81: ulike spenn, q = 2, ℓ₁ = 4, ℓ₂ = 6 → M₂ −7, R 2,25 / 12,917 / 4,833", () => {
+  // Clapeyron: 2M₂(ℓ₁ + ℓ₂) = −q(ℓ₁³ + ℓ₂³)/4 → M₂ = −2 · 280 / 80 = −7
+  const r = ber({ tilfelle: "81", l: 4, l2: 6, q: 2 });
+  nær(Mved(r, 4), -7);
+  nær(R(r, 0), 2.25); nær(R(r, 2), 29 / 6); nær(R(r, 1), 20 - 2.25 - 29 / 6);
+  nær(r.Mfelt!.verdi, (29 / 6) ** 2 / 4, 1e-9); nær(r.Mfelt!.x, 10 - 29 / 12, 1e-9); // høyre felt er størst
+  likevekt(r); dMdxErV(r);
+  assert.ok(Math.abs(forskyvningVedStotte(r, 4)) < 1e-6);
+  // Like spenn gir fig. 71
+  const lik = ber({ tilfelle: "81", l: 4, l2: 4, q: 5 }), f71 = ber({ tilfelle: "71", l: 4, q: 5 });
+  lik.opplagere.forEach((o, i) => nær(o.R, f71.opplagere[i].R));
+  nær(lik.Mstotte!.verdi, f71.Mstotte!.verdi);
+  assert.equal(beregnStatikk({ tilfelle: "81", l: 4, l2: 0, q: 2 }).status, "ugyldig");
+  assert.equal(beregnStatikk({ tilfelle: "81", l: 4, l2: null, q: 2 }).status, "mangler-inndata");
+});
+
+test("fig. 82: F₁ = 10, F₂ = 20 midt i ℓ₁ = 4 og ℓ₂ = 6 → M₂ −16,5, R 0,875 / 21,875 / 7,25", () => {
+  // Clapeyron: 2M₂(ℓ₁ + ℓ₂) = −3/8 (F₁ℓ₁² + F₂ℓ₂²) → M₂ = −3 · 880 / 160
+  const r = ber({ tilfelle: "82", l: 4, l2: 6, F1: 10, F2: 20 });
+  nær(Mved(r, 4), -16.5);
+  nær(R(r, 0), 0.875); nær(R(r, 1), 21.875); nær(R(r, 2), 7.25);
+  nær(Mved(r, 2), 1.75); nær(Mved(r, 7), 21.75); nær(r.Mfelt!.verdi, 21.75);
+  likevekt(r); dMdxErV(r);
+  assert.ok(Math.abs(forskyvningVedStotte(r, 4)) < 1e-6);
+  const lik = ber({ tilfelle: "82", l: 4, l2: 4, F1: 16, F2: 16 }), f74 = ber({ tilfelle: "74", l: 4, F: 16 });
+  lik.opplagere.forEach((o, i) => nær(o.R, f74.opplagere[i].R));
+});
+
+test("alle tilfeller: likevekt, M = 0 ved fri ende og endeopplager, ingen NaN, og mm/N = 1000 × kN/m", () => {
+  const alle: StatikkInndata[] = [
+    { tilfelle: "21", l: 6, q: 5 }, { tilfelle: "22", l: 6, q: 4, a: 1, b: 3 }, { tilfelle: "24", l: 6, F: 10 },
+    { tilfelle: "25", l: 6, F: 10, a: 2 }, { tilfelle: "26", l: 6, F: 8, a: 1.5 }, { tilfelle: "27", l: 6, F1: 10, F2: 6, a: 1, b: 2 },
+    { tilfelle: "31", l: 3, q: 2 }, { tilfelle: "32", l: 2, F: 5 }, { tilfelle: "33", l: 4, F: 5, a: 1 },
+    { tilfelle: "51", l: 6, a: 2, q: 4 }, { tilfelle: "52", l: 6, a: 2, q: 4 }, { tilfelle: "71", l: 4, q: 5 },
+    { tilfelle: "72", l: 4, q: 8 }, { tilfelle: "73", l: 4, F: 16, a: 1 }, { tilfelle: "74", l: 4, F: 16 },
+    { tilfelle: "81", l: 4, l2: 6, q: 2 }, { tilfelle: "82", l: 4, l2: 6, F1: 10, F2: 20 },
+  ];
+  for (const inn of alle) {
+    const r = ber(inn);
+    likevekt(r);
+    assert.ok(r.punkter.every((p) => Number.isFinite(p.V) && Number.isFinite(p.M)), inn.tilfelle);
+    nær(r.punkter[0].M, 0, 1e-9); // venstre ende: opplager eller fri ende
+    if (r.tilfelle.modell !== "utkraget") nær(r.punkter[r.punkter.length - 1].M, 0, 1e-9);
+    // Mmaks er det største momentet i tallverdi, og felt-/støttemoment har riktig fortegn
+    const storst = Math.max(...r.punkter.map((p) => Math.abs(p.M)));
+    nær(Math.abs(r.Mmaks.verdi), storst, 1e-9 * Math.max(1, storst));
+    if (r.Mfelt) assert.ok(r.Mfelt.verdi > 0);
+    if (r.Mstotte) assert.ok(r.Mstotte.verdi < 0);
+    const k = (v?: number | null) => (v === undefined || v === null ? v : v * 1000);
+    const nmm = ber({ ...inn, l: k(inn.l)!, l2: k(inn.l2), a: k(inn.a), b: k(inn.b), F: k(inn.F), F1: k(inn.F1), F2: k(inn.F2), enheter: "N-mm" });
+    r.opplagere.forEach((o, i) => nær(nmm.opplagere[i].R, o.R * 1000, 1e-6));
+    nær(nmm.Mmaks.verdi, r.Mmaks.verdi * 1e6, 1e-3);
+  }
+});
+
+test("null last gir null overalt; svært stor last gir endelige tall", () => {
+  for (const inn of [{ tilfelle: "71", l: 4, q: 0 }, { tilfelle: "51", l: 6, a: 2, q: 0 }, { tilfelle: "82", l: 4, l2: 6, F1: 0, F2: 0 }] as StatikkInndata[]) {
+    const r = ber(inn);
+    r.opplagere.forEach((o) => nær(o.R, 0));
+    assert.ok(r.punkter.every((p) => Math.abs(p.M) < 1e-12 && Math.abs(p.V) < 1e-12));
+    assert.equal(r.Mfelt, null); assert.equal(r.Mstotte, null);
+  }
+  const stor = ber({ tilfelle: "81", l: 30000, l2: 12000, q: 1e4, enheter: "N-mm" });
+  assert.ok(Number.isFinite(stor.Mmaks.verdi)); likevekt(stor);
+});
+
+/* ─── Lastoverføring fra steg 1–3 og PDF ─────────────────────────────────────────── */
+
+test("steg 1–3 → bjelke: Røa 29° (B2 = 5,15 kN/m²) × lastbredde 3 600 mm → q = 18,54 N/mm → R og M", async () => {
+  const { beregnKombinasjoner } = await import("../src/lib/beregninger/lastkombinasjoner.ts");
+  const { tilHorisontal } = await import("../src/lib/beregninger/snolast.ts");
+  const g = tilHorisontal(1.0, 29).verdi!; // 1,0/cos 29° = 1,14 kN/m² (Konstruksjonsboka s. 30)
+  const komb = beregnKombinasjoner({ g, s: 2.8, vind: { vurdering: "ikke-vurdert", trykk: null, sug: null }, pk: "PK1" });
+  const qd = komb.uls.ned!;
+  assert.equal(qd.type, "B2");
+  nær(qd.sum, 1.2 * g + 1.5 * 0.9 * 2.8, 1e-12); // 5,15 kN/m²
+  // Areallast → linjelast én gang: q [N/mm] = kN/m² × mm / 1000
+  const q = tilLinjelastNmm(qd.sum, 3600);
+  assert.equal(q.status, "beregnet");
+  nær(q.verdi!, qd.sum * 3.6, 1e-12);
+  const r = ber({ tilfelle: "21", l: 6000, q: q.verdi!, enheter: "N-mm" });
+  nær(R(r, 0), (q.verdi! * 6000) / 2, 1e-9);
+  nær(r.Mmaks.verdi, (q.verdi! * 6000 ** 2) / 8, 1e-6);
+  assert.equal(Math.round(R(r, 0)), 55642);
+  // Ulik lastbredde gir proporsjonal last, og B/2 brukes bare når brukeren velger den
+  const q2 = tilLinjelastNmm(qd.sum, 1200).verdi!;
+  nær(R(ber({ tilfelle: "21", l: 6000, q: q2, enheter: "N-mm" }), 0) * 3, R(r, 0), 1e-6);
+});
+
+test("Konstruksjonsboka limtredrager: g = 4,40, s = 10,08 kN/m → B2 18,89 N/mm → Q_d = 56,67 kN (s. 33–35)", async () => {
+  const { beregnKombinasjoner } = await import("../src/lib/beregninger/lastkombinasjoner.ts");
+  const komb = beregnKombinasjoner({ g: 4.4, s: 10.08, vind: { vurdering: "ikke-vurdert", trykk: null, sug: null }, pk: "PK1", enhet: "kN/m" });
+  nær(komb.uls.ned!.sum, 18.89, 0.005);
+  const r = ber({ tilfelle: "21", l: 6000, q: komb.uls.ned!.sum, enheter: "N-mm" }); // kN/m = N/mm
+  nær(R(r, 0), 56670, 15);
+});
+
+test("PDF-rapporten bruker samme resultat som skjermen og har ingen tomme lastseksjoner", async () => {
+  const { rapportStatikk } = await import("../src/lib/rapporter/statikkrapport.ts");
+  const ingen = { skisse: null, vDiagram: null, mDiagram: null };
+  const base = { prosjekt: "Test", konstruksjon: "Bjelke", modell: "", lasttype: "Oppgitt last", lastTekst: "Oppgitt", qFlate: null, lastbredde: null, q: null, forelopig: false, sperre: false, inndata: [] };
+  // Punktlast: ingen areallast-, lastbredde- eller kombinasjonsrader
+  const p = ber({ tilfelle: "24", l: 6000, F: 10000, enheter: "N-mm" });
+  const cfgP = rapportStatikk({ ...base, jevnLast: false }, p, ingen);
+  const tekstP = JSON.stringify(cfgP);
+  assert.ok(!tekstP.includes("Areallast") && !tekstP.includes("Lastbredde"));
+  assert.equal(cfgP.hovedresultat!.verdi.replace(/ | /g, " "), "15 000 000");
+  assert.ok(cfgP.hovedresultat!.label.includes("15,00 kNm"));
+  // Kontinuerlig bjelke, last i ett felt: R₃ nedover, felt- og støttemoment, kombinasjon fra steg 3
+  const k = ber({ tilfelle: "72", l: 4000, q: 5, enheter: "N-mm" });
+  const cfgK = rapportStatikk({ ...base, jevnLast: true, q: 5, qFlate: 5.15, lastbredde: 971, kombinasjon: { navn: "B2", formel: "g × 1,2 + s × 1,5 × 0,9", tall: "(1,14 kN/m² × 1,2) + (2,80 kN/m² × 1,5 × 0,9)", sum: 5.15 } }, k, ingen);
+  const tabell = cfgK.seksjoner.find((s) => s.type === "tabell" && s.tittel.startsWith("Opplagerreaksjoner"));
+  assert.ok(tabell && tabell.type === "tabell");
+  const rader = tabell.rader.map((r) => r.join(" ").replace(/ | /g, " "));
+  assert.ok(rader.some((r) => r.startsWith("Opplagerreaksjon R3 (virker nedover)") && /[−-]1 250 N/.test(r)), rader.join("\n"));
+  assert.ok(rader.some((r) => r.startsWith("Feltmoment") && r.includes("7 656 250 Nmm (= 7,66 kNm)")));
+  assert.ok(rader.some((r) => r.startsWith("Støttemoment") && r.includes("5 000 000 Nmm (= 5,00 kNm)")));
+  const geo = cfgK.seksjoner.find((s) => s.type === "tabell" && s.tittel === "Geometri og last");
+  assert.ok(geo && geo.type === "tabell" && geo.rader.some((r) => r[0].startsWith("B2:")));
+  assert.equal(cfgK.meta!.find((m) => m.label === "Lengder")!.verdi.replace(/ | /g, " "), "ℓ = 4 000 mm, ℓ = 4 000 mm");
+  assert.ok(cfgK.forutsetninger!.some((f) => f.includes("statisk ubestemt")));
+  // Resultatene i PDF-en er de samme objektene som på skjermen (ingen egen beregning)
+  assert.ok(JSON.stringify(cfgK).includes("12 500".replace(" ", " ")) || JSON.stringify(cfgK).includes("12 500"));
 });
