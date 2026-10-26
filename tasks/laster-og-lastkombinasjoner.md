@@ -102,3 +102,38 @@ Endringer:
 - **PDF** i samme stil: formel- og tallinjer, q_d, linjelast, valgt K_FI og husbredde.
 
 Tester: brukerens 5,32 / 6,77 (uten K_FI), formler i brukerens skrivemåte, Røa 5,15 med K_FI mot 5,57 uten, bokas linjelaster 4,12 og 10,08 kN/m ved B = 7,2, q_d × B/2 = 24,36, ulike bredder, ingen oppløft/vindsug-krav, PDF = skjerm. Playwright PC/mobil OK.
+
+---
+
+# Steg 4 — statikk for bjelke (2026-10-26)
+
+## Kilde
+SINTEF Byggforsk, Byggdetaljer 421.051 «Statikkformler for bjelker» (sept. 2019, v. 4.1). Kilden dekker
+fig. 21–27 (fritt opplagt), 31–33 (utkraget), 41–42 (innspent/fritt), 51–52 (utkraging), 61–62 (innspent begge ender),
+71–74 og 81–82 (kontinuerlig, to spenn), med R, V, M og nedbøyning.
+
+## Implementert (første versjon)
+| Tilfelle | 421.051 | Formler brukt |
+|---|---|---|
+| Fritt opplagt, jevn last | fig. 21 | R = qℓ/2, Vx = q(ℓ/2 − x), Mx = qx(ℓ − x)/2, Mmaks = qℓ²/8 |
+| Fritt opplagt, jevn last på del | fig. 22 | R₁ = qb(2c + b)/2ℓ, R₂ = qb(2a + b)/2ℓ, Mx i tre områder, Mmaks = R₁(a + R₁/2q) |
+| Fritt opplagt, én punktlast | fig. 24–25 | R₁ = Fb/ℓ, R₂ = Fa/ℓ, Mmaks = Fab/ℓ, Mx = Fbx/ℓ (x < a) |
+| Fritt opplagt, to punktlaster | fig. 26–27 | R₁ = [F₁(ℓ − a) + F₂b]/ℓ, R₂ = [F₁a + F₂(ℓ − b)]/ℓ, M₁ = R₁a, M₂ = R₂b |
+| Utkraget, jevn last | fig. 31 | R = qℓ, Vx = qx, Mmaks = qℓ²/2, Mx = qx²/2 |
+| Utkraget, én punktlast | fig. 32–33 | R = F, Mmaks = Fb, Mx = F(x − a) |
+
+For x > a i fig. 25 og x > ℓ − b i fig. 27 brukes Mx = R₂(ℓ − x), samme form som fig. 22 og lineært til null som i figurene.
+Fortegn: V positiv opp (venstre del), M positiv = strekk i underkant (utkraget gir negativt M).
+
+## Ikke med (bevisst)
+Fig. 23 (skrått fordelt), 41–82, nedbøyning (krever E og I), oppadrettet last, flere enn to punktlaster og jevn last + punktlast samtidig (krever superposisjon, som ikke står i kilden). Ingen kapasitetskontroll.
+
+## Lastoverføring
+q [kN/m] = areallast [kN/m²] × lastbredde [m] — én gang, vises eksplisitt. Lastbredden fylles inn av brukeren
+(bjelke: «Bruk B/2» som snarvei når husbredde er oppgitt i steg 3; sperre: c/c). Lasten kan hentes fra steg 3
+(q_d, B1, B2 = dimensjonerende; SLS = karakteristisk) eller oppgis (kN/m eller kN/m² + lastbredde). Punktlaster oppgis i kN.
+
+## Tester (`tests/statikk.test.ts`, 12)
+Fig. 21 (q = 5, ℓ = 6 → R 15, M 22,5) og Konstruksjonsboka (limtredrager 56,67 kN; sperre 24,68 kN og 30,84 kNm; takbjelke 178,02 kN og 534,06 kNm), M ∝ ℓ², null og svært liten last, fig. 22 (R 7/5, M 13,125 ved 2,75), fig. 25 ved ulike posisjoner og sprang i V, fig. 24 (Fℓ/4), fig. 27 (62/6, 34/6, M 68/6), fig. 26 (R = F, M = Fa), fig. 31 (R 6, M −9), fig. 32–33, ugyldige data, likevekt i alle tilfeller, dM/dx = V, og areallast × lastbredde (Konstruksjonsboka 9,87 og 10,08 kN/m).
+
+Playwright PC/mobil: eksempel → steg 4 (q = 5,15 × 3,60 = 18,55 kN/m → R 55,64, M 83,46), punktlast (6,67 / 3,33 / 13,33), utkraget (6,00 / −9,00), hurtigberegning (15,00 / 22,50), reaksjoner i skissen, PDF med skisse og diagrammer, ingen horisontal rulling eller sidefeil.

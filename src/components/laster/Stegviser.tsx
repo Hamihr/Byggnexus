@@ -24,15 +24,18 @@ const TILSTAND_TEKST: Record<Stegtilstand, string> = {
  */
 export default function Stegviser({ steg, aktiv, velg }: { steg: Stegdef[]; aktiv: Steg; velg: (s: Steg) => void }) {
   const andel = (aktiv - 1) / (steg.length - 1);
+  // Linjen går fra midten av første til midten av siste steg
+  const kant = `${50 / steg.length}%`;
+  const bredde = `${100 - 100 / steg.length}%`;
   return (
     <nav aria-label="Steg i beregningen" className="bg-paper border border-line rounded-lg px-3 sm:px-5 pt-4 pb-3">
-      <ol className="relative grid grid-cols-3 gap-2">
+      <ol className="relative grid gap-2" style={{ gridTemplateColumns: `repeat(${steg.length}, minmax(0, 1fr))` }}>
         {/* Linje mellom stegene, med animert fremdrift */}
-        <span aria-hidden className="absolute left-[16.67%] right-[16.67%] top-4 h-[2px] bg-line" />
+        <span aria-hidden className="absolute top-4 h-[2px] bg-line" style={{ left: kant, right: kant }} />
         <motion.span
           aria-hidden
-          className="absolute left-[16.67%] top-4 h-[2px] bg-orange origin-left"
-          style={{ width: "66.66%" }}
+          className="absolute top-4 h-[2px] bg-orange origin-left"
+          style={{ left: kant, width: bredde }}
           initial={false}
           animate={{ scaleX: andel }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}

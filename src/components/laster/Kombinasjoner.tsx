@@ -12,8 +12,8 @@ import { MedSymboler, Symbol } from "@/components/snolast/Lastfelt";
 import { fmt, type Utfall } from "@/lib/beregninger/snolast";
 import {
   LASTFAKTORER, SAMLESTATUS_TEKST, SAMLESTATUS_FORKLARING, KILDE_KONSTRUKSJONSBOKA,
-  formel, tallformel,
-  type Kombinasjon, type Kombinasjonsresultat, type Kombinasjonstype, type Samlestatus,
+  formel, tallformel, storstAvType,
+  type Kombinasjon, type Kombinasjonsresultat, type Samlestatus,
 } from "@/lib/beregninger/lastkombinasjoner";
 import { Punktliste } from "./Paneler";
 
@@ -48,9 +48,7 @@ export function Detaljer({ tittel, children, apen = false }: { tittel: ReactNode
 }
 
 /** Største kombinasjon av en type (hver variabel last er prøvd som ledende). */
-export const storst = (liste: Kombinasjon[], type: Kombinasjonstype) =>
-  liste.filter((k) => k.type === type && k.retning === "nedover")
-    .reduce<Kombinasjon | undefined>((m, k) => (!m || k.sum > m.sum ? k : m), undefined);
+export const storst = storstAvType;
 
 /** «B1 = g × 1,35 + s × 1,05» og «B1 = (…) + (…) = 5,32 kN/m²» */
 function Formelblokk({ navn, k, uthev }: { navn: string; k: Kombinasjon; uthev: boolean }) {
