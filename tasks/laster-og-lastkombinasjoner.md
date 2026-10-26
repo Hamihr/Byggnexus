@@ -85,3 +85,20 @@ Husbredde, b = B/2, egenvekt bjelke, omregning til linjelast, alle kombinasjoner
 
 ## Tester (198)
 Limtredrager (B = 7,2), stålbjelke (B = 7,2, bjelke 0,70), B = 6,0 og 9,0 regnet for hånd etter bokas metode, b brukes én gang (alle kombinasjoner = per m² · B/2), manglende/ugyldig B, vind med samme lastbredde, manglende vind ≠ fullstendig, PDF = skjerm. Playwright PC/mobil: eksempel → steg 3 (15,46 / 18,88 / 14,48), endring B → 6 (12,95 / 15,79), vind lagt inn og data bevart, hurtigberegning med B = 2 (Stavanger 2,67 / 2,99 / 2,34), uten B → «Ikke beregnet», ingen horisontal rulling eller sidefeil.
+
+---
+
+# Revisjon 3 — brukerens B1/B2-oppsett (2026-10-26)
+
+Brukerens egen beregning (inspirasjon og referanse):
+- B1 = g × 1,35 + s × 1,05 = (1,14 × 1,35) + (3,6 × 1,05) = 5,32 kN/m²
+- B2 = g × 1,2 + s × 1,5 = (1,14 × 1,2) + (3,6 × 1,5) = 6,77 kN/m² = q_d → «Dimensjoner videre med B2 …»
+
+Endringer:
+- **K_FI er et valg:** «Uten K_FI» (standard, brukerens metode: full faktor 1,05 / 1,5 på ledende last) eller «Med K_FI = 0,9 (klasse 1)» (Konstruksjonsboka s. 23). Eksempelet (Røa, PK1) bruker K_FI.
+- **Egenvekt av bjelken er fjernet.** B1/B2 regnes per m² som i brukerens oppsett. Husets bredde er valgfri og gir linjelast q_d × B/2 (og SLS × B/2) under resultatet; `tilLinjelaster` er erstattet av `linjelastHalvBredde`.
+- **Oppløft er fjernet** (også feltet for vindsug). «Oppløft (vindsug)» står under «Ikke med».
+- **Visning i dokumentstil:** «B1 = g × 1,35 + s × 1,05», tallinje med kN/m², q_d med oransje strek, setningen «Dimensjoner videre med B2 …» (eller «… gir størst last. Foreløpig: vind er ikke vurdert.»), linjelast, bruksgrense «SLS = g + s». Alle kombinasjoner og faktorer under «Vis alle kombinasjoner og faktorer».
+- **PDF** i samme stil: formel- og tallinjer, q_d, linjelast, valgt K_FI og husbredde.
+
+Tester: brukerens 5,32 / 6,77 (uten K_FI), formler i brukerens skrivemåte, Røa 5,15 med K_FI mot 5,57 uten, bokas linjelaster 4,12 og 10,08 kN/m ved B = 7,2, q_d × B/2 = 24,36, ulike bredder, ingen oppløft/vindsug-krav, PDF = skjerm. Playwright PC/mobil OK.
