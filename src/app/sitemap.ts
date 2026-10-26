@@ -19,7 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/overvann`, priority: 0.8, changeFrequency: "monthly" as const },
     { url: `${BASE}/koordinat`, priority: 0.6, changeFrequency: "monthly" as const },
     { url: `${BASE}/varmetap`,  priority: 0.8, changeFrequency: "monthly" as const },
-    { url: `${BASE}/snolast`,   priority: 0.6, changeFrequency: "monthly" as const },
+    { url: `${BASE}/laster`,    priority: 0.7, changeFrequency: "monthly" as const },
     { url: `${BASE}/sha-plan`,  priority: 0.8, changeFrequency: "monthly" as const },
     { url: `${BASE}/dashboard`, priority: 0.5, changeFrequency: "monthly" as const },
     { url: `${BASE}/om`, priority: 0.5, changeFrequency: "yearly" as const },

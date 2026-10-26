@@ -13,13 +13,13 @@ test("normaliser: æøå, aksenter og skilletegn", () => {
 test("søk uten æøå og bindestrek finner riktig kalkulator", () => {
   assert.equal(navn("uverdi")[0], "U-verdi");
   assert.equal(navn("u-verdi")[0], "U-verdi");
-  assert.equal(navn("snolast")[0], "Snølast på tak og mark");
-  assert.equal(navn("snø")[0], "Snølast på tak og mark");
+  assert.equal(navn("snolast")[0], "Laster og lastkombinasjoner");
+  assert.equal(navn("snø")[0], "Laster og lastkombinasjoner");
 });
 
 test("søk treffer ordstart, ikke midt i ord («tak» gir ikke «tiltak»)", () => {
   const t = navn("tak");
-  assert.ok(t.includes("Snølast på tak og mark"));
+  assert.ok(t.includes("Laster og lastkombinasjoner"));
   assert.ok(!t.includes("SJA-generator"), t.join(", "));
 });
 
