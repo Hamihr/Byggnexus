@@ -46,7 +46,7 @@
 - [x] A5 PDF-farger i pdfUtils
 - [x] B  Per kalkulator: trekk ut logikk uendret → tester → bygg UI på primitiver (ROS, SJA, SHA først)
 - [x] C  Verifisering: build, lint, `npm test`, før/etter-sammenligning mot live (gammel) side, tomme/ugyldige/grenseverdier, navigasjon/søk, mobil/nettbrett/desktop, reduced motion, norsk tekst, konsoll, a11y (fokus/kontrast)
-- [ ] D  Commit + push master, sjekk live
+- [x] D  Commit + push master, sjekk live (ligger i produksjon; verifisert 2026-11-24 på www.byggnexus.com: /kalkulatorer og /pert-standard, tₑ = 7,00 og σ = 1,67 for 4/6/14, ingen konsollfeil)
 
 ## Review (fase 2)
 - Logikk flyttet uendret til `src/lib/beregninger/*` (13 moduler). Hver kjernefunksjon og tabell diffet mot original-koden: identisk.
